@@ -457,7 +457,7 @@ export function renderPlayerH2HBlock(pA, pB) {
   return `
     <div class="h2h-players-head">
       <div class="h2h-p-chip home">
-        ${pA.headshot ? `<img src="${esc(pA.headshot)}" alt="" />` : ''}
+        ${pA.headshot ? `<img src="${esc(pA.headshot)}" alt="" onerror="this.remove()" />` : ''}
         <div>
           <strong>${esc(pA.name)}</strong>
           <div style="font-size:10.5px;color:#94a3b8">${esc(pA.teamName)} · ${esc(pA.pos)} · L${pA.gamesSampled}</div>
@@ -471,7 +471,7 @@ export function renderPlayerH2HBlock(pA, pB) {
           <strong>${esc(pB.name)}</strong>
           <div style="font-size:10.5px;color:#94a3b8">${esc(pB.teamName)} · ${esc(pB.pos)} · L${pB.gamesSampled}</div>
         </div>
-        ${pB.headshot ? `<img src="${esc(pB.headshot)}" alt="" />` : ''}
+        ${pB.headshot ? `<img src="${esc(pB.headshot)}" alt="" onerror="this.remove()" />` : ''}
       </div>
     </div>
 

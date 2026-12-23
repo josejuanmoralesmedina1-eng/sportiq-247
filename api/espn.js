@@ -5,6 +5,7 @@
 const ALLOWED_HOSTS = new Set([
   'site.api.espn.com',
   'site.web.api.espn.com',
+  'api-web.nhle.com',
 ]);
 
 module.exports = async function handler(req, res) {

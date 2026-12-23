@@ -458,10 +458,11 @@ async function runScan(isAuto = false) {
     ? 'Auto-escaneo 24/7 — actualizando 14 deportes, Fútbol Mundial (+6 días) y telemetría en vivo...'
     : 'Escaneando 14 deportes mundiales (Fútbol +6d, NBA, Euroliga, NCAAB/W, NFL/NCAAF, Tenis, NHL, Béisbol, MMA, Rugby, Voleibol y Lacrosse)...';
 
-  // Instant warm-cache paint (< 4 min old) so page reloads show matches in 0.1s while fresh live data loads!
+  // Instant warm-cache paint (< 4 min old) stored in sessionStorage (never steals localStorage quota from Mis Tickets!)
   if (!isAuto && !state.matches.length) {
     try {
-      const rawCache = localStorage.getItem('sportiq247_fast_cache_v26');
+      localStorage.removeItem('sportiq247_fast_cache_v26');
+      const rawCache = sessionStorage.getItem('sportiq247_fast_cache_v27');
       if (rawCache) {
         const parsed = JSON.parse(rawCache);
         if (parsed?.ts && Date.now() - parsed.ts < 4 * 60 * 1000 && Array.isArray(parsed.matches) && parsed.matches.length) {
@@ -497,7 +498,7 @@ async function runScan(isAuto = false) {
     state.matches = matches;
     state.lastScanAt = fetchedAt;
     try {
-      localStorage.setItem('sportiq247_fast_cache_v26', JSON.stringify({ ts: Date.now(), matches: matches.slice(0, 260) }));
+      sessionStorage.setItem('sportiq247_fast_cache_v27', JSON.stringify({ ts: Date.now(), matches: matches.slice(0, 260) }));
     } catch {
       // Ignore quota error
     }
@@ -663,7 +664,7 @@ function renderSportDropdownMenu() {
           ...l,
           count: spMatches.filter((m) => m.leagueId === l.id).length,
         }))
-        .filter((l) => l.count > 0 || LEAGUES.some((base) => base.id === l.id && base.priority <= 2))
+        .filter((l) => l.count > 0 || (spMatches.length === 0 && LEAGUES.some((base) => base.id === l.id && base.priority <= 1)))
         .sort((a, b) => b.count - a.count);
 
       return `
@@ -754,6 +755,8 @@ function getEffectiveProb(m) {
 function updateKPIs() {
   const scope = getActiveScopeMatches();
   el.kpiTotal.textContent = scope.length;
+  const subEl = document.getElementById('kpiTotalSub');
+  if (subEl) subEl.textContent = state.view === 'live' ? 'En vivo ahora mismo' : 'Hoy · Mañana · Pasado · +3–6d';
   el.kpi90.textContent = scope.filter((m) => getEffectiveProb(m) >= 89.5).length;
   el.kpi85.textContent = scope.filter((m) => getEffectiveProb(m) >= 84.5 && getEffectiveProb(m) < 89.5).length;
   el.kpi80.textContent = scope.filter((m) => getEffectiveProb(m) >= 79.5 && getEffectiveProb(m) < 84.5).length;
@@ -917,16 +920,35 @@ function renderCompactMatchCard(m) {
       ? 'Pasado'
       : formatLocalDateShort(m.dateISO);
 
+  const whenCompact = m.dayKey === 'week' ? dayTag : `${dayTag} ${m.timeLocal}`;
+
   const statusHtml =
     m.state === 'in'
-      ? `<span class="live-badge">● ${escapeHtml(m.statusDetail || m.liveClock || 'EN VIVO')}</span>`
+      ? `<span class="live-badge">● ${escapeHtml(m.statusDetail || m.liveClock || 'EN VIVO')}</span> <span class="timer-val-live" data-timer-mode="in" data-timer-iso="${escapeHtml(m.dateISO)}">${escapeHtml(getTimerText('in', m.dateISO))}</span>`
       : m.state === 'pre'
-      ? `<span>${dayTag} ${escapeHtml(m.timeLocal)} · <span class="timer-val-pre" data-timer-mode="pre" data-timer-iso="${escapeHtml(m.dateISO)}">${escapeHtml(getTimerText('pre', m.dateISO))}</span></span>`
+      ? `<span>${escapeHtml(whenCompact)} · <span class="timer-val-pre" data-timer-mode="pre" data-timer-iso="${escapeHtml(m.dateISO)}">${escapeHtml(getTimerText('pre', m.dateISO))}</span></span>`
       : `<span>🏁 ${escapeHtml(m.statusDetail || 'Final')}</span>`;
 
   const secondMarket = (analysis.statMarkets || []).find((r) => r.key !== 'winner');
+  const formatCompactPill = (raw) => {
+    let s = String(raw || '')
+      .replace(/^(Ambos Anotan — |Proy\.\s*)/i, '')
+      .replace(/\s*\([^)]*\)/g, '')
+      .replace(/\bYds\s+Pase\b/i, 'Yds Pase')
+      .replace(/\bTiros\s+al\s+Arco\b/i, 'Tiros Arco')
+      .replace(/\bTiros\s+Totales\b/i, 'Tiros')
+      .replace(/\bPuntos\b/i, 'Pts')
+      .replace(/\bGoles\b/i, 'Goles')
+      .replace(/\bRebotes\b/i, 'Reb')
+      .replace(/\bAsistencias\b/i, 'Ast')
+      .replace(/\bCórners\b/i, 'Córn.')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (s.length > 15) s = s.slice(0, 14).replace(/[\s(+\-]+$/, '').trim();
+    return s;
+  };
   const secondShort = secondMarket
-    ? secondMarket.pickLabel.replace(/^(Ambos Anotan — |Proy\.\s*)/i, '').slice(0, 14)
+    ? formatCompactPill(secondMarket.pickLabel)
     : `~${analysis.estOdds.toFixed(2)}x`;
   const secondProb = secondMarket ? `${secondMarket.probPct}%` : `~${analysis.estOdds.toFixed(2)}x`;
 
@@ -1152,7 +1174,7 @@ function renderMatchCard(m) {
       <div class="mc-top">
         <div class="mc-league">${m.emoji} ${escapeHtml(m.leagueLabel)}${m.broadcast ? ` · 📺 ${escapeHtml(m.broadcast)}` : ''}</div>
         <div class="mc-time">
-          ${m.state === 'in' ? `<span class="live-badge">● EN VIVO</span>` : `<span>${dayTag} ${escapeHtml(m.timeLocal)}</span>`}
+          ${m.state === 'in' ? `<span class="live-badge">● EN VIVO</span>` : `<span>${escapeHtml(m.dayKey === 'week' ? dayTag : `${dayTag} ${m.timeLocal}`)}</span>`}
         </div>
       </div>
 
@@ -1252,7 +1274,8 @@ function renderMatchTableCard(m) {
   if (m.state === 'in') {
     timerHtml = `<span class="live-badge">● EN VIVO · ${escapeHtml(m.statusDetail || m.liveClock || 'Jugando')}</span> <span class="timer-val-live" data-timer-mode="in" data-timer-iso="${escapeHtml(m.dateISO)}">${escapeHtml(getTimerText('in', m.dateISO))}</span>`;
   } else if (m.state === 'pre') {
-    timerHtml = `<span>📅 ${dayTag} ${escapeHtml(m.timeLocal)} CDMX</span> · <span class="timer-val-pre" data-timer-mode="pre" data-timer-iso="${escapeHtml(m.dateISO)}">${escapeHtml(getTimerText('pre', m.dateISO))}</span>`;
+    const tblWhen = m.dayKey === 'week' ? dayTag : `${dayTag} ${m.timeLocal}`;
+    timerHtml = `<span>📅 ${escapeHtml(tblWhen)} CDMX</span> · <span class="timer-val-pre" data-timer-mode="pre" data-timer-iso="${escapeHtml(m.dateISO)}">${escapeHtml(getTimerText('pre', m.dateISO))}</span>`;
   } else {
     timerHtml = `<span>🏁 Final · ${escapeHtml(m.statusDetail || 'Finalizado')}</span>`;
   }
@@ -1914,7 +1937,7 @@ function renderDossierSection() {
 
   const st = document.getElementById('dossierStatus');
   if (st) {
-    st.innerHTML = `📚 Cobertura del estudio (historial de 7 días): <strong>${withFacts}/${settled.length}</strong> partidos terminados con boxscore estudiado · <strong>${withCtx}</strong> con foto pre-partido (desde v16) · 🧑‍🎤 <strong>${ppSealed}</strong> partidos con props de jugador sellados · props calificados: <strong>${ppHits}/${ppGraded}</strong> acertados`;
+    st.innerHTML = `📚 Cobertura del estudio (historial de 90 días): <strong>${withFacts}/${settled.length}</strong> partidos terminados con boxscore estudiado · <strong>${withCtx}</strong> con foto pre-partido · 🧑‍🎤 <strong>${ppSealed}</strong> partidos con props de jugador sellados · props calificados: <strong>${ppHits}/${ppGraded}</strong> acertados`;
   }
 
   const topCause = r.topCauses[0];
@@ -1963,7 +1986,7 @@ function renderDossierSection() {
       <div class="deep-card"><h4>📐 Sesgos de proyección (proyectado vs real, acumulado)</h4>${biasHtml}</div>
     </div>
     <div class="deep-card" style="margin-top:10px"><h4>📁 Expedientes de los últimos fallos</h4>${casesHtml}</div>
-    <div class="autopsy-foot">Aprender ≠ adivinar: el expediente muestra patrones reales para que decidamos qué ajustar. No cambia solo las probabilidades (eso lo hace la auto-calibración de arriba).</div>`;
+    <div class="autopsy-foot">Aprender ≠ adivinar: el expediente muestra patrones reales de cada partido cerrado para identificar qué mercados rinden mejor.</div>`;
 }
 
 async function runLearningCycle(manual = false) {
@@ -2691,7 +2714,7 @@ async function openDeepModal(m, activeTab = 'overview') {
                 (pl, pIdx) => `
               <div class="prop-player-card">
                 <div class="prop-head">
-                  ${pl.headshot ? `<img class="prop-avatar" src="${escapeHtml(pl.headshot)}" alt="" />` : `<div class="prop-avatar" style="display:grid;place-items:center">⭐</div>`}
+                  ${pl.headshot ? `<img class="prop-avatar" src="${escapeHtml(pl.headshot)}" alt="" onerror="this.remove()" />` : `<div class="prop-avatar" style="display:grid;place-items:center">⭐</div>`}
                   <div>
                     <div style="font-weight:900;font-size:14px">${escapeHtml(pl.name)} ${pl.pos ? `<span style="color:#94a3b8;font-size:11px">(${escapeHtml(pl.pos)})</span>` : ''}</div>
                     <div style="font-size:11.5px;color:#94a3b8">${escapeHtml(pl.teamName)} · Últimos ${pl.gamesSampled} juegos oficiales</div>
@@ -3238,7 +3261,7 @@ async function openDeepModal(m, activeTab = 'overview') {
     const rowsHtml = curCat.cards
       .map((card, cIdx) => {
         const photoHtml = card.headshot
-          ? `<img class="siq-prop-photo" src="${escapeHtml(card.headshot)}" alt="${escapeHtml(card.name)}" onerror="this.style.display='none'" />`
+          ? `<img class="siq-prop-photo" src="${escapeHtml(card.headshot)}" alt="${escapeHtml(card.name)}" onerror="this.remove()" />`
           : `<div class="siq-prop-photo-ph">⭐</div>`;
         const recIdx = Math.max(0, card.options.findIndex((o) => o.recommended));
         const mainOpt = card.options[recIdx] || card.options[0];
@@ -3639,7 +3662,7 @@ function triggerAllGamesOptimal() {
   if (!res.count) {
     showToast('⚠️ No hay partidos por jugar disponibles ahora mismo.');
   } else {
-    showToast(`🌐 Mixto IA Auto-Calibrado: ${res.count} patas de ${res.sportsCount} deportes (${res.multiMarketCount} mercados alternativos) · ~${formatOddsDisplay(res.totalOdds)}`);
+    showToast(`🌐 Mixto IA Optimizado: ${res.count} patas de ${res.sportsCount} deportes (${res.multiMarketCount} mercados alternativos) · ~${formatOddsDisplay(res.totalOdds)}`);
   }
   setActiveView('matches');
   renderParlay();
@@ -4370,7 +4393,7 @@ function renderChartsView() {
               </div>
             </div>
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-              <span class="s-pill" style="margin:0;color:#34d399;border-color:rgba(16,185,129,0.4)">🏆 ${escapeHtml(m.analysis.recAction)} (${getEffectiveProb(m)}%)</span>
+              <span class="s-pill" style="margin:0;color:#34d399;border-color:rgba(16,185,129,0.4)">🏆 ${escapeHtml(String(m.analysis.recAction || '').replace(/\s*\(\d+(?:\.\d+)?%\)\s*$/, ''))} (${getEffectiveProb(m)}%)</span>
               <span class="s-pill" style="margin:0;color:#c4b5fd">Contribución Neta: ${prof.homeRating.netContribution >= 0 ? '+' : ''}${prof.homeRating.netContribution} vs ${prof.awayRating.netContribution >= 0 ? '+' : ''}${prof.awayRating.netContribution}</span>
             </div>
           </div>
@@ -4449,15 +4472,15 @@ function renderChartsView() {
         return;
       }
 
-      drawer.innerHTML = `<div style="font-size:12px;color:#94a3b8;padding:10px">⏳ Descargando expedientes reales de jugadores y mapa espacial (x,y) desde ESPN...</div>`;
-      let deep = state.chartsCache.get(uid);
-      if (!deep) {
-        deep = await runFullMatchInvestigation(m);
-        state.chartsCache.set(uid, deep);
-      }
-
       if (mode === 'heatmap') {
-        const sp = deep.spatialAnalysis;
+        const baseHeatHtml = renderZoneHeatMapSvg(m, prof);
+        drawer.innerHTML = `${baseHeatHtml}<div style="font-size:11.5px;color:#94a3b8;margin-top:8px">⏳ Consultando coordenadas reales tiro por tiro (x,y)...</div>`;
+        let deep = state.chartsCache.get(uid);
+        if (!deep) {
+          deep = await runFullMatchInvestigation(m);
+          state.chartsCache.set(uid, deep);
+        }
+        const sp = deep?.spatial || deep?.spatialAnalysis;
         const shotBlock = sp?.available
           ? `<div style="margin-top:10px">
                <div class="hz-title">🎯 Mapa Real de Tiros y Coordenadas (x,y) · ${escapeHtml(sp.sourceLabel)}</div>
@@ -4473,8 +4496,15 @@ function renderChartsView() {
                </div>
              </div>`
           : `<div style="font-size:11.5px;color:#94a3b8;margin-top:8px">ℹ️ Mapa de calor territorial activo arriba; las coordenadas exactas tiro por tiro (x,y) aparecen en vivo o tras el último juego oficial de NBA / NHL / Fútbol.</div>`;
-        drawer.innerHTML = renderZoneHeatMapSvg(m, prof) + shotBlock;
+        drawer.innerHTML = baseHeatHtml + shotBlock;
         return;
+      }
+
+      drawer.innerHTML = `<div style="font-size:12px;color:#94a3b8;padding:10px">⏳ Descargando expedientes reales de jugadores desde ESPN...</div>`;
+      let deep = state.chartsCache.get(uid);
+      if (!deep) {
+        deep = await runFullMatchInvestigation(m);
+        state.chartsCache.set(uid, deep);
       }
 
       if (mode === 'h2h') {
@@ -6130,6 +6160,10 @@ function bindEvents() {
       renderBankrollView();
     }
     renderTrackedTicketsUI();
+    // Auto-switch to "Mis Tickets" so the user immediately sees their saved virtual/real ticket live!
+    document.querySelectorAll('#parlayModeTabs .pmt-btn').forEach((b) => b.classList.toggle('active', b.dataset.pmt === 'tracked'));
+    document.getElementById('parlayBuildPane')?.classList.add('hidden');
+    document.getElementById('parlayTrackedPane')?.classList.remove('hidden');
     showToast(
       mode === 'virtual'
         ? `🎮 Ticket de práctica ($${parlay.stake} virtuales a ${formatOddsDisplay(m.totalOdds)}) guardado en Mis Tickets`

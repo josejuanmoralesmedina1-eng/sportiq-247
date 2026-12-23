@@ -191,7 +191,12 @@ async function scanAndSeal() {
           over_under: typeof odds0.overUnder === 'number' ? odds0.overUnder : null,
           spread: typeof odds0.spread === 'number' ? odds0.spread : null,
         });
-        const canonical = `v6|${uid}|${kickoffISO}|${lockedAtISO}|${JSON.stringify(prediction)}`;
+        const stableJson = (v) => {
+          if (v === null || v === undefined || typeof v !== 'object') return JSON.stringify(v);
+          if (Array.isArray(v)) return `[${v.map(stableJson).join(',')}]`;
+          return `{${Object.keys(v).sort().map((k) => `${JSON.stringify(k)}:${stableJson(v[k])}`).join(',')}}`;
+        };
+        const canonical = `v7|${uid}|${kickoffISO}|${lockedAtISO}|${stableJson(prediction)}`;
         const sealHash = sha256(canonical);
 
         sealedNew.push({
@@ -214,7 +219,7 @@ async function scanAndSeal() {
             kickoffISO,
             lockedAtISO,
             sealHash,
-            sealVersion: 'v6',
+            sealVersion: 'sha256-v7',
             prediction,
             verified: false,
           },

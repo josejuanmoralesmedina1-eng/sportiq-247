@@ -101,22 +101,43 @@ export function computeMispricedOpportunities(matches = [], slidersKey = '') {
       continue;
     }
 
-    // 2) Zero-cost ($0) Mispriced Odds Detection: ESPN/DraftKings live odds vs 100-IA Council True Probability!
+    // 2) Zero-cost ($0) Mispriced Odds Detection: real market odds vs SportIQ adjusted probability (Winner + Smart Total)
     const offeredOdd = Number(m.analysis.estOdds || 0);
     const trueProbPct = council?.consensusPct ?? m.analysis.probPct;
-    if (offeredOdd >= 1.18 && offeredOdd <= 4.2 && trueProbPct >= 52) {
+    if (offeredOdd >= 1.15 && offeredOdd <= 4.5 && trueProbPct >= 52) {
       const ev = computeEVandKelly(trueProbPct / 100, offeredOdd, APP_CONFIG.defaultBankroll);
-      if (ev.evPct >= 2.2 && council?.tenthMan?.alertLevel !== 'RED') {
+      if (ev.evPct >= 0.8 && council?.tenthMan?.alertLevel !== 'RED') {
         evList.push({
           match: m,
           source: 'Mercado vs SportIQ',
-          pick: `Gana ${m.analysis.favName}`,
+          pick: m.analysis.recAction || `Gana ${m.analysis.favName}`,
           book: m.odds?.provider || 'Línea Mercado',
           bookOdd: +offeredOdd.toFixed(2),
           fairOdd: +(100 / Math.max(5, trueProbPct)).toFixed(2),
           trueProbPct,
           evPct: +ev.evPct.toFixed(2),
           kellyPct: +(ev.kellyPct || 0).toFixed(2),
+          tenthAlert: council?.tenthMan?.alertLevel || 'GREEN',
+        });
+      }
+    }
+
+    // 3) Check Smart Total (Over/Under) edge vs standard -110 (1.91x) sportsbook line!
+    const st = m.analysis.smartTotal;
+    if (st && st.probPct >= 56 && council?.tenthMan?.alertLevel !== 'RED') {
+      const stdOdd = 1.91;
+      const stEv = computeEVandKelly(st.probPct / 100, stdOdd, APP_CONFIG.defaultBankroll);
+      if (stEv.evPct >= 2.0) {
+        evList.push({
+          match: m,
+          source: 'Totales vs Línea Estándar',
+          pick: st.label,
+          book: m.odds?.provider || 'Línea Estándar',
+          bookOdd: stdOdd,
+          fairOdd: +(100 / Math.max(5, st.probPct)).toFixed(2),
+          trueProbPct: st.probPct,
+          evPct: +stEv.evPct.toFixed(2),
+          kellyPct: +(stEv.kellyPct || 0).toFixed(2),
           tenthAlert: council?.tenthMan?.alertLevel || 'GREEN',
         });
       }

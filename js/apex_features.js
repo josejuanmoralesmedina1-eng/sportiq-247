@@ -181,18 +181,24 @@ export async function buildGlobalPropsCheatSheet(matches = [], { forceRefresh = 
     return cachedCheatSheet.rows;
   }
 
-  // Select top upcoming NBA / NFL / Top Soccer matches (max 9 games in fast parallel batches)
+  // Select top upcoming NBA / NCAAB / NFL / Top Soccer matches (max 10 games in fast parallel batches)
   const candidates = (matches || [])
-    .filter((m) => m.state !== 'post' && ['nba', 'nfl', 'soccer'].includes(m.sport) && m.leaguePath && (m.espnEventId || m.espnId))
+    .filter((m) => m.state !== 'post' && ['nba', 'ncaab', 'nfl', 'soccer'].includes(m.sport) && m.leaguePath && m.leaguePath !== 'soccer/all' && (m.espnEventId || m.espnId))
     .sort((a, b) => {
-      const spPri = (s) => (s === 'nba' ? 3 : s === 'nfl' ? 2 : 1);
+      const spPri = (s) => (s === 'nba' ? 4 : s === 'nfl' ? 3 : s === 'ncaab' ? 2 : 1);
       if (spPri(b.sport) !== spPri(a.sport)) return spPri(b.sport) - spPri(a.sport);
       return (b.analysis?.probPct || 0) - (a.analysis?.probPct || 0);
     })
-    .slice(0, 9);
+    .slice(0, 10);
 
   const allRows = [];
   let done = 0;
+
+  const isVercelPublic =
+    location.protocol === 'https:' &&
+    location.hostname !== '127.0.0.1' &&
+    location.hostname !== 'localhost' &&
+    !location.hostname.endsWith('netlify.app');
 
   for (let i = 0; i < candidates.length; i += 3) {
     const batch = candidates.slice(i, i + 3);
@@ -200,8 +206,12 @@ export async function buildGlobalPropsCheatSheet(matches = [], { forceRefresh = 
       batch.map(async (m) => {
         try {
           const evId = m.espnEventId || m.espnId;
-          const res = await fetch(`${ESPN_SITE}/${m.leaguePath}/summary?event=${evId}`);
-          if (!res.ok) return;
+          const sumUrl = `${ESPN_SITE}/${m.leaguePath}/summary?event=${evId}`;
+          let res = await fetch(sumUrl).catch(() => null);
+          if ((!res || !res.ok) && isVercelPublic) {
+            res = await fetch(`/api/espn?url=${encodeURIComponent(sumUrl)}`).catch(() => null);
+          }
+          if (!res || !res.ok) return;
           const summary = await res.json();
           const pp = await analyzeMatchPlayerProps(m, summary, {
             home: m.home?.injuries || [],
@@ -211,7 +221,7 @@ export async function buildGlobalPropsCheatSheet(matches = [], { forceRefresh = 
           for (const cat of cats.categories || []) {
             for (const card of cat.cards || []) {
               const best = (card.options || []).find((o) => o.recommended) || card.options?.[0];
-              if (!best || best.probPct < 66) continue;
+              if (!best || best.probPct < 60) continue;
               const hr = card.hitRates || {};
               const l10Pct = hr.l10?.pct ?? best.probPct;
               const l5Pct = hr.l5?.pct ?? l10Pct;
@@ -556,21 +566,28 @@ export function backtestProfileOnHistory(sliders, historyEntries = []) {
 // =========================================================================
 // 7) LIVE TICKET TRACKER + MODO PRÁCTICA VIRTUAL ($1,000) + PIKKIT BREAKDOWN
 // =========================================================================
+let memTrackedTickets = null;
+
 export function loadTrackedTickets() {
+  if (Array.isArray(memTrackedTickets)) return memTrackedTickets;
   try {
     const raw = localStorage.getItem(TICKETS_KEY);
     const arr = raw ? JSON.parse(raw) : [];
-    return Array.isArray(arr) ? arr : [];
+    memTrackedTickets = Array.isArray(arr) ? arr : [];
+    return memTrackedTickets;
   } catch {
-    return [];
+    memTrackedTickets = [];
+    return memTrackedTickets;
   }
 }
 
 export function saveTrackedTickets(list) {
+  const clean = (list || []).slice(0, 80);
+  memTrackedTickets = clean;
   try {
-    localStorage.setItem(TICKETS_KEY, JSON.stringify((list || []).slice(0, 80)));
+    localStorage.setItem(TICKETS_KEY, JSON.stringify(clean));
   } catch {
-    // ignore
+    // Keep live in-memory copy even if browser localStorage quota is tight
   }
 }
 
@@ -958,9 +975,14 @@ export function buildNaturalEditorialSummary(match, deep) {
     (match.home.injuriesCount || 0) + (match.away.injuriesCount || 0) > 0
       ? `En el parte médico destacan ${match.home.injuriesCount || 0} reporte(s) en ${match.home.name} y ${match.away.injuriesCount || 0} en ${match.away.name}.`
       : 'Ambos planteles llegan sin reporte grave de ausencias confirmado.';
-  const totalTxt = a.smartTotal
-    ? `Para el ritmo del encuentro, la proyección apunta a ~${a.smartTotal.projected} (${a.smartTotal.label}, ${a.smartTotal.probPct}%).`
-    : '';
+  const projVal = a.smartTotal?.projected ?? a.smartTotal?.expected ?? a.poisson?.expectedTotal ?? a.smartTotal?.line ?? null;
+  const projUnit = match.sport === 'soccer' || match.sport === 'nhl' ? ' goles' : match.sport === 'tennis' ? ' juegos' : '';
+  const totalTxt =
+    a.smartTotal && projVal !== null && projVal !== undefined
+      ? `Para el ritmo del encuentro, la proyección apunta a ~${projVal}${projUnit} (${a.smartTotal.label}, ${a.smartTotal.probPct}%).`
+      : a.smartTotal?.label
+      ? `Para el ritmo del encuentro, la tendencia marca ${a.smartTotal.label} (${a.smartTotal.probPct}%).`
+      : '';
   const riskTxt = a.mainRiskScenario ? `Punto a vigilar: ${a.mainRiskScenario}` : '';
 
   return `${fav}${favRec ? ` (${favRec})` : ''} parte con ventaja frente a ${dog}${dogRec ? ` (${dogRec})` : ''} con una probabilidad estimada de ${rvProb}% (cuota ~${a.estOdds.toFixed(2)}x). ${injNote} ${totalTxt} ${riskTxt}`;

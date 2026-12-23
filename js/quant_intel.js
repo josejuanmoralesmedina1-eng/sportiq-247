@@ -365,8 +365,8 @@ export function recordAndAnalyzeLineSnapshots(matches) {
           minsElapsed,
           source: 'Rastreador Propio',
           label: isFor
-            ? `🚀 Steam Propio +${deltaProb}% (${rec.openDec}x→${favDec.toFixed(2)}x en ${minsElapsed}m)`
-            : `🚨 Alerta RLM ${deltaProb}% (${rec.openDec}x→${favDec.toFixed(2)}x en ${minsElapsed}m)`,
+            ? `📈 Movimiento a favor +${deltaProb}% (${rec.openDec}x→${favDec.toFixed(2)}x en ${minsElapsed}m)`
+            : `⚠️ Movimiento en contra ${deltaProb}% (${rec.openDec}x→${favDec.toFixed(2)}x en ${minsElapsed}m)`,
         };
 
         m.analysis.ownSteam = ownSteam;
@@ -532,7 +532,7 @@ export function applySelfCalibrationToMatches(matches, selfCalModel) {
         bias: activeFit.bias,
         sampleN: activeFit.n,
         scope: activeFit.scope,
-        label: `🧠 Auto-Cal ${activeFit.scope} (${deltaPct > 0 ? '+' : ''}${deltaPct}% · T=${activeFit.T})`,
+        label: `🎯 Ajuste histórico ${activeFit.scope} (${deltaPct > 0 ? '+' : ''}${deltaPct}%)`,
       };
     }
   }

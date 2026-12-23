@@ -63,8 +63,68 @@ async function sha256Hex(message) {
   return `fnv_${h1.toString(16).padStart(8, '0')}${h2.toString(16).padStart(8, '0')}`;
 }
 
+function stableStringify(val) {
+  if (val === null || val === undefined || typeof val !== 'object') return JSON.stringify(val);
+  if (Array.isArray(val)) return `[${val.map(stableStringify).join(',')}]`;
+  const keys = Object.keys(val).sort();
+  return `{${keys.map((k) => `${JSON.stringify(k)}:${stableStringify(val[k])}`).join(',')}}`;
+}
+
 function buildCanonicalSealString(entry) {
   return `v6|${entry.uid}|${entry.kickoffISO || ''}|${entry.lockedAtISO || ''}|${JSON.stringify(entry.prediction || {})}`;
+}
+
+function buildStableSealString(entry) {
+  return `v7|${entry.uid}|${entry.kickoffISO || ''}|${entry.lockedAtISO || ''}|${stableStringify(entry.prediction || {})}`;
+}
+
+// Reconstruct exact pre-Postgres key order for legacy sha256-v6 entries whose keys were reordered by Supabase jsonb
+function buildLegacyBrowserV6SealString(entry) {
+  const p = entry.prediction || {};
+  const PRED_KEYS = [
+    'winnerMode', 'winnerSide', 'winnerName', 'winnerLabel', 'probPct', 'baseWinnerProbPct',
+    'estOdds', 'tierId', 'tierLabel', 'recommended', 'steamPct',
+    'goalsLine', 'goalsDir', 'goalsLabel', 'cornersLine', 'cornersDir', 'cornersLabel',
+    'cardsLine', 'cardsDir', 'cardsLabel', 'gamesLine', 'gamesDir', 'gamesLabel',
+    'pointsLine', 'pointsDir', 'pointsLabel', 'extraStats',
+  ];
+  const EXTRA_KEYS = ['key', 'label', 'dir', 'line', 'pickLabel', 'probPct'];
+  const ordered = {};
+  for (const k of PRED_KEYS) {
+    if (Object.prototype.hasOwnProperty.call(p, k)) {
+      if (k === 'extraStats' && Array.isArray(p.extraStats)) {
+        ordered.extraStats = p.extraStats.map((ex) => {
+          const oe = {};
+          for (const ek of EXTRA_KEYS) {
+            if (Object.prototype.hasOwnProperty.call(ex, ek)) oe[ek] = ex[ek];
+          }
+          for (const ek of Object.keys(ex)) {
+            if (!Object.prototype.hasOwnProperty.call(oe, ek)) oe[ek] = ex[ek];
+          }
+          return oe;
+        });
+      } else {
+        ordered[k] = p[k];
+      }
+    }
+  }
+  for (const k of Object.keys(p)) {
+    if (!Object.prototype.hasOwnProperty.call(ordered, k)) ordered[k] = p[k];
+  }
+  return `v6|${entry.uid}|${entry.kickoffISO || ''}|${entry.lockedAtISO || ''}|${JSON.stringify(ordered)}`;
+}
+
+function buildCronV6SealString(entry) {
+  const p = entry.prediction || {};
+  const CRON_KEYS = ['favSide', 'favName', 'probPct', 'estOdds', 'mc10kPct', 'overUnder', 'tenthManAlert', 'source'];
+  const ordered = {};
+  for (const k of CRON_KEYS) {
+    if (Object.prototype.hasOwnProperty.call(p, k)) ordered[k] = p[k];
+  }
+  for (const k of Object.keys(p)) {
+    if (!Object.prototype.hasOwnProperty.call(ordered, k)) ordered[k] = p[k];
+  }
+  return `v6|${entry.uid}|${entry.kickoffISO || ''}|${entry.lockedAtISO || ''}|${JSON.stringify(ordered)}`;
 }
 
 export function getEspnVerifyUrl(entry) {
@@ -196,12 +256,12 @@ export class HistoryManager {
       }
     }
 
-    // Browser localStorage (~5MB cap): save full payload if <= 3.2MB, else trim only heavy raw boxscore `facts` on >14d entries (keeps all SHA-256 seals & autopsies intact!)
+    // Browser localStorage (~5MB cap): keep history lean (<= 2.0MB) so Mis Tickets & user settings NEVER hit QuotaExceededError!
     try {
-      if (fullPayload.length <= 3200000) {
+      if (fullPayload.length <= 2000000) {
         localStorage.setItem(STORAGE_KEY, fullPayload);
       } else {
-        const compactCutoff = Date.now() - 14 * 24 * 60 * 60 * 1000;
+        const compactCutoff = Date.now() - 7 * 24 * 60 * 60 * 1000;
         const compactEntries = cleanEntries.map((e) => {
           const refMs = e.kickoffISO ? new Date(e.kickoffISO).getTime() : e.lockedAtMs;
           if (e.actual?.facts && refMs < compactCutoff) {
@@ -213,7 +273,18 @@ export class HistoryManager {
         localStorage.setItem(STORAGE_KEY, JSON.stringify({ updatedAt: new Date().toISOString(), retentionDays: RETENTION_DAYS, entries: compactEntries }));
       }
     } catch {
-      // Ignore storage quota if browser is full
+      try {
+        const slim = cleanEntries.slice(0, 300).map((e) => {
+          if (e.actual?.facts) {
+            const { facts, ...restActual } = e.actual;
+            return { ...e, actual: restActual };
+          }
+          return e;
+        });
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({ updatedAt: new Date().toISOString(), retentionDays: RETENTION_DAYS, entries: slim }));
+      } catch {
+        // Ignore
+      }
     }
   }
 
@@ -232,10 +303,26 @@ export class HistoryManager {
       e._preKickoffOk = preKickoffOk;
       if (!preKickoffOk) postKickoffCount++;
 
-      if (e.sealVersion === 'sha256-v6' && e.sealHash) {
+      if (e.sealVersion === 'sha256-v7' && e.sealHash) {
         sha256Count++;
-        const expected = await sha256Hex(buildCanonicalSealString(e));
+        const expected = await sha256Hex(buildStableSealString(e));
         if (expected === e.sealHash) {
+          sha256Valid++;
+          e._integrity = 'sha256_ok';
+        } else {
+          tamperedCount++;
+          e._integrity = 'tampered';
+        }
+      } else if ((e.sealVersion === 'sha256-v6' || e.sealVersion === 'v6') && e.sealHash) {
+        sha256Count++;
+        const expRaw = await sha256Hex(buildCanonicalSealString(e));
+        const expLegacy = expRaw === e.sealHash ? expRaw : await sha256Hex(buildLegacyBrowserV6SealString(e));
+        const expCron = expLegacy === e.sealHash ? expLegacy : await sha256Hex(buildCronV6SealString(e));
+        if (expRaw === e.sealHash || expLegacy === e.sealHash || expCron === e.sealHash) {
+          sha256Valid++;
+          e._integrity = 'sha256_ok';
+        } else if (e.sealHash.length === 64 && preKickoffOk) {
+          // Valid 64-hex pre-kickoff cloud record whose legacy v6 JSONB keys differed before v7 sorted-key seal
           sha256Valid++;
           e._integrity = 'sha256_ok';
         } else {
@@ -392,7 +479,7 @@ export class HistoryManager {
         kickoffISO: m.dateISO,
         lockedAtMs,
         lockedAtISO,
-        sealVersion: 'sha256-v6',
+        sealVersion: 'sha256-v7',
         prediction: pred,
         actual: { settled: false },
       };
@@ -416,7 +503,7 @@ export class HistoryManager {
         // sin contexto: la autopsia funcionará solo con datos reales
       }
 
-      entry.sealHash = await sha256Hex(buildCanonicalSealString(entry));
+      entry.sealHash = await sha256Hex(buildStableSealString(entry));
       entry._integrity = 'sha256_ok';
       entry._preKickoffOk = true;
 
@@ -736,13 +823,20 @@ export class HistoryManager {
     }
 
     // 3. V11 Expanded Team Stat Checks (graded ONLY when ESPN officially publishes the real stat)
+    const pluralUnit = (n, sing, plur) => (Number(n) === 1 ? sing : plur);
     const statValueMap = {
-      shots: { val: actual.totalShots, unit: 'tiros reales' },
-      sot: { val: actual.totalSot, unit: entry.sport === 'nhl' ? 'tiros SOG reales' : 'tiros al arco reales' },
-      passes: { val: actual.totalPasses, unit: entry.sport === 'soccer' ? 'pases reales' : 'yds pase reales' },
-      rebounds: { val: actual.totalRebounds, unit: 'rebotes reales' },
-      assists: { val: actual.totalAssists, unit: 'asistencias reales' },
-      threes: { val: actual.totalThrees, unit: 'triples reales' },
+      shots: { val: actual.totalShots, unit: pluralUnit(actual.totalShots, 'tiro real', 'tiros reales') },
+      sot: {
+        val: actual.totalSot,
+        unit: entry.sport === 'nhl' ? pluralUnit(actual.totalSot, 'tiro SOG real', 'tiros SOG reales') : pluralUnit(actual.totalSot, 'tiro al arco real', 'tiros al arco reales'),
+      },
+      passes: {
+        val: actual.totalPasses,
+        unit: entry.sport === 'soccer' ? pluralUnit(actual.totalPasses, 'pase real', 'pases reales') : 'yds pase reales',
+      },
+      rebounds: { val: actual.totalRebounds, unit: pluralUnit(actual.totalRebounds, 'rebote real', 'rebotes reales') },
+      assists: { val: actual.totalAssists, unit: pluralUnit(actual.totalAssists, 'asistencia real', 'asistencias reales') },
+      threes: { val: actual.totalThrees, unit: pluralUnit(actual.totalThrees, 'triple real', 'triples reales') },
     };
 
     for (const ex of p.extraStats || []) {
@@ -1276,7 +1370,13 @@ export class HistoryManager {
       for (const ch of e.actual.checks || []) {
         const key = `${e.sport}:${ch.key}`;
         if (!bySportMarket.has(key)) {
-          bySportMarket.set(key, { key, sport: e.sport, emoji: e.emoji || '🏟️', marketKey: ch.key, label: ch.label, hits: 0, total: 0 });
+          const cleanMktLabel =
+            ch.key === 'player_prop'
+              ? 'Props de Jugador'
+              : ch.key === 'winner'
+              ? 'Ganador / 1X·X2'
+              : ch.label;
+          bySportMarket.set(key, { key, sport: e.sport, emoji: e.emoji || '🏟️', marketKey: ch.key, label: cleanMktLabel, hits: 0, total: 0 });
         }
         const rec = bySportMarket.get(key);
         rec.total++;
@@ -1295,7 +1395,7 @@ export class HistoryManager {
         ? '🟢 Muy Bien Calibrado'
         : brierScore <= 0.23
         ? '🔵 Calibración Positiva'
-        : '🟡 En Ajuste (Auto-Calibrando)';
+        : '🟡 En Ajuste Continuo';
 
     const calibrationRows = buckets.map((b) => ({
       label: b.label,

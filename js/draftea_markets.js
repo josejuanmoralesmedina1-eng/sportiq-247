@@ -1126,7 +1126,7 @@ export function evaluateAdjustableLine(match, kind, customLine, whatIfDelta = nu
     recommendedText: `${isOv ? '+' : '-'} ${line} ${unit}`,
     bestPct: Math.max(overPct, underPct),
     fairOdds: +(100 / Math.max(5, Math.max(overPct, underPct))).toFixed(2),
-    detail: `Proyección Student-t: ~${baseTot.toFixed(1)} ${unit.toLowerCase()}`,
+    detail: `Proyección SportIQ: ~${baseTot.toFixed(1)} ${unit.toLowerCase()}`,
   };
 }
 

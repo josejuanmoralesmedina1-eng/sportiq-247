@@ -179,6 +179,14 @@ const EXTRA_SOCCER_LABELS = {
   'afc.champions': 'AFC Champions',
   'fifa.friendly': 'Amistosos FIFA',
   'fifa.worldq': 'Eliminatorias FIFA',
+  'eng.3': 'League One (ING)',
+  'eng.4': 'League Two (ING)',
+  'eng.5': 'National League (ING)',
+  'sco.2': 'Championship Escocia',
+  'nir.1': 'Premiership Irlanda N.',
+  'wal.1': 'Cymru Premier (Gales)',
+  'isr.1': 'Liga Premier Israel',
+  'caf.nations': 'Copa Africana (AFCON)',
 };
 
 export function resolveSoccerLeagueMeta(slug) {
@@ -190,9 +198,10 @@ export function resolveSoccerLeagueMeta(slug) {
   }
   if (clean && !clean.startsWith('uid_')) {
     const pretty = clean
-      .replace(/[._]+/g, ' ')
+      .replace(/[-._]+/g, ' ')
       .replace(/\b\w/g, (c) => c.toUpperCase());
-    return { id: clean, sport: 'soccer', label: `Fútbol · ${pretty}`, emoji: '⚽', path: `soccer/${clean}`, priority: 3 };
+    const apiPath = clean.includes('.') ? `soccer/${clean}` : 'soccer/all';
+    return { id: clean, sport: 'soccer', label: pretty, emoji: '⚽', path: apiPath, priority: 3 };
   }
   return { id: 'soccer.global', sport: 'soccer', label: 'Fútbol Mundial', emoji: '⚽', path: 'soccer/all', priority: 3 };
 }

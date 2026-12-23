@@ -158,7 +158,16 @@ export async function fetchWhalesForMarket(conditionId, outcomes = [], prices = 
       const payoutUsd = shares;
       const outcomeName = idx === 0 ? out0 : out1;
       const wallet = String(h.proxy_wallet || '');
-      const displayName = h.name || h.pseudonym || (wallet ? `${wallet.slice(0, 6)}…${wallet.slice(-4)}` : 'Cuenta');
+      const rawName = String(h.name || h.pseudonym || '').trim();
+      const isHexDump = /^0x[a-f0-9]{10,}/i.test(rawName);
+      const displayName =
+        rawName && !isHexDump
+          ? rawName.slice(0, 24)
+          : wallet
+          ? `Cuenta ${wallet.slice(0, 6)}…${wallet.slice(-4)}`
+          : rawName
+          ? `Cuenta ${rawName.slice(0, 6)}…${rawName.slice(-4)}`
+          : 'Cuenta Pro';
 
       if (idx === 0) side0WhaleUsd += stakeUsd;
       else side1WhaleUsd += stakeUsd;
@@ -254,9 +263,18 @@ export async function loadRealMoneyFlowBoard(allMatches = [], { minStrongGainUsd
     const mkt = pickPrimaryMoneylineMarket(ev);
     if (!mkt) continue;
 
-    const outcomes = safeParseJsonArr(mkt.outcomes);
+    const rawOutcomes = safeParseJsonArr(mkt.outcomes);
     const prices = safeParseJsonArr(mkt.outcomePrices).map(Number);
-    if (outcomes.length < 2) continue;
+    if (rawOutcomes.length < 2) continue;
+
+    // Replace raw English binary "Yes"/"No" outcomes with clear Spanish team/option labels
+    const groupLbl = String(mkt.groupItemTitle || '').trim();
+    const outcomes = rawOutcomes.map((o, idx) => {
+      const s = String(o || '').trim();
+      if (/^yes$/i.test(s)) return groupLbl ? `Sí (${groupLbl})` : 'Sí (A favor)';
+      if (/^no$/i.test(s)) return groupLbl ? `No (${groupLbl})` : 'No (En contra)';
+      return s;
+    });
 
     const p0Pct = Math.round((prices[0] || 0.5) * 100);
     const p1Pct = Math.round((prices[1] || 0.5) * 100);

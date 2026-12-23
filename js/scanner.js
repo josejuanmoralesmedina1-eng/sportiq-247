@@ -276,6 +276,7 @@ const DRAFTEA_CODE_MAP = {
   uconn: 'UConn',
   connecticut: 'UConn',
   boise: 'Boise State',
+  unm: 'New Mexico',
   dayton: 'Dayton',
   ame: 'América',
   caz: 'Cruz Azul',
@@ -471,70 +472,132 @@ export function parseTicketText(rawText) {
   // Handles "Mañana (08:45) · RIY vs HIL", "Hoy (19:00)", "22/dic (14:00) · INT vs LAZ", "26/dic (06:30)", "Final · ATA (2) vs (2) NAP",
   // AND "TOTAL DE GOLES" / "GOLES TOTALES" / "GANA" / "EMPATE" / "AMBOS ANOTAN" even with leading crest junk ("Ly TOTAL DE GOLES")!
   const timeHeaderRe = /^(?:\d+h[:\s]*\d+m|\d{1,2}\s*[/\-]\s*(?:ene|feb|mar|abr|may|jun|jul|ago|sep|oct|nov|dic)\b|final\s*[•·\-–]?\s*[a-z]{2,4}|(?:hoy|ma[ñn]ana|mafiana|marana|[a-zñ]{3,8})\s*[\(\[]\s*\d{1,2}[:.;]\d{2})/i;
-  const marketHeaderRe = /(?:^(?:(?:gana|cana|oana|qana|sana)\b|empate\b|doble\s*oportunidad|ambos\s*anotan|h[aá]ndicap|resultado\s*final)|\btotal\s*de\s*goles\b|\bgoles\s*totales\b|\bpuntos\s*totales\b|\bjuegos\s*totales\b|\btiros\s*de\s*esquina\b|\btarjetas\b)/i;
+  const marketHeaderRe = /(?:^(?:(?:gana|cana|oana|qana|sana)\b|empate\b|spread\b|doble\s*oportunidad|ambos\s*anotan|h[aá]ndicap|resultado\s*final)|\btotal\s*de\s*goles\b|\bgoles\s*totales\b|\bpuntos\s*totales\b|\bjuegos\s*totales\b|\btiros\s*de\s*esquina\b|\btarjetas\b)/i;
   const hasDrafteaBlocks = lines.some((l) => timeHeaderRe.test(l) || marketHeaderRe.test(l));
+
+  // Helper: detect a pure team-name line (e.g. "Georgetown Hoyas 20", "Connecticut Huskies 41", "Boise State Broncos")
+  const isPureTeamLine = (l) => {
+    if (!l || timeHeaderRe.test(l) || marketHeaderRe.test(l) || NOISE_LINE_RE.test(l)) return false;
+    if (/^[↑↓tv+\-]\s*\d/i.test(l) || /\b\d{1,3}[.,]5\b/.test(l) || /^\d{1,2}[.,]\d{2}\s*[x×]?$/i.test(l)) return false;
+    if (/[+-]\d{1,2}(?:[.,]5)?\s*$/.test(l)) return false; // e.g. "UNM -8.5" is a spread pick, not a bare team header
+    const cleaned = cleanTeamCrestNoise(l.replace(/\s+\d{1,3}\s*$/, ''));
+    return isRealTeamToken(cleaned) && cleaned.length >= 3;
+  };
 
   const rawBlocks = [];
   if (hasDrafteaBlocks) {
     let cur = [];
-    let seenFirstHeader = false;
+    let currentMatchTeams = []; // Active Draftea SGP pair [Team A, Team B] shared across sub-markets!
+    let pendingTeams = [];
 
-    for (const rawLine of lines) {
-      const line = rawLine.replace(/^[x×✕•·\-–|]+\s*/i, '').trim();
+    const flushCur = () => {
+      if (!cur.length) return;
+      const hasMkt = cur.some((c) => marketHeaderRe.test(c) || /[↑↓]\s*\d|mas\s+de|menos\s+de|[+-]\d+[.,]?5?/i.test(c));
+      if (!hasMkt) {
+        cur = [];
+        return;
+      }
+      const hasVs = cur.some((c) => /\bvs\.?\b|\s@\s/i.test(c));
+      if (!hasVs && currentMatchTeams.length >= 2) {
+        cur.push(`${currentMatchTeams[0]} vs ${currentMatchTeams[1]}`);
+      }
+      rawBlocks.push(cur);
+      cur = [];
+    };
+
+    for (let li = 0; li < lines.length; li++) {
+      const line = lines[li].replace(/^[x×✕•·\-–|]+\s*/i, '').trim();
       if (!line || line.length < 2) continue;
 
       if (FOOTER_STOP_RE.test(line) && (rawBlocks.length > 0 || cur.length >= 2)) {
-        if (cur.length) { rawBlocks.push(cur); cur = []; }
+        flushCur();
         break;
       }
 
       if (NOISE_LINE_RE.test(line)) {
-        if (cur.length && !BARE_HEADER_RE.test(cur[0])) { rawBlocks.push(cur); cur = []; }
+        flushCur();
+        pendingTeams = [];
         continue;
       }
 
       const isTimeHdr = timeHeaderRe.test(line);
       const isMktHdr = marketHeaderRe.test(line);
 
-      if (!seenFirstHeader) {
-        if (!isMktHdr && !isTimeHdr) continue;
-        seenFirstHeader = true;
-      }
-
-      // Any date/time/Final header starts a fresh leg and preserves inline "RIY vs HIL" / "ATA (2) vs (2) NAP" + date badge!
+      // Any date/time/Final header starts a fresh match group and preserves inline "RIY vs HIL" / "ATA (2) vs (2) NAP"!
       if (isTimeHdr) {
-        if (cur.length >= 1) { rawBlocks.push(cur); cur = []; }
+        flushCur();
+        pendingTeams = [];
+        currentMatchTeams = [];
         const dateTagM = line.match(/^(\d{1,2}\s*[/\-]\s*(?:ene|feb|mar|abr|may|jun|jul|ago|sep|oct|nov|dic)|final)/i);
         const scoreVsM = line.match(/([A-Za-z0-9]{2,5})\s*\((\d+)\)\s*vs\.?\s*\((\d+)\)\s*([A-Za-z0-9]{2,5})/i);
         const plainVsM = line.match(/([A-Za-z0-9ÁÉÍÓÚÑáéíóúñ.\s]{2,28})\s+vs\.?\s+([A-Za-z0-9ÁÉÍÓÚÑáéíóúñ.\s]{2,28})/i);
         if (scoreVsM) {
           const left = expandAbbrevCode(scoreVsM[1]);
           const right = expandAbbrevCode(scoreVsM[4]);
+          if (isRealTeamToken(left) && isRealTeamToken(right)) currentMatchTeams = [left, right];
           cur.push(`__META_SCORE__:${scoreVsM[2]}-${scoreVsM[3]}`);
           cur.push(`${left} vs ${right}`);
         } else if (plainVsM) {
           const left = expandAbbrevCode(cleanTeamCrestNoise(plainVsM[1].replace(/.*[\)\]\-·«»]/, '')));
           const right = expandAbbrevCode(cleanTeamCrestNoise(plainVsM[2]));
           if (dateTagM) cur.push(`__META_DATE__:${dateTagM[1]}`);
-          if (left && right) cur.push(`${left} vs ${right}`);
+          if (isRealTeamToken(left) && isRealTeamToken(right)) {
+            currentMatchTeams = [left, right];
+            cur.push(`${left} vs ${right}`);
+          }
         } else if (dateTagM) {
           cur.push(`__META_DATE__:${dateTagM[1]}`);
         }
         continue;
       }
 
-      if (isMktHdr && cur.length >= 1) {
-        const curIsMetaOnly = cur.every((c) => c.startsWith('__META_') || (/\bvs\.?\b/i.test(c) && !marketHeaderRe.test(c)));
-        const prevIsBareOnly = cur.length === 1 && BARE_HEADER_RE.test(cur[0]);
-        if (!curIsMetaOnly && !prevIsBareOnly) {
-          rawBlocks.push(cur);
-          cur = [line];
-          continue;
-        }
+      // Detect Draftea SGP Team Pair (2 consecutive team lines BEFORE a market header, e.g. "Georgetown Hoyas" + "Connecticut Huskies" followed by "GANA" or "PUNTOS TOTALES"!)
+      const nextLine = (lines[li + 1] || '').replace(/^[x×✕•·\-–|]+\s*/i, '').trim();
+      const nextNextLine = (lines[li + 2] || '').replace(/^[x×✕•·\-–|]+\s*/i, '').trim();
+      const looksLikeSgpStart =
+        isPureTeamLine(line) &&
+        isPureTeamLine(nextLine) &&
+        (marketHeaderRe.test(nextNextLine) || timeHeaderRe.test(nextNextLine) || (cur.length >= 2 && !BARE_HEADER_RE.test(cur[cur.length - 1])));
+
+      if (looksLikeSgpStart) {
+        flushCur();
+        const tA = expandAbbrevCode(cleanTeamCrestNoise(line.replace(/\s+\d{1,3}\s*$/, '')));
+        const tB = expandAbbrevCode(cleanTeamCrestNoise(nextLine.replace(/\s+\d{1,3}\s*$/, '')));
+        currentMatchTeams = [tA, tB];
+        pendingTeams = [];
+        li++; // consume both team lines cleanly!
+        continue;
       }
+
+      if (isMktHdr) {
+        if (pendingTeams.length >= 2) {
+          currentMatchTeams = pendingTeams.slice(-2);
+          pendingTeams = [];
+        }
+        if (cur.length >= 1) {
+          const curIsMetaOnly = cur.every((c) => c.startsWith('__META_') || (/\bvs\.?\b/i.test(c) && !marketHeaderRe.test(c)));
+          const prevIsBareOnly = cur.length === 1 && BARE_HEADER_RE.test(cur[0]);
+          if (!curIsMetaOnly && !prevIsBareOnly) {
+            flushCur();
+            cur = [line];
+            continue;
+          }
+        }
+        cur.push(line);
+        continue;
+      }
+
+      // If we haven't started a market block yet, buffer standalone team names
+      if (!cur.length && isPureTeamLine(line)) {
+        const tClean = expandAbbrevCode(cleanTeamCrestNoise(line.replace(/\s+\d{1,3}\s*$/, '')));
+        pendingTeams.push(tClean);
+        if (pendingTeams.length >= 2) currentMatchTeams = pendingTeams.slice(-2);
+        continue;
+      }
+
       cur.push(line);
     }
-    if (cur.length) rawBlocks.push(cur);
+    flushCur();
   } else {
     for (const line of lines) {
       if (FOOTER_STOP_RE.test(line) && rawBlocks.length > 0) break;
@@ -596,17 +659,25 @@ export function parseTicketText(rawText) {
       const nonVsTeam = teamCandidateLines.find((tl) => !/\bvs\.?\b/i.test(tl));
       pickTarget = nonVsTeam ? expandAbbrevCode(nonVsTeam) : '';
     } else if (marketType === 'winner' || marketType === 'double_chance' || marketType === 'handicap') {
-      const cleanedHdr = cleanTeamCrestNoise(cleanBadgeNoise(cleanNoiseTokens(hdrLine)));
-      if (cleanedHdr && cleanedHdr.length >= 3 && !/^(?:pa|90|si|no|empate|total|goles)$/i.test(cleanedHdr)) {
-        const prefix = cleanedHdr.replace(/\.+$/, '').trim();
-        const fullFromStack = teamCandidateLines.find((tl) => {
-          const a = normalizeSearchText(tl);
-          const b = normalizeSearchText(prefix);
-          return b.length >= 3 && (a.startsWith(b.slice(0, Math.min(6, b.length))) || a.includes(b) || b.includes(a));
-        });
-        pickTarget = fullFromStack || prefix;
-      } else if (teamCandidateLines.length) {
-        pickTarget = teamCandidateLines.find((tl) => !/\bvs\.?\b/i.test(tl)) || teamCandidateLines[0];
+      // For SPREAD / Hándicap lines like "UNM -8.5", extract the team token right before the handicap number!
+      const spreadPickLine = cleanBlk.find((l) => !marketHeaderRe.test(l) && /[+-]\d{1,2}(?:[.,]5)?\b/.test(l));
+      if (marketType === 'handicap' && spreadPickLine) {
+        const rawTeam = cleanTeamCrestNoise(spreadPickLine.replace(/[+-]\d{1,2}(?:[.,]5)?.*$/, '').trim());
+        pickTarget = expandAbbrevCode(rawTeam) || rawTeam;
+      } else {
+        const cleanedHdr = cleanTeamCrestNoise(cleanBadgeNoise(cleanNoiseTokens(hdrLine)));
+        if (cleanedHdr && cleanedHdr.length >= 3 && !/^(?:pa|90|si|no|empate|total|goles|spread|puntos|puntos\s+totales|handicap)$/i.test(cleanedHdr)) {
+          const prefix = cleanedHdr.replace(/\.+$/, '').trim();
+          const fullFromStack = teamCandidateLines.find((tl) => {
+            const a = normalizeSearchText(tl);
+            const b = normalizeSearchText(prefix);
+            return b.length >= 3 && (a.startsWith(b.slice(0, Math.min(6, b.length))) || a.includes(b) || b.includes(a));
+          });
+          pickTarget = expandAbbrevCode(fullFromStack || prefix);
+        } else if (teamCandidateLines.length) {
+          const nonVsPick = teamCandidateLines.find((tl) => !/\bvs\.?\b/i.test(tl)) || teamCandidateLines[0];
+          pickTarget = expandAbbrevCode(nonVsPick);
+        }
       }
     }
 
@@ -955,8 +1026,13 @@ function buildRecommendedSwap(leg, match, userProbPct, settledState) {
     };
   }
 
-  let adviceLabel = 'Quitar esta pata o cambiar a Doble Oportunidad (1X/X2)';
-  let adviceWhy = 'Riesgo elevado en parlay largo; conviene una línea más baja o partido de las próximas 48h con estadísticas completas.';
+  const looksNonSoccer =
+    /puntos|spread|h[aá]ndicap|rebotes|asistencias|triples|yardas|td\b|ncaab|nba|nfl|nhl/i.test(`${leg.rawText || ''} ${leg.matchupHint || ''}`) ||
+    (leg.line != null && leg.line >= 20);
+  let adviceLabel = looksNonSoccer
+    ? 'Quitar esta pata, bajar la línea o usar Ganador Directo (ML)'
+    : 'Quitar esta pata o cambiar a Doble Oportunidad (1X/X2)';
+  let adviceWhy = 'Riesgo elevado en parlay largo; conviene una línea más conservadora o partido con datos oficiales completos.';
   if (leg.marketType === 'team_over_goals' && (leg.line ?? 1.5) >= 2.5) {
     adviceLabel = `Bajar a ${leg.pickTarget || 'Equipo'} ↑ 0.5 / ↑ 1.5 Goles o Más de 1.5 del Partido (~76%+)`;
     adviceWhy = `Pedir ${Math.ceil(leg.line)}+ goles de un solo equipo es muy arriesgado; bajar 1 gol sube la probabilidad casi +25%.`;

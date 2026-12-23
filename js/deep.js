@@ -68,10 +68,8 @@ async function fetchJsonSmart(url, useProxyFirst = false, timeoutMs = 11000) {
 }
 
 async function fetchTextProxied(url, timeoutMs = 10000) {
-  if (location.protocol === 'file:') return null;
-  const target = isLocalServer()
-    ? `${APP_CONFIG.proxyBase}${encodeURIComponent(url)}&format=text`
-    : `https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`;
+  if (!isLocalServer()) return null; // Avoid brittle third-party allorigins.win CORS blocks on public HTTPS
+  const target = `${APP_CONFIG.proxyBase}${encodeURIComponent(url)}&format=text`;
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
@@ -1022,7 +1020,7 @@ function computeRefinedVerdict(match, predictor, h10, a10, refinedPoisson, injur
     );
   } else {
     narrative.push(
-      `📐 **Evaluación bayesiana:** Probabilidad calibrada **${refinedProbPct}%** · Valor esperado **${refinedEV.evPct >= 0 ? '+' : ''}${refinedEV.evPct}% EV** (cuota justa ${refinedEV.fairOdds}x).`
+      `📐 **Evaluación final SportIQ:** Probabilidad estimada **${refinedProbPct}%** · Valor esperado **${refinedEV.evPct >= 0 ? '+' : ''}${refinedEV.evPct}% EV** (cuota justa ${refinedEV.fairOdds}x).`
     );
   }
 

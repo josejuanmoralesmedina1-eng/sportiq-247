@@ -32,8 +32,18 @@ async function fetchJsonDirectOrProxy(url, preferProxy = false, timeoutMs = 8500
     }
   };
 
+  const isVercelPublic =
+    location.protocol === 'https:' &&
+    location.hostname !== '127.0.0.1' &&
+    location.hostname !== 'localhost' &&
+    !location.hostname.endsWith('netlify.app');
+
   if (preferProxy && isLocalServer()) {
     try { return await tryFetch(APP_CONFIG.proxyBase + encodeURIComponent(url)); } catch { /* fallback */ }
+  }
+  // Route api-web.nhle.com directly via /api/espn on Vercel (avoids browser CORS console error completely!)
+  if (isVercelPublic && /^https:\/\/api-web\.nhle\.com\//.test(url)) {
+    return await tryFetch(`/api/espn?url=${encodeURIComponent(url)}`);
   }
   try {
     return await tryFetch(url);
@@ -41,7 +51,7 @@ async function fetchJsonDirectOrProxy(url, preferProxy = false, timeoutMs = 8500
     if (isLocalServer()) {
       return await tryFetch(APP_CONFIG.proxyBase + encodeURIComponent(url));
     }
-    if (location.protocol === 'https:' && /^https:\/\/site(\.web)?\.api\.espn\.com\//.test(url) && !location.hostname.endsWith('netlify.app')) {
+    if (isVercelPublic && /^https:\/\/(site(\.web)?\.api\.espn\.com|api-web\.nhle\.com)\//.test(url)) {
       return await tryFetch(`/api/espn?url=${encodeURIComponent(url)}`);
     }
     throw new Error('fetch_failed');

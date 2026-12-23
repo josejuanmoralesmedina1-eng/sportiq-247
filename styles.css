@@ -746,6 +746,9 @@ body {
   flex-direction: column;
   gap: 16px;
 }
+.modal-body > * {
+  flex-shrink: 0;
+}
 
 .deep-grid {
   display: grid;
@@ -970,6 +973,7 @@ body {
   display: flex;
   gap: 6px;
   flex-wrap: wrap;
+  flex-shrink: 0;
   border-bottom: 1px solid var(--border);
   padding-bottom: 10px;
 }
@@ -5507,11 +5511,15 @@ body {
   }
   .deep-tabs {
     flex-wrap: nowrap !important;
+    flex-shrink: 0 !important;
+    min-height: 44px;
     overflow-x: auto;
+    overflow-y: hidden;
     -webkit-overflow-scrolling: touch;
     scrollbar-width: none;
     gap: 6px;
-    padding-bottom: 4px;
+    padding-bottom: 6px;
+    align-items: center;
   }
   .deep-tabs::-webkit-scrollbar {
     display: none;
@@ -5967,24 +5975,39 @@ body {
 /* V24 OMNI-WORLD: FLOATING CONTACT BUBBLES, MESSAGES VIEW & LAPTOP POLISH   */
 /* ========================================================================= */
 
-/* Floating Contact Bubbles Dock (Desktop: bottom-right cleanly out of card text; Mobile: bottom-left across from Ticket FAB) */
+/* Floating Contact Bubbles Dock (Desktop: bottom-right sleek & unobtrusive; Mobile: bottom-left across from Ticket FAB) */
 .contact-bubbles-dock {
   position: fixed;
-  right: 18px;
-  bottom: 18px;
+  right: 12px;
+  bottom: 14px;
   z-index: 66;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
+  opacity: 0.86;
+  transition: opacity 0.18s ease;
+}
+.contact-bubbles-dock:hover {
+  opacity: 1;
+}
+
+.timer-val-pre,
+.timer-val-live {
+  white-space: nowrap;
+}
+
+.main-layout,
+.history-view {
+  padding-bottom: 92px;
 }
 
 .contact-bubble {
-  width: 44px;
-  height: 44px;
+  width: 40px;
+  height: 40px;
   border-radius: 50%;
   display: grid;
   place-items: center;
-  font-size: 19px;
+  font-size: 17px;
   text-decoration: none;
   cursor: pointer;
   color: #f8fafc;
@@ -6143,17 +6166,21 @@ body {
 
 /* Mobile Responsive Polish for v24 Contact Bubbles, Messages View & 14 Sport Pills */
 @media (max-width: 860px) {
+  .history-view {
+    padding-bottom: 126px !important;
+  }
   .contact-bubbles-dock {
-    left: 12px;
+    left: 10px;
     right: auto;
-    bottom: calc(70px + env(safe-area-inset-bottom));
+    bottom: calc(68px + env(safe-area-inset-bottom));
     flex-direction: row;
-    gap: 8px;
+    gap: 6px;
+    opacity: 0.88;
   }
   .contact-bubble {
-    width: 42px;
-    height: 42px;
-    font-size: 18px;
+    width: 38px;
+    height: 38px;
+    font-size: 16px;
   }
   .contact-layout-grid,
   .cf-row-2 {

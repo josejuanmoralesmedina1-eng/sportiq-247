@@ -37,10 +37,8 @@ async function fetchJsonSmart(url, timeoutMs = 8000) {
 }
 
 async function fetchRssText(url, timeoutMs = 7500) {
-  if (location.protocol === 'file:') return null;
-  const target = isLocalServer()
-    ? `${APP_CONFIG.proxyBase}${encodeURIComponent(url)}&format=text`
-    : `https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`;
+  if (!isLocalServer()) return null; // Avoid third-party allorigins.win CORS blocks on public HTTPS
+  const target = `${APP_CONFIG.proxyBase}${encodeURIComponent(url)}&format=text`;
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), timeoutMs);
   try {

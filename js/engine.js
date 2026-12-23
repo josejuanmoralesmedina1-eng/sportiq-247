@@ -478,12 +478,18 @@ function parseTeamEvent(ev, league, dayKey, injuriesMap, b2bSet, leagueStandings
   const state = statusObj.type?.state || 'pre';
   const statusDetail = statusObj.type?.shortDetail || statusObj.type?.description || '';
 
-  // Derive accurate CDMX dayKey from actual kickoff ISO so undated live-sweeps never mislabel tomorrow as today
+  // Derive accurate CDMX dayKey from actual kickoff ISO & drop offseason games > 6.5 days away (e.g. May WNBA / Feb MLB!)
   let resolvedDayKey = dayKey;
   const isoDate = comp.date || ev.date;
   if (state === 'in') {
     resolvedDayKey = 'today';
   } else if (isoDate) {
+    const koMs = new Date(isoDate).getTime();
+    const nowMs = Date.now();
+    // Skip far-future offseason schedules (> 6.5 days ahead) so they NEVER pollute "Hoy" or active sport filters!
+    if (state === 'pre' && Number.isFinite(koMs) && koMs > nowMs + 6.5 * 86400 * 1000) {
+      return null;
+    }
     try {
       const dParts = new Intl.DateTimeFormat('en-CA', {
         timeZone: APP_CONFIG.timezone,
@@ -495,7 +501,8 @@ function parseTeamEvent(ev, league, dayKey, injuriesMap, b2bSet, leagueStandings
       if (ymd === getDateYYYYMMDD(0)) resolvedDayKey = 'today';
       else if (ymd === getDateYYYYMMDD(1)) resolvedDayKey = 'tomorrow';
       else if (ymd === getDateYYYYMMDD(2)) resolvedDayKey = 'day2';
-      else if (ymd === getDateYYYYMMDD(3) || ymd === getDateYYYYMMDD(4) || ymd === getDateYYYYMMDD(5)) resolvedDayKey = 'week';
+      else if (ymd === getDateYYYYMMDD(3) || ymd === getDateYYYYMMDD(4) || ymd === getDateYYYYMMDD(5) || ymd === getDateYYYYMMDD(6)) resolvedDayKey = 'week';
+      else if (state === 'pre' && Number.isFinite(koMs) && koMs > nowMs) resolvedDayKey = 'week';
     } catch {
       // Keep passed dayKey
     }
@@ -1275,7 +1282,7 @@ export function analyzeMatch(match) {
       steamSignal = {
         type: 'for',
         deltaPct: favSteamPct,
-        label: `⚡ Steam Pro (+${favSteamPct}% a favor)`,
+        label: `📈 Movimiento de línea (+${favSteamPct}% a favor)`,
       };
       logitAdj += Math.min(0.12, favSteamPct * 0.022);
       reasons.unshift(`⚡ Movimiento Sharp (Open→Actual): dinero profesional empujó a ${fav.name} +${favSteamPct}%`);
@@ -1378,7 +1385,7 @@ export function analyzeMatch(match) {
     } else {
       consensusStatus = `🚨 Divergencia ${gapMarketModel}%`;
       consensusTone = 'warn';
-      risks.push(`🧠 Alerta IA de Divergencia: Mercado ${marketProb}% vs Modelo ${modelProb}% — revisar bajas/OLS`);
+      risks.push(`⚠️ Diferencia notable entre cuota (${marketProb}%) y proyección (${modelProb}%) — revisar alineaciones`);
     }
   }
 
@@ -1540,7 +1547,7 @@ export function analyzeMatch(match) {
       ? `${fav.name} controla el partido (marcador probable ${poisson.topScores[0].score} o ${poisson.topScores[1].score}, ${smartTotal.label} al ${smartTotal.probPct}%).`
       : sport === 'tennis' && tennisMarkov
       ? `${fav.name} impone saque (${tennisMarkov.fav20Pct}% en 2 sets, ~${tennisMarkov.expectedGames} juegos).`
-      : `${fav.name} proyecta ventaja bayesiana (${probPct}% · previsibilidad ${entropy.predictabilityPct}%).`;
+      : `${fav.name} proyecta ventaja estadística (${probPct}% · previsibilidad ${entropy.predictabilityPct}%).`;
 
   const mainRiskScenario =
     risks[0] ||
@@ -1807,7 +1814,7 @@ export function buildTeamStatMarkets(match) {
       pickLabel: `↑ ${passLine} Pases (${analysis.favName} ~${favPossReal}% pos.)`,
       projection: liveIntel?.possH != null ? `VIVO Pos.: ${Math.round(liveIntel.possH)}%-${Math.round(liveIntel.possA)}%` : `Est. ~${expPasses} pases prec.`,
       probPct: pPasses,
-      detail: blPasses.isReal || hR?.possessionPct ? '📡 Posesión real · Student-t' : 'Ritmo circulación · Student-t',
+      detail: blPasses.isReal || hR?.possessionPct ? '📡 Posesión real del equipo' : 'Ritmo de circulación',
       sealable: true,
     });
   }
@@ -1860,7 +1867,7 @@ export function buildTeamStatMarkets(match) {
         ? `Real ${hR.ptsPG}+${aR.ptsPG} → ~${baseTot} pts`
         : `Modelo ~${baseTot} pts`,
       probPct: totProb,
-      detail: odds.overUnder ? `Línea ${odds.overUnder} · Student-t` : 'Ritmo · Student-t',
+      detail: odds.overUnder ? `Línea ${odds.overUnder} · Proyección SportIQ` : 'Ritmo anotador · Proyección SportIQ',
       sealable: false,
     });
 
@@ -1903,7 +1910,7 @@ export function buildTeamStatMarkets(match) {
       pickLabel: `↑ ${astLine} Asistencias`,
       projection: curAst !== null ? `VIVO: ${curAst} ast (${liveIntel.hEff.ast}-${liveIntel.aEff.ast})` : `Est. ~${expAst} ast${blAst.isReal ? ` (${blAst.breakdown})` : ''}`,
       probPct: pAst,
-      detail: blAst.isReal ? '📡 Asistencias reales · NegBinom' : 'Pases canasta · NegBinom',
+      detail: blAst.isReal ? '📡 Asistencias reales por juego' : 'Ritmo de asistencias',
       sealable: true,
     });
 
@@ -1946,7 +1953,7 @@ export function buildTeamStatMarkets(match) {
         pickLabel: smartTotal.label,
         projection: liveIntel?.projFinalTotal ? `VIVO proy. ~${liveIntel.projFinalTotal} pts` : `Clima adj. ~${baseTot} pts`,
         probPct: smartTotal.probPct,
-        detail: `Línea ${smartTotal.line} · Student-t`,
+        detail: `Línea ${smartTotal.line} · Proyección SportIQ`,
         sealable: false,
       });
     }
@@ -1964,7 +1971,7 @@ export function buildTeamStatMarkets(match) {
       pickLabel: `↑ ${passLine} Yds Pase`,
       projection: `Est. ~${expPassYds} yds aéreas${blPass.isReal ? ` (${blPass.breakdown})` : ''}${windPenalty < 1 ? ' · viento' : ''}`,
       probPct: studentTOverPct(expPassYds, passLine, 70),
-      detail: blPass.isReal ? '📡 Aéreo real · Student-t' : 'Ataque aéreo · Student-t',
+      detail: blPass.isReal ? '📡 Ataque aéreo real' : 'Proyección aérea',
       sealable: true,
     });
 
@@ -1981,7 +1988,7 @@ export function buildTeamStatMarkets(match) {
       pickLabel: `↑ ${rushLine} Yds Tierra`,
       projection: `Est. ~${expRushYds} yds tierra${blRush.isReal ? ` (${blRush.breakdown})` : ''}`,
       probPct: studentTOverPct(expRushYds, rushLine, 48),
-      detail: blRush.isReal ? '📡 Terrestre real · Student-t' : 'Juego terrestre · Student-t',
+      detail: blRush.isReal ? '📡 Juego terrestre real' : 'Proyección terrestre',
       sealable: false,
     });
   }
@@ -2247,10 +2254,58 @@ function getScoreboardExtraParams(league) {
   return '&limit=200';
 }
 
+const SEASON_SLUG_TO_CODE = [
+  [/english-premier-league/, 'eng.1'],
+  [/english-league-championship/, 'eng.2'],
+  [/english-league-one/, 'eng.3'],
+  [/english-league-two/, 'eng.4'],
+  [/english-national-league/, 'eng.5'],
+  [/english-fa-cup/, 'eng.fa'],
+  [/english-carabao|league-cup/, 'eng.league_cup'],
+  [/scottish-premiership/, 'sco.1'],
+  [/scottish-championship/, 'sco.2'],
+  [/spanish-laliga-2|segunda/, 'esp.2'],
+  [/spanish-laliga|primera-division/, 'esp.1'],
+  [/italian-serie-b/, 'ita.2'],
+  [/italian-serie-a/, 'ita.1'],
+  [/german-2-bundesliga/, 'ger.2'],
+  [/german-bundesliga/, 'ger.1'],
+  [/french-ligue-2/, 'fra.2'],
+  [/french-ligue-1/, 'fra.1'],
+  [/portuguese-liga|primeira-liga/, 'por.1'],
+  [/dutch-eredivisie/, 'ned.1'],
+  [/belgian-pro-league|jupiler/, 'bel.1'],
+  [/turkish-super-lig/, 'tur.1'],
+  [/greek-super-league/, 'gre.1'],
+  [/swiss-super-league/, 'sui.1'],
+  [/austrian-bundesliga/, 'aut.1'],
+  [/mexican-liga-bbva-mx|liga-mx/, 'mex.1'],
+  [/argentine-liga|superliga/, 'arg.1'],
+  [/brazilian-serie-a|brasileirao/, 'bra.1'],
+  [/major-league-soccer|\bmls\b/, 'usa.1'],
+  [/saudi-pro-league/, 'ksa.1'],
+  [/uefa-champions-league/, 'uefa.champions'],
+  [/uefa-europa-conference/, 'uefa.europa.conf'],
+  [/uefa-europa-league/, 'uefa.europa'],
+  [/africa-cup-of-nations|afcon/, 'caf.nations'],
+  [/australian-a-league/, 'aus.1'],
+  [/israeli-premier/, 'isr.1'],
+  [/northern-ireland|nifl/, 'nir.1'],
+  [/welsh-premier|cymru/, 'wal.1'],
+];
+
 function extractLeagueSlugFromSoccerEvent(ev) {
   for (const lk of ev.links || []) {
     const m = String(lk.href || '').match(/\/league\/([^/?#]+)/i);
     if (m) return m[1].toLowerCase();
+  }
+  const sSlug = String(ev.season?.slug || '').toLowerCase();
+  if (sSlug) {
+    for (const [re, code] of SEASON_SLUG_TO_CODE) {
+      if (re.test(sSlug)) return code;
+    }
+    const clean = sSlug.replace(/^\d{4}(?:-\d{2,4})?-/, '').trim();
+    if (clean) return clean;
   }
   return '';
 }

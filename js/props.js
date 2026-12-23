@@ -427,7 +427,7 @@ export async function analyzeMatchPlayerProps(match, summary, injuries) {
   const starterMinsMult = blowoutIntel?.starterMinsFactor ?? (blowoutRisk ? 0.93 : 1.0);
   if (blowoutRisk) {
     usageAlerts.push(
-      `🪑 Alerta Blowout Student-t (spread ${absSpread}${blowoutIntel ? ` · Prob. paliza ${blowoutIntel.blowoutProbPct}%` : ''}): minutos proyectados de titulares ajustados a ${Math.round(starterMinsMult * 100)}% por descanso en 4to cuarto.`
+      `🪑 Alerta de Paliza (spread ${absSpread}${blowoutIntel ? ` · Prob. paliza ${blowoutIntel.blowoutProbPct}%` : ''}): minutos proyectados de titulares ajustados a ${Math.round(starterMinsMult * 100)}% por descanso en 4to cuarto.`
     );
   }
 

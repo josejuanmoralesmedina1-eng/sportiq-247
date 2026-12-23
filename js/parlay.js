@@ -440,7 +440,7 @@ export class ParlayManager {
     const res = this._pickRespectingLimits(diversified, Math.min(DRAFTEA_LIMITS.maxLegs, targetLegs), true, DRAFTEA_LIMITS.maxOdds);
     this.legs = res.chosen;
     this.stake = 10;
-    this.lastAutoLabel = '🌐 Óptimo IA (Auto-Calibrado)';
+    this.lastAutoLabel = '🌐 Óptimo SportIQ (Multideporte)';
     this.save();
 
     const multiMarketCount = res.chosen.filter((l) => l.marketType !== 'winner').length;
