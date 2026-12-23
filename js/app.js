@@ -39,10 +39,16 @@ import {
   fetchWhalesForMarket,
   formatUsdCompact,
 } from './moneyflow.js';
-import {
-  isPrivateLabHost,
-  runPrivateLabsBackgroundCycle,
-} from './private_lab.js';
+// Local-only private lab guard (NEVER imports private_lab.js on Vercel/Netlify/public hosts!)
+const isPrivateLabHost = () =>
+  location.protocol !== 'file:' &&
+  (location.hostname === '127.0.0.1' || location.hostname === 'localhost');
+const runLocalPrivateLabsIfAvailable = (matches) => {
+  if (!isPrivateLabHost()) return;
+  import('./private_lab.js')
+    .then((mod) => mod.runPrivateLabsBackgroundCycle?.(matches))
+    .catch(() => {});
+};
 import { getSavedOddsApiKey, syncPinnacleMultiBookConsensus } from './oddsapi.js';
 import { runFiveMinuteLineupSweep } from './lineups.js';
 import {
@@ -428,7 +434,7 @@ async function runScan(isAuto = false) {
     const newlySettled = await history.verifyFinishedEntries(matches);
     updateHistoryBadge();
     runLearningCycle(false); // V16: estudia partidos terminados + sella props de jugador (sin bloquear)
-    if (isPrivateLabHost()) runPrivateLabsBackgroundCycle(matches); // V17: Laboratorios Privados Internos (100% aislados)
+    runLocalPrivateLabsIfAvailable(matches); // V17/V20: Laboratorios Privados Internos (100% locales)
 
     el.scanBanner.classList.add('done');
     el.scanSpinner.classList.add('hidden');
