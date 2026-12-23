@@ -273,6 +273,10 @@ const DRAFTEA_CODE_MAP = {
   phx: 'Suns',
   gtw: 'Georgetown',
   con: 'UConn',
+  uconn: 'UConn',
+  connecticut: 'UConn',
+  boise: 'Boise State',
+  dayton: 'Dayton',
   ame: 'América',
   caz: 'Cruz Azul',
   gdl: 'Chivas',
@@ -285,6 +289,18 @@ const DRAFTEA_CODE_MAP = {
 function expandAbbrevCode(token) {
   const k = String(token || '').toLowerCase().replace(/[^a-z0-9]/g, '');
   return DRAFTEA_CODE_MAP[k] || token;
+}
+
+// Reject pure-digit/OCR-garbage fragments like '"23 11385' or 'o 0 (a' so they never become bogus legs!
+function isRealTeamToken(s) {
+  const clean = String(s || '').trim();
+  if (clean.length < 2) return false;
+  const letters = (clean.match(/[a-zA-ZÁÉÍÓÚÑáéíóúñ]/g) || []).length;
+  const digits = (clean.match(/\d/g) || []).length;
+  if (letters < 2) return false;
+  if (!/[a-zA-ZÁÉÍÓÚÑáéíóúñ]{2,}/.test(clean)) return false;
+  if (digits > letters) return false;
+  return true;
 }
 
 // Strip Draftea team-crest OCR artifacts on the left of team names ("+ Nottingham Forest", "by] Bologna", "de Sunderland", "& Everton", "E Crystal Palace")
@@ -560,11 +576,17 @@ export function parseTicketText(rawText) {
       const parts = vsLine.split(/\bvs\.?\b|\s@\s/i);
       const a = expandAbbrevCode(cleanTeamCrestNoise(parts[0].replace(/.*[\)\]\-·«»]/, '')));
       const b = expandAbbrevCode(cleanTeamCrestNoise(parts[1] || ''));
-      matchupHint = a && b ? `${a} vs ${b}` : cleanNoiseTokens(vsLine);
+      if (isRealTeamToken(a) && isRealTeamToken(b)) {
+        matchupHint = `${a} vs ${b}`;
+      } else {
+        const fb = cleanNoiseTokens(vsLine);
+        matchupHint = isRealTeamToken(fb) ? fb : '';
+      }
     } else if (teamCandidateLines.length >= 2) {
-      const t1 = expandAbbrevCode(teamCandidateLines[0]);
-      const t2 = expandAbbrevCode(teamCandidateLines[1]);
-      if (t1 && t2) matchupHint = `${t1} vs ${t2}`;
+      const validTeams = teamCandidateLines.filter(isRealTeamToken);
+      const t1 = expandAbbrevCode(validTeams[0] || '');
+      const t2 = expandAbbrevCode(validTeams[1] || '');
+      if (isRealTeamToken(t1) && isRealTeamToken(t2)) matchupHint = `${t1} vs ${t2}`;
     }
 
     let pickTarget = '';
@@ -594,6 +616,10 @@ export function parseTicketText(rawText) {
 
     const displayText = cleanNoiseTokens(joined);
     if (!displayText || displayText.length < 3) return;
+    // Drop pure OCR garbage blocks (no real team name anywhere in matchupHint, pickTarget, or displayText)
+    if (!isRealTeamToken(matchupHint) && !isRealTeamToken(pickTarget) && !isRealTeamToken(displayText.replace(/\b(?:mas|menos|over|under|puntos|goles|handicap|gana|total|vs)\b/gi, ''))) {
+      return;
+    }
     if (!odds && !matchupHint && !pickTarget && displayText.length < 6) return;
 
     parsedLegs.push({

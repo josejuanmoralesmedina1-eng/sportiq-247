@@ -745,6 +745,8 @@ const SEARCH_ALIASES = {
   mavs: 'mavericks',
   sixers: '76ers',
   knicks: 'new york knicks',
+  connecticut: 'uconn',
+  huskies: 'uconn',
 };
 
 export function normalizeSearchText(str) {

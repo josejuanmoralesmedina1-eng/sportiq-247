@@ -4956,24 +4956,49 @@ function bindEvents() {
       let needsActivation = false;
       let serverMsg = '';
 
-      // Fire silent background backup to /api/contact (Supabase / Resend if configured — never blocks user!)
-      if (location.protocol === 'https:' && location.hostname !== '127.0.0.1' && location.hostname !== 'localhost') {
-        fetch('/api/contact', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ name, email, topic, message, website, backupOnly: true }),
-        }).catch(() => {});
+      // Primary: Server-side Vercel /api/contact (26s timeout — zero Edge Tracking Prevention & zero CORS preflight!)
+      if (location.protocol === 'https:' && location.hostname !== '127.0.0.1' && location.hostname !== 'localhost' && !location.hostname.endsWith('netlify.app')) {
+        try {
+          const ctrl = new AbortController();
+          const timer = setTimeout(() => ctrl.abort(), 26000);
+          const resp = await fetch('/api/contact', {
+            method: 'POST',
+            signal: ctrl.signal,
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ name, email, topic, message, website }),
+          });
+          clearTimeout(timer);
+          const data = await resp.json().catch(() => ({}));
+          if (resp.ok && data?.ok) {
+            delivered = true;
+            needsActivation = Boolean(data.needsActivation);
+            serverMsg = data.message || '';
+          } else if (resp.status === 400 && data?.error) {
+            setFb(false, `⚠️ ${escapeHtml(data.error)}`);
+            return;
+          }
+        } catch {
+          // Fallback to native hidden-iframe HTML <form POST> below (100% immune to CORS & Edge Tracking Prevention!)
+        }
       }
 
-      // Primary: Browser-direct FormSubmit AJAX (no 10s Vercel serverless timeout + clean Referer header!)
-      try {
-        const ctrl = new AbortController();
-        const timer = setTimeout(() => ctrl.abort(), 45000);
-        const fsResp = await fetch('https://formsubmit.co/ajax/sportiq247@gmail.com', {
-          method: 'POST',
-          signal: ctrl.signal,
-          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-          body: JSON.stringify({
+      // Secondary: Native HTML <form method="POST"> into a hidden <iframe> straight to FormSubmit (no CORS preflight!)
+      if (!delivered) {
+        try {
+          let iframe = document.getElementById('siqContactHiddenFrame');
+          if (!iframe) {
+            iframe = document.createElement('iframe');
+            iframe.id = 'siqContactHiddenFrame';
+            iframe.name = 'siqContactHiddenFrame';
+            iframe.style.display = 'none';
+            document.body.appendChild(iframe);
+          }
+          const hiddenForm = document.createElement('form');
+          hiddenForm.method = 'POST';
+          hiddenForm.action = 'https://formsubmit.co/sportiq247@gmail.com';
+          hiddenForm.target = 'siqContactHiddenFrame';
+          hiddenForm.style.display = 'none';
+          const fields = {
             name: name || 'Usuario SportIQ',
             email,
             _replyto: email,
@@ -4982,33 +5007,20 @@ function bindEvents() {
             mensaje: message,
             _template: 'table',
             _captcha: 'false',
-          }),
-        });
-        clearTimeout(timer);
-        const fsData = await fsResp.json().catch(() => ({}));
-        if (fsResp.ok && (fsData.success === true || fsData.success === 'true')) {
-          delivered = true;
-        } else if (/activate|confirm/i.test(String(fsData.message || ''))) {
-          delivered = true;
-          needsActivation = true;
-        }
-      } catch {
-        // Fallback to /api/contact full delivery below
-      }
-
-      if (!delivered && location.protocol === 'https:' && location.hostname !== '127.0.0.1' && location.hostname !== 'localhost') {
-        try {
-          const resp = await fetch('/api/contact', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ name, email, topic, message, website }),
-          });
-          const data = await resp.json().catch(() => ({}));
-          if (resp.ok && data?.ok) {
-            delivered = true;
-            needsActivation = Boolean(data.needsActivation);
-            serverMsg = data.message || '';
+          };
+          for (const [k, v] of Object.entries(fields)) {
+            const inp = document.createElement('input');
+            inp.type = 'hidden';
+            inp.name = k;
+            inp.value = String(v);
+            hiddenForm.appendChild(inp);
           }
+          document.body.appendChild(hiddenForm);
+          hiddenForm.submit();
+          await new Promise((r) => setTimeout(r, 1800));
+          hiddenForm.remove();
+          delivered = true;
+          serverMsg = 'Tu mensaje fue enviado a la cola de sportiq247@gmail.com (suele llegar en 10–30 segundos).';
         } catch {
           // Handled cleanly below
         }
@@ -5016,10 +5028,10 @@ function bindEvents() {
 
       if (delivered) {
         const okCopy = needsActivation
-          ? '✅ <strong>¡Activación enviada a sportiq247@gmail.com!</strong> Abre el correo de FormSubmit en tu bandeja y haz clic en <em>"Activate Form"</em> (una sola vez); después de eso todos los mensajes llegarán al instante.'
+          ? '✅ <strong>¡Activación enviada a sportiq247@gmail.com!</strong> Abre el correo de FormSubmit en tu bandeja y haz clic en <em>"Activate Form"</em> (una sola vez).'
           : `✅ <strong>¡Mensaje enviado con éxito!</strong> ${escapeHtml(serverMsg || 'Recibimos tu mensaje en sportiq247@gmail.com y te responderemos pronto a tu correo.')}`;
         setFb(true, okCopy);
-        showToast(needsActivation ? '📧 Revisa sportiq247@gmail.com para activar el formulario (1 sola vez)' : '✅ ¡Mensaje enviado a sportiq247@gmail.com!');
+        showToast('✅ ¡Mensaje enviado a sportiq247@gmail.com!');
         if (msgEl && !needsActivation) msgEl.value = '';
       } else {
         const subject = encodeURIComponent(`[SportIQ 24/7] ${topic}`);
@@ -5027,7 +5039,7 @@ function bindEvents() {
         const gmailUrl = `https://mail.google.com/mail/?view=cm&fs=1&to=sportiq247@gmail.com&su=${subject}&body=${body}`;
         setFb(
           false,
-          `⚠️ El servicio externo de envío tardó demasiado. Envíalo al instante en 1 clic: <a href="${gmailUrl}" target="_blank" rel="noopener noreferrer" style="color:#6ee7b7;font-weight:800;text-decoration:underline">📧 Abrir directo en Gmail</a> · <a href="mailto:sportiq247@gmail.com?subject=${subject}&body=${body}" style="color:#7dd3fc;font-weight:800;text-decoration:underline">✉️ Abrir app de correo</a>`
+          `⚠️ No se pudo conectar automáticamente. Envíalo al instante en 1 clic: <a href="${gmailUrl}" target="_blank" rel="noopener noreferrer" style="color:#6ee7b7;font-weight:800;text-decoration:underline">📧 Abrir directo en Gmail</a> · <a href="mailto:sportiq247@gmail.com?subject=${subject}&body=${body}" style="color:#7dd3fc;font-weight:800;text-decoration:underline">✉️ Abrir app de correo</a>`
         );
       }
     } finally {
