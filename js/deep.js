@@ -1149,21 +1149,54 @@ export async function runFullMatchInvestigation(match) {
     attendance: summary?.gameInfo?.attendance || null,
   };
 
+  const extractInjId = (ath) => {
+    if (ath?.id && /^\d+$/.test(String(ath.id))) return String(ath.id);
+    const u = String(ath?.uid || '').match(/~a:(\d+)/);
+    if (u) return u[1];
+    for (const lk of ath?.links || []) {
+      const m = String(lk?.href || '').match(/\/id\/(\d+)\b/);
+      if (m) return m[1];
+    }
+    return '';
+  };
+
   const injuries = {
     home: [...(match.home.injuries || [])],
     away: [...(match.away.injuries || [])],
   };
   if (Array.isArray(summary?.injuries)) {
+    const mergeSide = (existing, incoming) => {
+      const byName = new Map(existing.map((x) => [String(x.name || '').toLowerCase(), x]));
+      return incoming.map((inc) => {
+        const prev = byName.get(String(inc.name || '').toLowerCase()) || {};
+        return {
+          ...prev,
+          ...inc,
+          id: inc.id || prev.id || '',
+          headshot: inc.headshot || prev.headshot || '',
+          dateISO: inc.dateISO || prev.dateISO || '',
+          bodyPart: inc.bodyPart || prev.bodyPart || '',
+          returnDate: inc.returnDate || prev.returnDate || '',
+          shortComment: inc.shortComment || prev.shortComment || inc.detail || '',
+        };
+      });
+    };
     for (const block of summary.injuries) {
       const tid = String(block.team?.id || '');
       const list = (block.injuries || []).map((inj) => ({
+        id: extractInjId(inj.athlete),
         name: inj.athlete?.displayName || 'Jugador',
         pos: inj.athlete?.position?.abbreviation || '',
+        headshot: inj.athlete?.headshot?.href || '',
         status: inj.status || 'Duda',
+        dateISO: inj.date || '',
+        bodyPart: [inj.details?.side, inj.details?.type, inj.details?.detail].filter(Boolean).join(' '),
+        returnDate: inj.details?.returnDate || '',
+        shortComment: inj.shortComment || inj.longComment || '',
         detail: inj.details?.detail || inj.details?.type || inj.shortComment || '',
       }));
-      if (tid === match.home.id && list.length) injuries.home = list;
-      if (tid === match.away.id && list.length) injuries.away = list;
+      if (tid === String(match.home.id) && list.length) injuries.home = mergeSide(injuries.home, list);
+      if (tid === String(match.away.id) && list.length) injuries.away = mergeSide(injuries.away, list);
     }
   }
 

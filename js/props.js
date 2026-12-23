@@ -102,12 +102,13 @@ function getTargetMetricsForSport(sport) {
 
 async function fetchAthleteLast10(leaguePath, athleteId, sport) {
   if (!leaguePath || !athleteId) return null;
-  const cacheKey = `${leaguePath}:${athleteId}`;
+  const effectivePath = sport === 'soccer' ? 'soccer/all' : leaguePath;
+  const cacheKey = `${effectivePath}:${athleteId}`;
   const cached = gamelogCache.get(cacheKey);
   if (cached && Date.now() - cached.ts < CACHE_TTL) return cached.data;
 
   try {
-    const url = `${ESPN_WEB_COMMON}/${leaguePath}/athletes/${athleteId}/gamelog`;
+    const url = `${ESPN_WEB_COMMON}/${effectivePath}/athletes/${athleteId}/gamelog`;
     const data = await fetchGamelogJson(url);
     const names = (data.names || []).map((x) => String(x).toLowerCase());
     const labels = (data.labels || []).map((x) => String(x).toUpperCase());

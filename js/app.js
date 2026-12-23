@@ -84,6 +84,7 @@ import {
   TOTAL_SPECIALIZED_AIS,
 } from './council.js';
 import { analyzeMatchBuzzNLP } from './buzz_nlp.js';
+import { mountInjuryAndLast10Center } from './injury_lab.js';
 import { getCloudConfig, saveCloudConfig, testSupabaseConnection, isCloudSyncConfigured } from './cloud_sync.js';
 import {
   PRO_SYSTEMS,
@@ -2769,8 +2770,10 @@ async function openDeepModal(m, activeTab = 'overview') {
   const visualProf = computeMatchVisualProfile(m);
   const statMarkets = analysis.statMarkets || [];
   const probBadgeCls = (p) => (p >= 75 ? 'p-hi' : p >= 65 ? 'p-mid' : p >= 55 ? 'p-warn' : 'p-low');
-  const hOutList = (deep.injuries?.home || []).filter((i) => /out|injured|doubtful/i.test(i.status || '')).slice(0, 4);
-  const aOutList = (deep.injuries?.away || []).filter((i) => /out|injured|doubtful/i.test(i.status || '')).slice(0, 4);
+  const hOutList = (deep.injuries?.home || []).filter((i) => /out|injured|ir\b|suspend/i.test(i.status || '')).slice(0, 6);
+  const hDtdList = (deep.injuries?.home || []).filter((i) => /day-to-day|questionable|doubtful|probable|gtd/i.test(i.status || '')).slice(0, 6);
+  const aOutList = (deep.injuries?.away || []).filter((i) => /out|injured|ir\b|suspend/i.test(i.status || '')).slice(0, 6);
+  const aDtdList = (deep.injuries?.away || []).filter((i) => /day-to-day|questionable|doubtful|probable|gtd/i.test(i.status || '')).slice(0, 6);
   const playerTraitsList = (pp.players || []).map((pl) => buildPlayerTraitCard(pl, m.sport));
   const playerPicks = buildPlayerPickList(pp.players || [], m.sport);
   const drafteaPlayerCats = buildDrafteaPlayerCategories(pp.players || [], m);
@@ -2834,8 +2837,16 @@ async function openDeepModal(m, activeTab = 'overview') {
           </div>
           <div class="easy-info-box">
             <strong class="eib-title">🏥 Bajas, Lesiones y Alineación</strong>
-            <div>🏠 ${escapeHtml(m.home.name)}: ${hOutList.length ? hOutList.map((i) => escapeHtml(i.name)).join(', ') : '<span style="color:#34d399">Sin bajas mayores reportadas</span>'}</div>
-            <div style="margin-top:3px">✈️ ${escapeHtml(m.away.name)}: ${aOutList.length ? aOutList.map((i) => escapeHtml(i.name)).join(', ') : '<span style="color:#34d399">Sin bajas mayores reportadas</span>'}</div>
+            <div>🏠 <strong>${escapeHtml(m.home.name)}</strong>: ${
+              hOutList.length || hDtdList.length
+                ? `${hOutList.length ? `<span style="color:#f87171;font-weight:800">🚫 Baja:</span> ${hOutList.map((i) => escapeHtml(i.name)).join(', ')}` : ''}${hOutList.length && hDtdList.length ? ' · ' : ''}${hDtdList.length ? `<span style="color:#fbbf24;font-weight:800">🩹 Lesionado/Duda:</span> ${hDtdList.map((i) => escapeHtml(i.name)).join(', ')}` : ''}`
+                : '<span style="color:#34d399">Sin bajas ni lesiones reportadas</span>'
+            }</div>
+            <div style="margin-top:4px">✈️ <strong>${escapeHtml(m.away.name)}</strong>: ${
+              aOutList.length || aDtdList.length
+                ? `${aOutList.length ? `<span style="color:#f87171;font-weight:800">🚫 Baja:</span> ${aOutList.map((i) => escapeHtml(i.name)).join(', ')}` : ''}${aOutList.length && aDtdList.length ? ' · ' : ''}${aDtdList.length ? `<span style="color:#fbbf24;font-weight:800">🩹 Lesionado/Duda:</span> ${aDtdList.map((i) => escapeHtml(i.name)).join(', ')}` : ''}`
+                : '<span style="color:#34d399">Sin bajas ni lesiones reportadas</span>'
+            }</div>
             ${m.lineupIntel ? `<div style="color:#7dd3fc;font-size:11px;margin-top:4px">${escapeHtml(m.lineupIntel.badgeText)}</div>` : ''}
           </div>
           <div class="easy-info-box">
@@ -2852,6 +2863,8 @@ async function openDeepModal(m, activeTab = 'overview') {
             }
           </div>
         </div>
+        <!-- CENTRO MÉDICO INTERACTIVO: BAJAS CONFIRMADAS, LESIONADOS JUGANDO (ÚLT. 3) & GRÁFICA DE BARRAS ÚLTIMOS 10 -->
+        <div id="modalInjuryLast10Mount" style="margin-top:12px"></div>
         ${
           whatIfPlayersPool.length
             ? `<div class="whatif-sim-box" id="whatIfBox">
@@ -3494,6 +3507,7 @@ async function openDeepModal(m, activeTab = 'overview') {
 
   renderDrafteaSection();
   renderDrafteaPlayerPhotoCards();
+  mountInjuryAndLast10Center(document.getElementById('modalInjuryLast10Mount'), m, deep);
 
   el.modalBody.querySelectorAll('#deepTabsBar .deep-tab-btn').forEach((tb) => {
     tb.addEventListener('click', () => {

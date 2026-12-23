@@ -177,15 +177,31 @@ function parseFormString(form) {
 
 async function fetchLeagueInjuries(path) {
   const map = new Map();
+  const extractId = (ath) => {
+    if (ath?.id && /^\d+$/.test(String(ath.id))) return String(ath.id);
+    const u = String(ath?.uid || '').match(/~a:(\d+)/);
+    if (u) return u[1];
+    for (const lk of ath?.links || []) {
+      const m = String(lk?.href || '').match(/\/id\/(\d+)\b/);
+      if (m) return m[1];
+    }
+    return '';
+  };
   try {
     const data = await fetchJSON(`${ESPN_SITE}/${path}/injuries`, 9000);
     for (const teamBlock of data.injuries || []) {
       const tid = String(teamBlock.id || teamBlock.team?.id || '');
       if (!tid) continue;
       const list = (teamBlock.injuries || []).map((inj) => ({
+        id: extractId(inj.athlete),
         name: inj.athlete?.displayName || 'Jugador',
         pos: inj.athlete?.position?.abbreviation || '',
+        headshot: inj.athlete?.headshot?.href || '',
         status: inj.status || 'Day-To-Day',
+        dateISO: inj.date || '',
+        bodyPart: [inj.details?.side, inj.details?.type, inj.details?.detail].filter(Boolean).join(' '),
+        returnDate: inj.details?.returnDate || '',
+        shortComment: inj.shortComment || '',
         detail: inj.shortComment || inj.longComment || inj.details?.type || '',
       }));
       map.set(tid, list);
