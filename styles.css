@@ -5588,8 +5588,9 @@ body {
   flex-wrap: wrap;
   margin-bottom: 10px;
 }
-#apexHubPanel .mt-table-scroll {
-  padding-right: 46px;
+#apexHubPanel .mt-table-scroll,
+#mispricedEvPanel .mt-table-scroll {
+  padding-right: 54px;
 }
 
 .streaks-grid {

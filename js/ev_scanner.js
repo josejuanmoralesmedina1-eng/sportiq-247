@@ -63,6 +63,40 @@ export function getCachedCouncilForMatch(m, slidersKey = '') {
   return data;
 }
 
+function isStandardMinus110Total(m, st) {
+  if (!st || typeof st.line !== 'number' || typeof st.probPct !== 'number') return false;
+  if (m.sport === 'tennis') return false;
+  // Require real published sportsbook O/U matching the evaluated line (never price alt lines like Soccer ↑1.5 Goles at 1.91x!)
+  const pubOU = typeof m.odds?.overUnder === 'number' && m.odds.overUnder > 0 ? m.odds.overUnder : null;
+  if (!pubOU || !m.odds?.provider) return false;
+  if (m.sport === 'soccer') {
+    return st.line === 2.5 && Math.abs(pubOU - 2.5) <= 0.25 && st.probPct >= 55.5 && st.probPct <= 66;
+  }
+  return Math.abs(st.line - pubOU) <= 0.5 && st.probPct >= 55.5 && st.probPct <= 76;
+}
+
+function getRealMoneylineOpportunity(m, council) {
+  const realOdd = Number(m.analysis.favSide === 'home' ? m.odds?.homeDec : m.odds?.awayDec) || 0;
+  if (realOdd < 1.15 || realOdd > 4.5) return null;
+  const isSoccer = m.sport === 'soccer';
+  // For Soccer 3-way ML, compare real 1X2 winner odd strictly against 1X2 win prob (NOT Double Chance!)
+  const winProb = isSoccer
+    ? (m.analysis.favSide === 'home' ? m.analysis.poisson?.homeWinPct : m.analysis.poisson?.awayWinPct)
+    : (council?.consensusPct ?? m.analysis.probPct);
+  if (typeof winProb !== 'number' || winProb < 42) return null;
+  const ev = computeEVandKelly(winProb, realOdd, APP_CONFIG.defaultBankroll);
+  if (ev.evPct < 1.0 || ev.evPct > 28) return null;
+  return {
+    pick: isSoccer ? `Gana ${m.analysis.favName} (90m)` : `Gana ${m.analysis.favName}`,
+    book: m.odds?.provider || 'Línea Mercado',
+    bookOdd: +realOdd.toFixed(2),
+    fairOdd: +(100 / Math.max(5, winProb)).toFixed(2),
+    trueProbPct: +winProb.toFixed(1),
+    evPct: +ev.evPct.toFixed(2),
+    kellyPct: +(ev.kellyPct || 0).toFixed(2),
+  };
+}
+
 export function computeMispricedOpportunities(matches = [], slidersKey = '') {
   const evList = [];
   const arbList = [];
@@ -101,39 +135,30 @@ export function computeMispricedOpportunities(matches = [], slidersKey = '') {
       continue;
     }
 
-    // 2) Zero-cost ($0) Mispriced Odds Detection: real market odds vs SportIQ adjusted probability (Winner + Smart Total)
-    const offeredOdd = Number(m.analysis.estOdds || 0);
-    const trueProbPct = council?.consensusPct ?? m.analysis.probPct;
-    if (offeredOdd >= 1.15 && offeredOdd <= 4.5 && trueProbPct >= 52) {
-      // NOTE: computeEVandKelly expects probPct in 0–100 scale (e.g. 64.5, NOT 0.645)!
-      const ev = computeEVandKelly(trueProbPct, offeredOdd, APP_CONFIG.defaultBankroll);
-      if (ev.evPct >= 1.0 && council?.tenthMan?.alertLevel !== 'RED') {
-        evList.push({
-          match: m,
-          source: 'Mercado vs SportIQ',
-          pick: m.analysis.recAction || `Gana ${m.analysis.favName}`,
-          book: m.odds?.provider || 'Línea Mercado',
-          bookOdd: +offeredOdd.toFixed(2),
-          fairOdd: +(100 / Math.max(5, trueProbPct)).toFixed(2),
-          trueProbPct,
-          evPct: +ev.evPct.toFixed(2),
-          kellyPct: +(ev.kellyPct || 0).toFixed(2),
-          tenthAlert: council?.tenthMan?.alertLevel || 'GREEN',
-        });
-      }
+    if (council?.tenthMan?.alertLevel === 'RED') continue;
+
+    // 2) Zero-cost ($0) Mispriced Odds Detection: REAL sportsbook Moneyline vs SportIQ probability
+    const mlOpp = getRealMoneylineOpportunity(m, council);
+    if (mlOpp) {
+      evList.push({
+        match: m,
+        source: 'Mercado Real vs SportIQ',
+        ...mlOpp,
+        tenthAlert: council?.tenthMan?.alertLevel || 'GREEN',
+      });
     }
 
-    // 3) Check Smart Total (Over/Under) edge vs standard -110 (1.91x) sportsbook line!
+    // 3) Check Smart Total (Over/Under) edge strictly on real published main -110 (1.91x) sportsbook lines!
     const st = m.analysis.smartTotal;
-    if (st && st.probPct >= 56 && council?.tenthMan?.alertLevel !== 'RED') {
+    if (isStandardMinus110Total(m, st)) {
       const stdOdd = 1.91;
       const stEv = computeEVandKelly(st.probPct, stdOdd, APP_CONFIG.defaultBankroll);
-      if (stEv.evPct >= 2.0) {
+      if (stEv.evPct >= 2.0 && stEv.evPct <= 28) {
         evList.push({
           match: m,
-          source: 'Totales vs Línea Estándar',
+          source: 'Total Principal (-110)',
           pick: st.label,
-          book: m.odds?.provider || 'Línea Estándar',
+          book: m.odds?.provider || 'Línea Principal',
           bookOdd: stdOdd,
           fairOdd: +(100 / Math.max(5, st.probPct)).toFixed(2),
           trueProbPct: st.probPct,
@@ -166,15 +191,12 @@ export function matchPassesProSystem(m, systemId, slidersKey = '') {
   if (systemId === 'mispriced_ev') {
     const pcEv = m.analysis.pinnacleConsensus?.mispriced?.[0]?.evPct ?? m.analysis.pinnacleConsensus?.pinEvPct;
     if (typeof pcEv === 'number' && pcEv >= 1.5) return true;
-    const offeredOdd = Number(m.analysis.estOdds || 0);
-    if (offeredOdd >= 1.15) {
-      const ev = computeEVandKelly(consPct, offeredOdd, APP_CONFIG.defaultBankroll);
-      if (ev.evPct >= 1.0 && tmAlert !== 'RED') return true;
-    }
+    if (tmAlert === 'RED') return false;
+    if (getRealMoneylineOpportunity(m, council)) return true;
     const st = m.analysis.smartTotal;
-    if (st && st.probPct >= 56 && tmAlert !== 'RED') {
+    if (isStandardMinus110Total(m, st)) {
       const stEv = computeEVandKelly(st.probPct, 1.91, APP_CONFIG.defaultBankroll);
-      if (stEv.evPct >= 2.0) return true;
+      if (stEv.evPct >= 2.0 && stEv.evPct <= 28) return true;
     }
     return false;
   }

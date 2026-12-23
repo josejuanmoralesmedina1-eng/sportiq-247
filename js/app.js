@@ -1889,6 +1889,19 @@ function buildPendingPreviewRows(entry) {
 // =========================================================================
 // V16: AUTOPSIA POR PARTIDO + EXPEDIENTE DE APRENDIZAJE
 // =========================================================================
+function fixSpanishPluralReal(str) {
+  return String(str || '')
+    .replace(/\b1 asistencias reales\b/gi, '1 asistencia real')
+    .replace(/\b1 rebotes reales\b/gi, '1 rebote real')
+    .replace(/\b1 triples reales\b/gi, '1 triple real')
+    .replace(/\b1 puntos reales\b/gi, '1 punto real')
+    .replace(/\b1 goles reales\b/gi, '1 gol real')
+    .replace(/\b1 tiros reales\b/gi, '1 tiro real')
+    .replace(/\b1 tarjetas reales\b/gi, '1 tarjeta real')
+    .replace(/\b1 córners reales\b/gi, '1 córner real')
+    .replace(/\b1 juegos reales\b/gi, '1 juego real');
+}
+
 function renderAutopsyBlock(entry) {
   const a = entry.actual?.autopsy;
   if (!a) return '';
@@ -1897,7 +1910,7 @@ function renderAutopsyBlock(entry) {
         <thead><tr><th>🔮 Simulación: lo que proyectó la página</th><th>Proyectado</th><th>Real</th><th>Error</th></tr></thead>
         <tbody>${a.sim
           .map(
-            (s) => `<tr><td>${escapeHtml(s.label)}</td><td>${s.proj}</td><td><strong>${s.real}</strong></td><td class="${Math.abs(s.errPct ?? 0) >= 12 ? 'err-big' : 'err-ok'}">${s.err > 0 ? '+' : ''}${s.err}${s.errPct != null ? ` (${s.errPct > 0 ? '+' : ''}${s.errPct}%)` : ''}</td></tr>`
+            (s) => `<tr><td>${escapeHtml(s.label)}</td><td>${s.proj}</td><td><strong>${escapeHtml(fixSpanishPluralReal(s.real))}</strong></td><td class="${Math.abs(s.errPct ?? 0) >= 12 ? 'err-big' : 'err-ok'}">${s.err > 0 ? '+' : ''}${s.err}${s.errPct != null ? ` (${s.errPct > 0 ? '+' : ''}${s.errPct}%)` : ''}</td></tr>`
           )
           .join('')}</tbody>
       </table>`
@@ -1906,7 +1919,7 @@ function renderAutopsyBlock(entry) {
   const misses = (a.misses || [])
     .map(
       (mm) => `<div class="autopsy-miss">
-        <div class="am-head">❌ ${escapeHtml(mm.label)}: dijo <em>${escapeHtml(mm.predicted)}</em> → real <strong>${escapeHtml(mm.real)}</strong></div>
+        <div class="am-head">❌ ${escapeHtml(mm.label)}: dijo <em>${escapeHtml(mm.predicted)}</em> → real <strong>${escapeHtml(fixSpanishPluralReal(mm.real))}</strong></div>
         <ul>${mm.causes.map((c) => `<li>${c.icon} ${escapeHtml(c.text)}</li>`).join('')}</ul>
         <div class="am-lesson">🎓 Lección: ${escapeHtml(mm.lesson)}</div>
       </div>`
@@ -1975,7 +1988,7 @@ function renderDossierSection() {
             <div class="dos-case-head">${c.emoji || '🏟️'} <strong>${escapeHtml(c.home)} vs ${escapeHtml(c.away)}</strong> · ${escapeHtml(c.score || '')} <span class="hb-hint">${escapeHtml(c.league || '')}</span></div>
             ${c.misses
               .map(
-                (mm) => `<div class="autopsy-miss"><div class="am-head">❌ ${escapeHtml(mm.label)}: <em>${escapeHtml(mm.predicted)}</em> → <strong>${escapeHtml(mm.real)}</strong></div><ul>${mm.causes.map((t) => `<li>${escapeHtml(t)}</li>`).join('')}</ul><div class="am-lesson">🎓 ${escapeHtml(mm.lesson)}</div></div>`
+                (mm) => `<div class="autopsy-miss"><div class="am-head">❌ ${escapeHtml(mm.label)}: <em>${escapeHtml(mm.predicted)}</em> → <strong>${escapeHtml(fixSpanishPluralReal(mm.real))}</strong></div><ul>${mm.causes.map((t) => `<li>${escapeHtml(t)}</li>`).join('')}</ul><div class="am-lesson">🎓 ${escapeHtml(mm.lesson)}</div></div>`
               )
               .join('')}
           </div>`
@@ -2018,13 +2031,7 @@ function renderHistoryCard(entry) {
         key: c.key,
         label: HIST_MARKET_LABELS[c.key] || `📊 ${c.label || c.key}`,
         predicted: c.predicted,
-        real: String(c.real || '')
-          .replace(/\b1 asistencias reales\b/gi, '1 asistencia real')
-          .replace(/\b1 rebotes reales\b/gi, '1 rebote real')
-          .replace(/\b1 triples reales\b/gi, '1 triple real')
-          .replace(/\b1 puntos reales\b/gi, '1 punto real')
-          .replace(/\b1 goles reales\b/gi, '1 gol real')
-          .replace(/\b1 tiros reales\b/gi, '1 tiro real'),
+        real: fixSpanishPluralReal(c.real),
         state: c.hit ? 'hit' : 'miss',
       }))
     : buildPendingPreviewRows(entry);
