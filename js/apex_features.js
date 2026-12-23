@@ -181,9 +181,9 @@ export async function buildGlobalPropsCheatSheet(matches = [], { forceRefresh = 
     return cachedCheatSheet.rows;
   }
 
-  // Select top upcoming NBA / NFL / Top Soccer matches (max 10 games in fast parallel batches)
+  // Select top upcoming NBA / NFL / Top Soccer matches (max 9 games in fast parallel batches)
   const candidates = (matches || [])
-    .filter((m) => m.state !== 'post' && ['nba', 'nfl', 'soccer'].includes(m.sport) && m.leaguePath && m.espnId)
+    .filter((m) => m.state !== 'post' && ['nba', 'nfl', 'soccer'].includes(m.sport) && m.leaguePath && (m.espnEventId || m.espnId))
     .sort((a, b) => {
       const spPri = (s) => (s === 'nba' ? 3 : s === 'nfl' ? 2 : 1);
       if (spPri(b.sport) !== spPri(a.sport)) return spPri(b.sport) - spPri(a.sport);
@@ -199,20 +199,14 @@ export async function buildGlobalPropsCheatSheet(matches = [], { forceRefresh = 
     await Promise.allSettled(
       batch.map(async (m) => {
         try {
-          const res = await fetch(`${ESPN_SITE}/${m.leaguePath}/summary?event=${m.espnId}`);
+          const evId = m.espnEventId || m.espnId;
+          const res = await fetch(`${ESPN_SITE}/${m.leaguePath}/summary?event=${evId}`);
           if (!res.ok) return;
           const summary = await res.json();
-          const inj = [];
-          for (const grp of summary.injuries || []) {
-            for (const it of grp.injuries || []) {
-              inj.push({
-                name: it.athlete?.displayName || '',
-                status: it.status || '',
-                teamId: grp.team?.id || '',
-              });
-            }
-          }
-          const pp = await analyzeMatchPlayerProps(m, summary, inj);
+          const pp = await analyzeMatchPlayerProps(m, summary, {
+            home: m.home?.injuries || [],
+            away: m.away?.injuries || [],
+          });
           const cats = buildDrafteaPlayerCategories(pp.players || [], m, {});
           for (const cat of cats.categories || []) {
             for (const card of cat.cards || []) {

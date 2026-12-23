@@ -5954,4 +5954,11 @@ body {
   .pikkit-kpi-row {
     grid-template-columns: 1fr !important;
   }
+  .deep-card,
+  .calibration-grid > *,
+  .hist-boards-block {
+    min-width: 0 !important;
+    max-width: 100% !important;
+    overflow: hidden;
+  }
 }
