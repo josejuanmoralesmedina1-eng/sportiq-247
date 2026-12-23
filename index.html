@@ -1,0 +1,1093 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SportIQ 24/7 v12 QUANT MASTER — Shin+Power, Student-t, NegBinom, Stats Reales, Auto-Calibración &amp; Cópula SGP</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <!-- TOP 24/7 LIVE HUD -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-logo">⚡</div>
+        <div>
+          <div class="brand-title">SportIQ <span class="badge-247">v12 QUANT MASTER · SHA-256</span></div>
+          <div class="brand-sub">Shin+Power · Student-t · NegBinom · Stats Reales ESPN · Auto-Calibración · Cópula SGP · Sync Cel↔PC</div>
+        </div>
+      </div>
+
+      <!-- ISOLATED 5-TAB VIEW SWITCHER -->
+      <nav class="view-switcher" aria-label="Vistas principales">
+        <button class="view-tab" id="btnViewLive" type="button">
+          🔴 Partidos en Vivo <span class="nav-badge live-nav-badge" id="liveNavBadge">0</span>
+        </button>
+        <button class="view-tab active" id="btnViewMatches" type="button">
+          📅 Partidos <span class="nav-badge" id="upcomingNavBadge">0</span>
+        </button>
+        <button class="view-tab" id="btnViewCharts" type="button">
+          📊 Gráficos
+        </button>
+        <button class="view-tab" id="btnViewScanner" type="button">
+          📸 Escáner Ticket
+        </button>
+        <button class="view-tab" id="btnViewHistory" type="button">
+          📜 Historial <span class="nav-badge" id="historyNavBadge">0</span>
+        </button>
+        <button class="view-tab" id="btnViewMoney" type="button">
+          💰 Flujo Dinero
+        </button>
+        <button class="view-tab" id="btnViewDraftea" type="button">
+          ⚡ Boosters Draftea
+        </button>
+      </nav>
+
+      <div class="hud-center">
+        <div class="live-clock">
+          <span class="pulse-dot" id="liveDot"></span>
+          <span id="clockDisplay">--:--:-- CDMX</span>
+        </div>
+        <div class="scan-timer">
+          Auto: <strong id="countdownDisplay">03:00</strong>
+          <select id="refreshRateSelect" class="mini-select" title="Frecuencia de auto-escaneo en tiempo real" aria-label="Frecuencia de escaneo">
+            <option value="60">1m</option>
+            <option value="180" selected>3m</option>
+            <option value="300">5m</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="hud-actions">
+        <button class="btn btn-primary" id="btnRefresh" title="Escanear todas las ligas mundiales ahora">
+          🔄 Escanear
+        </button>
+        <button class="btn btn-emerald" id="btnAutoBlindado" title="Generar ticket seguro automático (hasta 5 rocas ≥80%)">
+          🛡️ Seguro Auto
+        </button>
+        <button class="btn btn-violet" id="btnAutoSonadora" title="Soñador Draftea (hasta 25 patas o tope 25,000x)">
+          🚀 Soñador 25x
+        </button>
+        <button class="btn btn-ghost" id="btnCheckLineupsNow" title="Checar alineaciones oficiales y prensa regional ahora (automático cada 5 min)">
+          📋 XI 5m
+        </button>
+        <button class="btn btn-ghost" id="btnToggleAlerts" title="Activar alertas 24/7 con sonido cuando aparezcan rocas ≥85% +EV o bajas estrella">
+          🔕 Alertas
+        </button>
+        <button class="btn btn-ghost" id="btnFullscreen" title="Modo monitor 24/7">
+          📺 24/7
+        </button>
+        <a class="btn btn-ghost hidden" id="btnPrivateLabLink" href="/private_lab.html" target="_blank" rel="noopener noreferrer" style="text-decoration:none" title="Laboratorio Privado Interno (solo local — tickets IA y 10k sims)">
+          🔐 Lab Privado
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <!-- STATUS / SCAN PROGRESS BANNER -->
+  <div class="scan-banner" id="scanBanner">
+    <div class="scan-banner-inner">
+      <div class="spinner" id="scanSpinner"></div>
+      <span id="scanMessage">Iniciando escaneo global v7 ULTRA (Fútbol Mundial, NBA, NCAAB/W D1, NFL/NCAAF, Tenis, NHL, MLB y UFC)...</span>
+      <span class="scan-meta" id="scanMeta"></span>
+    </div>
+  </div>
+
+  <!-- =================================================================== -->
+  <!-- VIEW 1: LIVE RADAR VIEW                                             -->
+  <!-- =================================================================== -->
+  <div id="radarView">
+    <!-- KPI SUMMARY BAR -->
+    <section class="kpi-strip">
+      <div class="kpi-card" data-quick-tier="all">
+        <div class="kpi-label">Partidos Activos</div>
+        <div class="kpi-val" id="kpiTotal">0</div>
+        <div class="kpi-sub">Hoy · Mañana · Pasado</div>
+      </div>
+      <div class="kpi-card kpi-90" data-quick-tier="90">
+        <div class="kpi-label">💎 Bloque 90%+</div>
+        <div class="kpi-val" id="kpi90">0</div>
+        <div class="kpi-sub">Rocas supremas</div>
+      </div>
+      <div class="kpi-card kpi-85" data-quick-tier="85">
+        <div class="kpi-label">🟢 Bloque 85%+</div>
+        <div class="kpi-val" id="kpi85">0</div>
+        <div class="kpi-sub">Muy sólidos</div>
+      </div>
+      <div class="kpi-card kpi-80" data-quick-tier="80">
+        <div class="kpi-label">🔵 Bloque 80%+</div>
+        <div class="kpi-val" id="kpi80">0</div>
+        <div class="kpi-sub">Fuertes</div>
+      </div>
+      <div class="kpi-card kpi-75" data-quick-tier="75">
+        <div class="kpi-label">🟡 Bloque 75%+</div>
+        <div class="kpi-val" id="kpi75">0</div>
+        <div class="kpi-sub">Límite seguro</div>
+      </div>
+      <div class="kpi-card kpi-trap" data-quick-tier="trap">
+        <div class="kpi-label">🚫 Trampas / &lt;70%</div>
+        <div class="kpi-val" id="kpiTrap">0</div>
+        <div class="kpi-sub">Detectadas y bloqueadas</div>
+      </div>
+    </section>
+
+    <!-- FILTERS TOOLBAR -->
+    <section class="filters-bar">
+      <div class="selector-row">
+        <div class="sport-dropdown-wrap" id="sportDropdownWrap">
+          <button class="dropdown-trigger" id="btnSportDropdown" type="button" aria-expanded="false">
+            <span id="dropdownLabel">📂 Lista de Deportes y Ligas Mundiales: <strong>🌐 Todos los Deportes</strong></span>
+            <span class="dropdown-arrow">▾</span>
+          </button>
+          <div class="dropdown-menu" id="sportDropdownMenu" aria-hidden="true">
+            <div class="dropdown-head">
+              <span>Elige un deporte o cualquiera de las ligas mundiales activas para ver todos sus partidos</span>
+              <button class="pill active" id="btnPickAllSports" type="button">🌐 Ver Todo</button>
+            </div>
+            <div class="dropdown-grid" id="sportDropdownGrid">
+              <div style="color:#94a3b8;font-size:12px">Cargando ligas...</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="filter-group" id="dayFilters">
+          <button class="pill active" data-day="all">Todos los días</button>
+          <button class="pill" data-day="today">📅 Hoy</button>
+          <button class="pill" data-day="tomorrow">⏭️ Mañana</button>
+          <button class="pill" data-day="day2">🗓️ Pasado</button>
+        </div>
+      </div>
+
+      <div class="filter-group" id="sportFilters">
+        <button class="pill active" data-sport="all">🌐 Todos</button>
+        <button class="pill" data-sport="soccer">⚽ Fútbol</button>
+        <button class="pill" data-sport="nba">🏀 NBA</button>
+        <button class="pill" data-sport="ncaab">🎓 NCAAB</button>
+        <button class="pill" data-sport="ncaaw">🏀 NCAAW</button>
+        <button class="pill" data-sport="tennis">🎾 Tenis</button>
+        <button class="pill" data-sport="nfl">🏈 NFL</button>
+        <button class="pill" data-sport="ncaaf">🏈 NCAAF</button>
+        <button class="pill" data-sport="nhl">🏒 NHL</button>
+        <button class="pill" data-sport="mlb">⚾ MLB</button>
+        <button class="pill" data-sport="ufc">🥊 UFC</button>
+      </div>
+
+      <div class="filter-row-2">
+        <div class="filter-group" id="tierFilters">
+          <button class="pill active" data-tier="all">🌐 Todos los Juegos</button>
+          <button class="pill" data-tier="75plus">✅ Solo 75%+ (Seguras)</button>
+          <button class="pill" data-tier="90">💎 90%+</button>
+          <button class="pill" data-tier="85">🟢 85%+</button>
+          <button class="pill" data-tier="80">🔵 80%+</button>
+          <button class="pill" data-tier="70plus">🚀 70%+</button>
+          <button class="pill" data-tier="evplus">📈 Solo +EV (Valor)</button>
+        </div>
+
+        <div class="filter-right">
+          <select id="statusFilter" class="select-input" aria-label="Estado del partido">
+            <option value="pre" selected>Próximos (Por Jugar)</option>
+            <option value="post">Finalizados</option>
+            <option value="all">Próximos + Finalizados</option>
+          </select>
+          <input
+            type="search"
+            id="searchInput"
+            class="search-input"
+            placeholder="🔍 Buscar inteligente: equipo, apodo (barca, chivas), liga, +ev, b2b..."
+          />
+        </div>
+      </div>
+
+      <!-- V21: PRO SYSTEMS (ACTION NETWORK) + SLIDERS PERSONALIZADOS (RITHMM) + ESCÁNER +EV 50 CASAS (ODDSJAM/UNABATED) -->
+      <div class="v21-pro-bar">
+        <div class="filter-group" id="proSystemsBar">
+          <button class="pill active" data-prosys="all" type="button">🌐 Todos</button>
+          <button class="pill" data-prosys="backtest_green" type="button" title="NBA/NCAAB/NFL/NHL ≥70% + 10º Hombre Verde (85%–100% en Backtest)">🏆 Sistema Backtest Verde</button>
+          <button class="pill" data-prosys="mispriced_ev" type="button" title="Partidos con cuota mal pagada (+EV ≥ 2.5%)">💎 Cuotas Mal Pagadas (+EV)</button>
+          <button class="pill" data-prosys="soccer_antidraw" type="button" title="Fútbol 1X/X2 ≥75% o +1.5 goles ≥78% evitando empates">🛡️ Fútbol Anti-Empate</button>
+          <button class="pill" data-prosys="sharp_rlm" type="button" title="Movimiento profesional / Steam / Pinnacle">🐋 Sharp / Steam</button>
+          <button class="pill" data-prosys="no_red_tenth" type="button" title="Oculta partidos con alarma roja del 10º Hombre">🟢 Sin Alertas 🔴 10º Hombre</button>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <button class="btn btn-violet btn-sm" id="btnToggleRithmmSliders" type="button">🎛️ Mi Modelo (Sliders 100-IA)</button>
+          <button class="btn btn-emerald btn-sm" id="btnToggleMispricedEv" type="button">💎 Escáner +EV &amp; Arbitraje (50 Casas)</button>
+        </div>
+      </div>
+
+      <!-- PANEL PLEGABLE: SLIDERS DE MODELO PERSONALIZADO (ESTILO RITHMM) -->
+      <div class="v21-drawer hidden" id="rithmmSlidersPanel">
+        <div class="v21-drawer-head">
+          <div>
+            <strong>🎛️ Personaliza tu Modelo de 100 IAs (Estilo Rithmm)</strong>
+            <span style="font-size:11.5px;color:#94a3b8;margin-left:8px">Mueve el peso (0%–200%) de cada bloque matemático y recalcula el Consejo al instante</span>
+          </div>
+          <button class="btn btn-ghost btn-sm" id="btnResetSliders" type="button">↺ Restaurar 100%</button>
+        </div>
+        <div class="rithmm-sliders-grid">
+          <label class="r-slider-item">
+            <span>📡 Mercado Sharp / De-Vig: <strong id="slValMarket">100%</strong></span>
+            <input type="range" id="slMarket" min="0" max="200" step="10" value="100" />
+          </label>
+          <label class="r-slider-item">
+            <span>🏆 Glicko-2 + Kalman + CUSUM: <strong id="slValForm">100%</strong></span>
+            <input type="range" id="slForm" min="0" max="200" step="10" value="100" />
+          </label>
+          <label class="r-slider-item">
+            <span>🎲 Monte Carlo 10k + Skellam: <strong id="slValScoring">100%</strong></span>
+            <input type="range" id="slScoring" min="0" max="200" step="10" value="100" />
+          </label>
+          <label class="r-slider-item">
+            <span>🌪️ Clima, Fatiga, Árbitro &amp; NLP: <strong id="slValContext">100%</strong></span>
+            <input type="range" id="slContext" min="0" max="200" step="10" value="100" />
+          </label>
+          <label class="r-slider-item">
+            <span>🔴 Freno del 10º Hombre: <strong id="slValTenth">100%</strong></span>
+            <input type="range" id="slTenth" min="0" max="200" step="10" value="100" />
+          </label>
+        </div>
+      </div>
+
+      <!-- PANEL PLEGABLE: ESCÁNER MULTI-CASA +EV & ARBITRAJE (HASTA 50+ CASAS) -->
+      <div class="v21-drawer hidden" id="mispricedEvPanel">
+        <div class="v21-drawer-head">
+          <div>
+            <strong>💎 Radar de Cuotas Mal Pagadas (+EV) y Arbitrajes — Hasta 50+ Casas Globales</strong>
+            <span style="font-size:11.5px;color:#94a3b8;display:block">Funciona gratis ($0) cruzando Mercado ESPN vs Consejo 100-IA, o conecta tu llave gratis de The Odds API para comparar 40–55+ casas (Pinnacle, Bet365, Betfair, DraftKings, FanDuel...).</span>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+            <input type="password" id="odds50ApiKeyInp" class="search-input" style="max-width:210px;padding:5px 9px;font-size:11.5px" placeholder="API Key The Odds API (opcional)" />
+            <button class="btn btn-emerald btn-sm" id="btnScan50BooksNow" type="button">🌍 Escanear 50+ Casas</button>
+            <button class="btn btn-ghost btn-sm" id="btnCloseMispricedEv" type="button">✕</button>
+          </div>
+        </div>
+        <div id="mispricedEvBody" style="margin-top:8px"></div>
+      </div>
+    </section>
+
+    <!-- MAIN WORKSPACE: MATCHES + STICKY PARLAY BUILDER -->
+    <main class="workspace">
+      <section class="matches-column">
+        <div class="feed-header">
+          <h2 id="feedTitle">Partidos Analizados</h2>
+          <div class="feed-header-right">
+            <div class="view-mode-toggle" id="viewModeToggle" role="group" aria-label="Cambiar vista de partidos">
+              <button class="vmt-btn active" data-vmode="compact" type="button" title="Vista limpia estilo Draftea: solo equipos y marcador, toca para ver todo adentro">✨ Compacto</button>
+              <button class="vmt-btn" data-vmode="table" type="button" title="Una tabla completa de estadísticas por cada partido">📋 Tablas</button>
+              <button class="vmt-btn" data-vmode="cards" type="button" title="Tarjetas detalladas completas">🃏 Detallado</button>
+            </div>
+            <span class="feed-count" id="feedCount">Cargando...</span>
+          </div>
+        </div>
+        <div id="matchesContainer" class="matches-container">
+          <div class="empty-state">
+            <div class="spinner large"></div>
+            <p>Escaneando todas las ligas mundiales, telemetría en vivo, Power/Shin de-vig, Poisson Dixon-Coles, eFG%, lesiones y clima...</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- RIGHT STICKY PARLAY SIMULATOR (DRAFTEA STYLE + BOOSTERS + AUTO GENERATORS) -->
+      <aside class="parlay-column">
+        <div class="parlay-box">
+          <div class="parlay-header">
+            <div>
+              <h3>🎟️ Simulador de Ticket Draftea</h3>
+              <span class="parlay-grade" id="parlayGrade">Vacío</span>
+            </div>
+            <button class="btn-icon" id="btnClearParlay" title="Vaciar ticket">🗑️</button>
+          </div>
+
+          <!-- V15 CUSTOM MULTI-SPORT SAFE TICKET BUILDER (2–25 PATAS, 100% → ABAJO) -->
+          <div class="auto-ticket-box">
+            <div class="auto-ticket-title">🎯 Constructor de Ticket Seguro (100% → abajo)</div>
+            <div class="auto-btn-row-3">
+              <button class="btn btn-emerald btn-sm" id="btnSideSafeAuto" type="button" title="5 patas rocas ≥80%, menor entropía">
+                🛡️ 5 Rocas
+              </button>
+              <button class="btn btn-sky btn-sm" id="btnSideAllOptimal" type="button" title="10 patas óptimas combinando TODOS los deportes y mercados">
+                🌐 Mixto IA
+              </button>
+              <button class="btn btn-violet btn-sm" id="btnSideDrafteaMax" type="button" title="Máximo 25 patas o 25,000x optimizado sobre todos los juegos">
+                🚀 25 Máx
+              </button>
+            </div>
+
+            <div class="custom-builder-panel">
+              <div class="leg-presets-row">
+                <span class="cb-lbl">Patas:</span>
+                <button class="leg-preset-btn" data-leg-preset="5" type="button">5</button>
+                <button class="leg-preset-btn" data-leg-preset="10" type="button">10</button>
+                <button class="leg-preset-btn" data-leg-preset="15" type="button">15</button>
+                <button class="leg-preset-btn" data-leg-preset="20" type="button">20</button>
+                <button class="leg-preset-btn active" data-leg-preset="25" type="button">25</button>
+                <input type="number" id="customLegsInput" min="2" max="25" value="25" aria-label="Cantidad de patas" />
+              </div>
+
+              <div class="builder-sport-label">🎮 Elige 1, varios o todos los deportes:</div>
+              <div class="builder-sport-chips" id="builderSportChips">
+                <button class="bs-chip active" data-bsport="all" type="button">🌐 Todos</button>
+                <button class="bs-chip" data-bsport="soccer" type="button">⚽ Fútbol</button>
+                <button class="bs-chip" data-bsport="nba" type="button">🏀 NBA</button>
+                <button class="bs-chip" data-bsport="ncaab" type="button">🎓 NCAAB</button>
+                <button class="bs-chip" data-bsport="ncaaw" type="button">🏀 NCAAW</button>
+                <button class="bs-chip" data-bsport="tennis" type="button">🎾 Tenis</button>
+                <button class="bs-chip" data-bsport="nfl" type="button">🏈 NFL</button>
+                <button class="bs-chip" data-bsport="ncaaf" type="button">🏈 NCAAF</button>
+                <button class="bs-chip" data-bsport="nhl" type="button">🏒 NHL</button>
+                <button class="bs-chip" data-bsport="mlb" type="button">⚾ MLB</button>
+                <button class="bs-chip" data-bsport="ufc" type="button">🥊 UFC</button>
+              </div>
+
+              <select id="customModeSelect" class="mini-select cb-mode-select" aria-label="Modo de seguridad">
+                <option value="all_safe" selected>🛡️ Más Seguras (100% → abajo · Todos los mercados)</option>
+                <option value="winners_only">🏆 Solo Ganadores (100% → abajo)</option>
+                <option value="hot_markets">🔥 Seguras + Mercados Calientes (Goles/Córners/Tarjetas)</option>
+              </select>
+
+              <button class="btn btn-primary btn-sm btn-build-full" id="btnBuildCustomSafe" type="button">
+                ⚡ Crear Ticket Seguro (25 patas · Todos)
+              </button>
+            </div>
+
+            <div class="draftea-cap-hint">
+              Límites Draftea: <strong>máx 25 patas</strong> · tope <strong>25,000x</strong> · Ordenado 100% → abajo
+            </div>
+          </div>
+
+          <!-- DRAFTEA BOOSTER SIMULATOR -->
+          <div class="booster-row">
+            <div class="booster-head">
+              <span>⚡ Booster Draftea</span>
+              <strong id="boosterActiveTag">Sin Booster (0%)</strong>
+            </div>
+            <div class="stake-chips" id="boosterChips">
+              <button class="chip active" data-boost="0" type="button">0%</button>
+              <button class="chip" data-boost="10" type="button">+10%</button>
+              <button class="chip" data-boost="20" type="button">+20%</button>
+              <button class="chip" data-boost="25" type="button">+25%</button>
+              <button class="chip" data-boost="30" type="button">+30%</button>
+              <button class="chip" data-boost="50" type="button">+50%</button>
+            </div>
+          </div>
+
+          <div class="stake-row">
+            <label for="stakeInput">Entrada (MXN)</label>
+            <div class="stake-input-wrap">
+              <span>$</span>
+              <input type="number" id="stakeInput" value="15" min="1" max="100000" step="1" />
+            </div>
+            <div class="stake-chips">
+              <button class="chip" data-stake="5">$5</button>
+              <button class="chip" data-stake="10">$10</button>
+              <button class="chip" data-stake="15">$15</button>
+              <button class="chip" data-stake="20">$20</button>
+              <button class="chip" data-stake="40">$40</button>
+            </div>
+          </div>
+
+          <div class="parlay-metrics">
+            <div class="pm-item">
+              <span>Patas (Máx 25)</span>
+              <strong><span id="pmCount">0</span><small class="pm-cap"> / 25</small></strong>
+            </div>
+            <div class="pm-item">
+              <span>Momio Final</span>
+              <strong id="pmOdds" class="text-violet">0.00x</strong>
+            </div>
+            <div class="pm-item">
+              <span>Ganancia Est.</span>
+              <strong id="pmPayout" class="text-emerald">$0.00</strong>
+            </div>
+            <div class="pm-item">
+              <span>Prob. / EV</span>
+              <strong id="pmJointProb">0%</strong>
+            </div>
+          </div>
+
+          <div id="boostSummaryPill" class="boost-pill hidden"></div>
+          <div id="parlayKellyBox" class="kelly-side-box hidden"></div>
+          <div id="parlayWarnings" class="parlay-warnings"></div>
+
+          <div id="parlayLegs" class="parlay-legs">
+            <div class="parlay-empty">
+              Haz clic en <strong>➕ Ticket</strong> en cualquier partido o usa el <strong>🤖 Generador Automático</strong>. Haz clic en la cuota de cualquier pata (<code>✎</code>) para poner el momio exacto de tu app Draftea.
+            </div>
+          </div>
+
+          <div class="parlay-footer">
+            <button class="btn btn-primary btn-full" id="btnCopyParlay">📋 Copiar Resumen para Draftea</button>
+            <button class="btn btn-emerald btn-full" id="btnSaveParlayToBankroll" type="button" style="margin-top:6px">
+              💰 Guardar Ticket en Mi Banca (ROI)
+            </button>
+            <a class="btn btn-ghost btn-full" href="https://www.draftea.mx" target="_blank" rel="noopener noreferrer" style="margin-top:6px;text-decoration:none">
+              🔗 Abrir Draftea Oficial (draftea.mx)
+            </a>
+          </div>
+        </div>
+
+        <!-- QUANT GOLDEN RULES CARD -->
+        <div class="rules-box">
+          <h4>🧠 Motor Cuantitativo v4 Activo</h4>
+          <ul>
+            <li><strong>De-Vig Power/Shin + Log-Odds Bayesiano:</strong> Elimina el sesgo de la casa y fusiona mercado + estadística + lesiones + clima sin distorsiones.</li>
+            <li><strong>Poisson Dixon-Coles (Fútbol) + Markov (Tenis):</strong> Calcula marcadores exactos, Doble Oportunidad 1X/X2, ↑1.5 goles y sets/juegos reales.</li>
+            <li><strong>Momio editable por pata (✎):</strong> Escribe el momio exacto de tu app Draftea y ve al instante si tiene <strong>+EV</strong> o si el <strong>Booster</strong> te da ventaja matemática.</li>
+          </ul>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- =================================================================== -->
+  <!-- VIEW 2: ISOLATED 3-MONTH (90-DAY) PREDICTION HISTORY & SCOREBOARD   -->
+  <!-- =================================================================== -->
+  <section id="historyView" class="history-view hidden" aria-label="Historial aislado de 3 meses (90 días)">
+    <div class="history-hero">
+      <div class="history-hero-top">
+        <div>
+          <div class="history-eyebrow">📜 AUDITORÍA AISLADA DE 3 MESES (90 DÍAS) · CERO INTERFERENCIA CON DATOS EN VIVO</div>
+          <h2>Precisión Real: Lo que Dijo la Página vs. Lo que Sucedió</h2>
+        </div>
+        <div class="history-hero-actions">
+          <button class="btn btn-emerald" id="btnVerifyHistoryNow" type="button">
+            🔄 Verificar Resultados Reales
+          </button>
+          <button class="btn btn-ghost" id="btnBackToRadar" type="button">
+            ← Volver a Partidos
+          </button>
+        </div>
+      </div>
+
+      <!-- V17 DAY-BY-DAY & 3-MONTH (90-DAY) SELECTOR (NO MIXING DAYS!) -->
+      <div class="hist-day-bar" id="histDayBar">
+        <div class="hist-day-label">📅 Ver Historial por Día o Rango (retención extendida a 3 meses · 90 días):</div>
+        <div class="filter-group" id="histDayFilters">
+          <button class="pill active" data-hday="all" type="button">🗓️ 3 Meses (90d)</button>
+          <button class="pill" data-hday="30d" type="button">📆 1 Mes (30d)</button>
+          <button class="pill" data-hday="14d" type="button">📆 14 días</button>
+          <button class="pill" data-hday="7d" type="button">📆 7 días</button>
+          <button class="pill" data-hday="0" type="button">📅 Hoy</button>
+          <button class="pill" data-hday="1" type="button">Hace 1 día</button>
+          <button class="pill" data-hday="2" type="button">Hace 2 días</button>
+          <button class="pill" data-hday="3" type="button">Hace 3 días</button>
+          <button class="pill" data-hday="4" type="button">Hace 4 días</button>
+          <button class="pill" data-hday="5" type="button">Hace 5 días</button>
+          <button class="pill" data-hday="6" type="button">Hace 6 días</button>
+          <button class="pill" data-hday="7" type="button">Hace 7 días</button>
+        </div>
+      </div>
+
+      <div class="accuracy-mega-box" id="accuracyMegaBox">
+        <div class="acc-side acc-win">
+          <span class="acc-tag">✅ ACERTADOS (VERDE)</span>
+          <div class="acc-big" id="histWinPct">0.0%</div>
+          <div class="acc-sub" id="histWinCount">0 de 0 pronósticos verificados</div>
+        </div>
+
+        <div class="acc-center">
+          <div class="acc-bar-track" role="img" aria-label="Barra de porcentaje de aciertos y fallos">
+            <div class="acc-bar-green" id="histBarGreen" style="width: 0%"></div>
+            <div class="acc-bar-red" id="histBarRed" style="width: 0%"></div>
+          </div>
+          <div class="acc-bar-caption" id="histBarCaption">
+            Sellando pronósticos pre-partido… en cuanto terminen los encuentros aparecerá el % real aquí.
+          </div>
+        </div>
+
+        <div class="acc-side acc-loss">
+          <span class="acc-tag">❌ FALLADOS (ROJO)</span>
+          <div class="acc-big" id="histLossPct">0.0%</div>
+          <div class="acc-sub" id="histLossCount">0 de 0 pronósticos verificados</div>
+        </div>
+      </div>
+
+      <div class="history-kpi-grid">
+        <div class="hk-card">
+          <div class="hk-label">🏆 Ganadores / 1X·X2</div>
+          <div class="hk-val text-emerald" id="histBreakWin">—</div>
+          <div class="hk-sub" id="histBreakWinSub">0 de 0 verificados</div>
+        </div>
+        <div class="hk-card">
+          <div class="hk-label">⚽/🏀/🎾 Goles · Puntos · Juegos</div>
+          <div class="hk-val text-sky" id="histBreakTotals">—</div>
+          <div class="hk-sub" id="histBreakTotalsSub">0 de 0 verificados</div>
+        </div>
+        <div class="hk-card">
+          <div class="hk-label">📊 Props (Córn · Tarj · Tiros · Reb · Ast · 3PM · Pases)</div>
+          <div class="hk-val text-amber" id="histBreakProps">—</div>
+          <div class="hk-sub" id="histBreakPropsSub">0 de 0 verificados</div>
+        </div>
+        <div class="hk-card">
+          <div class="hk-label">🔒 Sellados Pre-Partido (3 meses)</div>
+          <div class="hk-val text-violet" id="histBreakSealed">0</div>
+          <div class="hk-sub" id="histBreakSealedSub">0 finalizados · 0 esperando</div>
+        </div>
+      </div>
+
+      <!-- V11 DEDICATED ACCURACY SCOREBOARDS: BY SPORT & BY STAT/MARKET -->
+      <div class="hist-boards-block">
+        <div class="hb-head">
+          <h4>🏆 Precisión Real por Deporte <span class="hb-hint">Haz clic en cualquier deporte para ver cuáles SÍ acertó y cuáles NO</span></h4>
+          <button class="btn btn-ghost btn-sm hidden" id="btnResetHistSport" type="button">✖ Ver todos los deportes</button>
+        </div>
+        <div class="sb-board-grid" id="histBySportBoards"></div>
+      </div>
+
+      <div class="hist-boards-block">
+        <div class="hb-head">
+          <h4>📊 Precisión Real por Estadística / Mercado <span class="hb-hint">Ganadores · Goles · Puntos · Tiros · Córners · Tarjetas · Rebotes · Asistencias · Triples · Pases</span></h4>
+          <button class="btn btn-ghost btn-sm hidden" id="btnResetHistMarket" type="button">✖ Ver todos los mercados</button>
+        </div>
+        <div class="sb-board-grid" id="histByMarketBoards"></div>
+      </div>
+
+      <!-- V6 CRYPTOGRAPHIC ANTI-TAMPERING BAR + BRIER / LOG-LOSS / ECE + EXPORT -->
+      <div class="crypto-audit-bar" id="cryptoAuditBar">
+        <div class="crypto-status" id="cryptoStatusText">🛡️ Verificando sellos SHA-256 e integridad temporal...</div>
+        <div class="crypto-actions">
+          <span class="brier-pill" id="brierScorePill">📐 Brier: — · Log-Loss: —</span>
+          <button class="btn btn-ghost btn-sm" id="btnExportCSV" type="button" title="Descargar tabla real verificable en Excel/CSV">📥 Exportar CSV</button>
+          <button class="btn btn-ghost btn-sm" id="btnExportJSON" type="button" title="Descargar auditoría completa con firmas SHA-256">📥 JSON SHA-256</button>
+        </div>
+      </div>
+
+      <!-- V12 SELF-CALIBRATION ENGINE LIVE STATUS (EMPIRICAL BAYES TEMPERATURE SCALING) -->
+      <div class="selfcal-bar" id="selfCalStatusBar">
+        🧠 <strong>Auto-Calibración Matemática (Platt / Temperature Scaling):</strong> Evaluando sesgos reales de los últimos 7 días...
+      </div>
+
+      <!-- V12 FULL SYNC / BACKUP BETWEEN PHONE AND PC (HISTORY + BANKROLL + STEAM + TICKET) -->
+      <div class="sync-backup-box" id="syncBackupBar">
+        <div class="sync-head">
+          <div>
+            <strong>🔄 Sincronizar Celular ↔ Compu (Respaldo Completo: Historial SHA-256 + Mi Banca ROI + Steam)</strong>
+            <div class="sync-sub">Fusiona tus datos entre celular y PC sin borrar resultados ni romper sellos SHA-256. Envíate el archivo o el código rápido por WhatsApp/Telegram.</div>
+          </div>
+          <div class="sync-actions">
+            <button class="btn btn-emerald btn-sm" id="btnToggleCloudSync" type="button">☁️ Nube Global 24/7 (Supabase)</button>
+            <button class="btn btn-emerald btn-sm" id="btnDownloadFullBackup" type="button">📥 Descargar Respaldo (.json)</button>
+            <button class="btn btn-primary btn-sm" id="btnUploadFullBackup" type="button">📤 Cargar Respaldo (.json)</button>
+            <input type="file" id="inputUploadBackup" accept=".json,application/json" style="display:none" />
+            <button class="btn btn-violet btn-sm" id="btnCopySyncCode" type="button">📋 Copiar Código Sync</button>
+            <button class="btn btn-ghost btn-sm" id="btnTogglePasteSync" type="button">📲 Pegar Código Sync</button>
+          </div>
+        </div>
+        <div class="sync-code-box hidden" id="cloudSyncConfigBox">
+          <div style="font-size:12px;color:#7dd3fc;font-weight:800;margin-bottom:6px">☁️ Base de Datos Global 24/7 (Supabase Gratis) — Mismo historial en Celular y Laptop</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:6px">
+            <input type="url" id="cloudSbUrl" class="search-input" placeholder="Supabase URL (ej. https://xxxx.supabase.co)" />
+            <input type="password" id="cloudSbKey" class="search-input" placeholder="Supabase Anon Public Key (eyJ...)" />
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap">
+            <span id="cloudSyncStatusTxt" style="font-size:11.5px;color:#94a3b8">Ejecuta <code>supabase/schema.sql</code> y pega tus claves gratis de Supabase.</span>
+            <div style="display:flex;gap:8px">
+              <button class="btn btn-ghost btn-sm" id="btnCancelCloudSync" type="button">Cerrar</button>
+              <button class="btn btn-emerald btn-sm" id="btnSaveCloudSync" type="button">☁️ Conectar y Sincronizar Global</button>
+            </div>
+          </div>
+        </div>
+        <div class="sync-code-box hidden" id="syncCodePasteBox">
+          <textarea id="syncCodeTextarea" rows="2" placeholder="Pega aquí el código SPORTIQ_SYNC_V12:... copiado desde tu celular o PC"></textarea>
+          <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:6px">
+            <button class="btn btn-ghost btn-sm" id="btnCancelSyncPaste" type="button">Cancelar</button>
+            <button class="btn btn-emerald btn-sm" id="btnApplySyncCode" type="button">✅ Fusionar Datos Ahora</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- V6 REAL CALIBRATION CURVE (PROOF OF HONESTY) + SELF-CALIBRATION BY SPORT/MARKET -->
+      <div class="calibration-grid">
+        <div class="deep-card">
+          <h4>🎯 Curva de Calibración Real (Prueba Anti-Invención)</h4>
+          <p style="font-size:11.5px;color:#94a3b8;margin-bottom:8px">
+            Compara lo que prometió la página antes de cada partido contra lo que realmente acertó (nadie puede falsificar una curva calibrada):
+          </p>
+          <div id="calibrationTableWrap"></div>
+        </div>
+
+        <div class="deep-card">
+          <h4>📡 Auto-Calibración Real por Deporte y Mercado (Últimos 7 Días)</h4>
+          <p style="font-size:11.5px;color:#94a3b8;margin-bottom:8px">
+            El optimizador de boletos usa automáticamente estos resultados reales para priorizar los mercados más rentables:
+          </p>
+          <div id="marketPerfWrap"></div>
+        </div>
+      </div>
+
+      <!-- V16 EXPEDIENTE DE APRENDIZAJE: autopsia de cada partido, por qué falló, sesgos y lecciones -->
+      <div class="hist-boards-block dossier-block" id="dossierBlock">
+        <div class="hb-head">
+          <h4>🕵️ Expediente de Aprendizaje <span class="hb-hint">Cada partido terminado se estudia: proyectado vs real, comportamiento de jugadores y por qué falló</span></h4>
+          <button class="btn btn-violet btn-sm" id="btnStudyGames" type="button">🧪 Estudiar partidos ahora</button>
+        </div>
+        <div class="dossier-status" id="dossierStatus">Preparando expediente…</div>
+        <div id="dossierBody"></div>
+      </div>
+
+      <div class="isolation-notice" id="isolationNotice">
+        🔒 <strong>Garantía de Aislamiento:</strong> Cada pronóstico se sella <strong>antes del inicio del partido</strong> y jamás se modifica con datos en vivo. Al terminar cada partido, marca <strong>✅ verde</strong> o <strong>❌ rojo</strong> comparando con el resultado oficial real. Retención automática: 3 meses (90 días).
+      </div>
+    </div>
+
+    <div class="history-toolbar">
+      <div class="filter-group" id="histScopeFilters">
+        <button class="pill active" data-hscope="all" type="button">📋 Todos los Sellados</button>
+        <button class="pill" data-hscope="rec" type="button">🎯 Solo Recomendados (≥75%)</button>
+      </div>
+
+      <div class="filter-group" id="histStatusFilters">
+        <button class="pill active" data-hstatus="all" type="button">Todos</button>
+        <button class="pill" data-hstatus="settled" type="button">✅ Verificados</button>
+        <button class="pill" data-hstatus="pending" type="button">⏳ Esperando Final</button>
+      </div>
+
+      <div class="filter-right">
+        <select id="histSportFilter" class="select-input" aria-label="Filtrar historial por deporte">
+          <option value="all">🌐 Todos los Deportes</option>
+          <option value="soccer">⚽ Fútbol</option>
+          <option value="nba">🏀 NBA</option>
+          <option value="ncaab">🎓 NCAAB</option>
+          <option value="ncaaw">🏀 NCAAW</option>
+          <option value="tennis">🎾 Tenis</option>
+          <option value="nfl">🏈 NFL</option>
+          <option value="ncaaf">🏈 NCAAF</option>
+          <option value="nhl">🏒 NHL</option>
+          <option value="mlb">⚾ MLB</option>
+          <option value="ufc">🥊 UFC</option>
+        </select>
+        <select id="histMarketFilter" class="select-input" aria-label="Filtrar historial por mercado o estadística">
+          <option value="all">📊 Todos los Mercados</option>
+          <option value="winner">🏆 Ganadores / 1X·X2</option>
+          <option value="goals">⚽ Goles Totales</option>
+          <option value="points">🎯 Puntos Totales</option>
+          <option value="games">🎾 Juegos Tenis</option>
+          <option value="btts">🤝 Ambos Anotan</option>
+          <option value="corners">🚩 Tiros de Esquina</option>
+          <option value="cards">🟨 Tarjetas</option>
+          <option value="shots">🏹 Tiros Totales</option>
+          <option value="sot">🥅 Tiros al Arco / SOG</option>
+          <option value="rebounds">💪 Rebotes</option>
+          <option value="assists">🤝 Asistencias</option>
+          <option value="threes">🌀 Triples (3PM)</option>
+          <option value="passes">👟 Pases / Yds Pase</option>
+        </select>
+        <input
+          type="search"
+          id="histSearchInput"
+          class="search-input"
+          placeholder="🔍 Buscar equipo o liga en historial..."
+        />
+      </div>
+    </div>
+
+    <div class="history-feed-header">
+      <h3>Comparativa Partido por Partido (Predicción Sellada vs. Realidad)</h3>
+      <span class="feed-count" id="histFeedCount">0 registros</span>
+    </div>
+    <div id="historyList" class="history-list">
+      <div class="empty-state">
+        <div class="spinner large"></div>
+        <p>Cargando historial aislado de 7 días...</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- =================================================================== -->
+  <!-- VIEW 3: OFFICIAL DRAFTEA HUB + BOOSTER / SUPER JUGADOR +EV ANALYZER -->
+  <!-- =================================================================== -->
+  <section id="drafteaView" class="history-view hidden" aria-label="Hub Oficial Draftea y Calculadora de Boosters">
+    <div class="history-hero">
+      <div class="history-hero-top">
+        <div>
+          <div class="history-eyebrow">⚡ HUB OFICIAL DRAFTEA MÉXICO · TRANSPARENCIA Y CÁLCULO +EV REAL</div>
+          <h2>Draftea Oficial, Boosters &amp; Verificador de Momios</h2>
+        </div>
+        <div class="history-hero-actions">
+          <a class="btn btn-primary" href="https://www.draftea.mx" target="_blank" rel="noopener noreferrer" style="text-decoration:none">
+            🔗 Ir a Draftea Oficial (draftea.mx)
+          </a>
+          <button class="btn btn-ghost" id="btnBackFromDraftea" type="button">
+            ← Volver a Partidos
+          </button>
+        </div>
+      </div>
+
+      <div class="isolation-notice" style="background:rgba(124,58,237,0.1);border-color:rgba(139,92,246,0.35)">
+        ℹ️ <strong>Aclaración transparente sobre Draftea:</strong> El sitio oficial es <code>https://www.draftea.mx</code>, pero Draftea muestra sus <strong>partidos en vivo, momios exactos y Boosters / Súper Jugador personalizados únicamente dentro de su app móvil (iOS/Android) con sesión iniciada</strong> (no existe un API público abierto de Draftea). Por eso aquí tienes: <strong>(1)</strong> acceso directo oficial + alertas públicas de promos, <strong>(2)</strong> la calculadora inteligente para saber en 2 segundos si un Booster o momio de Draftea tiene <strong>valor real (+EV)</strong>, y <strong>(3)</strong> edición de momio directo en cada pata de tu ticket lateral.
+      </div>
+
+      <div class="deep-grid">
+        <!-- V9 CARD 1: PERSONAL BANKROLL & ROI TRACKER -->
+        <div class="deep-card full">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px">
+            <h4 style="margin:0">💰 Mi Banca Real &amp; Tracker de ROI (Tu Dinero Real en MXN)</h4>
+            <label class="scanner-stake-label" style="padding:4px 8px">
+              Banca Inicial ($)
+              <input type="number" id="bankrollInitialInput" value="100" min="1" max="1000000" step="10" />
+            </label>
+          </div>
+
+          <div class="tv-metrics-grid" id="bankrollKpiGrid">
+            <div class="tv-m"><span>Banca Actual</span><strong id="bkCurrent" class="text-emerald">$100.00</strong></div>
+            <div class="tv-m"><span>Ganancia Neta</span><strong id="bkNet">$0.00</strong></div>
+            <div class="tv-m"><span>ROI Real</span><strong id="bkRoi">0.0%</strong></div>
+            <div class="tv-m"><span>Win Rate</span><strong id="bkWinRate">0%</strong></div>
+            <div class="tv-m"><span>En Juego</span><strong id="bkPending" class="text-amber">$0.00</strong></div>
+          </div>
+
+          <div id="bankrollCurveWrap" class="bankroll-curve-wrap"></div>
+          <div id="bankrollBySportWrap" class="summary-pills" style="margin-top:8px"></div>
+
+          <div class="bankroll-quick-form">
+            <input type="text" id="bkTitleInput" class="search-input" placeholder="Nombre del ticket (ej. Parlay 4 patas Liga MX)" />
+            <select id="bkSportInput" class="select-input">
+              <option value="mixto">🌐 Mixto</option>
+              <option value="soccer">⚽ Fútbol</option>
+              <option value="tennis">🎾 Tenis</option>
+              <option value="nba">🏀 NBA</option>
+              <option value="ncaab">🎓 NCAAB</option>
+              <option value="ncaaw">🏀 NCAAW</option>
+              <option value="nfl">🏈 NFL</option>
+              <option value="nhl">🏒 NHL</option>
+              <option value="ufc">🥊 UFC</option>
+            </select>
+            <input type="number" id="bkStakeInput" class="search-input" style="width:92px" placeholder="$ Monto" value="25" min="1" />
+            <input type="number" id="bkOddsInput" class="search-input" style="width:92px" placeholder="Momio x" value="2.50" step="0.01" min="1.01" />
+            <button class="btn btn-emerald btn-sm" id="btnAddManualBet" type="button">➕ Registrar</button>
+          </div>
+
+          <div id="bankrollBetsList" class="bankroll-bets-list"></div>
+        </div>
+
+        <!-- V9 CARD 2: TENNIS SURFACE MARKOV LAB (ATP / WTA / CHALLENGER / ITF!) -->
+        <div class="deep-card full">
+          <h4>🎾 Analizador Markov de Tenis (ATP / WTA / Challenger / ITF — Cualquier Partido de Draftea)</h4>
+          <p style="font-size:12px;color:#94a3b8;margin-bottom:10px">
+            Aunque un torneo Challenger o ITF no salga en ESPN, mete aquí los 2 jugadores, superficie, cuotas Draftea o ranking y calcula sets, tie-break y líneas exactas de juegos (18.5 a 24.5):
+          </p>
+          <div class="tennis-lab-grid">
+            <label class="calc-field"><span>Jugador A</span><input type="text" id="tlPlayerA" value="Jugador A" /></label>
+            <label class="calc-field"><span>Jugador B</span><input type="text" id="tlPlayerB" value="Jugador B" /></label>
+            <label class="calc-field">
+              <span>Circuito</span>
+              <select id="tlTour" class="select-input">
+                <option value="ATP" selected>ATP / Challenger Hombres</option>
+                <option value="WTA">WTA / ITF Mujeres</option>
+              </select>
+            </label>
+            <label class="calc-field">
+              <span>Superficie</span>
+              <select id="tlSurface" class="select-input">
+                <option value="hard" selected>Pista Dura (Outdoor)</option>
+                <option value="indoor">Dura Techada (Indoor)</option>
+                <option value="clay">Arcilla / Polvo</option>
+                <option value="grass">Hierba / Césped</option>
+              </select>
+            </label>
+            <label class="calc-field"><span>Cuota A Draftea (x)</span><input type="number" id="tlOddsA" value="1.35" step="0.01" min="1.01" /></label>
+            <label class="calc-field"><span>Cuota B Draftea (x)</span><input type="number" id="tlOddsB" value="3.20" step="0.01" min="1.01" /></label>
+            <label class="calc-field"><span>Ranking A (opcional)</span><input type="number" id="tlRankA" placeholder="ej. 42" min="1" /></label>
+            <label class="calc-field"><span>Ranking B (opcional)</span><input type="number" id="tlRankB" placeholder="ej. 165" min="1" /></label>
+            <label class="calc-field"><span>Altitud (msnm)</span><input type="number" id="tlAlt" value="0" step="100" min="0" /></label>
+            <label class="calc-field"><span>Viento (km/h)</span><input type="number" id="tlWind" value="8" step="2" min="0" /></label>
+          </div>
+          <div id="tennisLabResult" class="calc-result-box" style="margin-top:10px"></div>
+        </div>
+
+        <!-- INTERACTIVE BOOSTER +EV CALCULATOR -->
+        <div class="deep-card">
+          <h4>🧮 Calculadora Inteligente de Boosters y Súper Jugador (+EV)</h4>
+          <p style="font-size:12px;color:#94a3b8;margin-bottom:10px">
+            Pon la probabilidad real que calcula SportIQ, el momio que te muestra Draftea en tu cel y el % de tu Booster:
+          </p>
+          <div class="calc-grid">
+            <label class="calc-field">
+              <span>Probabilidad real (%)</span>
+              <input type="number" id="calcProb" value="80" min="10" max="99" step="0.5" />
+            </label>
+            <label class="calc-field">
+              <span>Momio base en Draftea (x)</span>
+              <input type="number" id="calcOdds" value="1.28" min="1.01" max="500" step="0.01" />
+            </label>
+            <label class="calc-field">
+              <span>Booster Draftea (%)</span>
+              <input type="number" id="calcBoost" value="25" min="0" max="200" step="5" />
+            </label>
+            <label class="calc-field">
+              <span>Tu banca / apuesta (MXN)</span>
+              <input type="number" id="calcBankroll" value="40" min="1" max="100000" step="1" />
+            </label>
+          </div>
+          <div id="calcResultBox" class="calc-result-box"></div>
+        </div>
+
+        <!-- V9 CARD 4: OPTIONAL PINNACLE MULTI-BOOK CONSENSUS + DRAFTEA NEWS -->
+        <div class="deep-card">
+          <h4>💹 Consenso Multi-Casa Opcional (Pinnacle vs Bet365 / DraftKings)</h4>
+          <p style="font-size:12px;color:#94a3b8;margin-bottom:8px">
+            <strong>100% Opcional:</strong> Si sacas tu llave gratis (500 consultas/mes) en <a href="https://the-odds-api.com/" target="_blank" rel="noopener noreferrer" style="color:#7dd3fc">the-odds-api.com</a> y la pegas aquí, SportIQ cruza tus partidos contra <strong>Pinnacle</strong> (la casa más afilada del mundo) para cazar +EV real:
+          </p>
+          <div class="scanner-link-row" style="margin-bottom:8px">
+            <input type="password" id="oddsApiKeyInput" class="search-input" style="width:100%" placeholder="Pega tu API Key gratis de The Odds API (opcional)..." />
+            <button class="btn btn-primary btn-sm" id="btnSyncPinnacle" type="button">🔄 Sincronizar</button>
+          </div>
+          <div id="pinnacleStatusBox" class="link-feedback hidden" style="margin-bottom:10px"></div>
+
+          <h4 style="margin-top:12px">📢 Novedades Públicas y Promociones de Draftea México</h4>
+          <div id="drafteaUpdatesList" style="display:flex;flex-direction:column;gap:8px">
+            <div style="font-size:12px;color:#94a3b8">Cargando menciones y promociones públicas de Draftea...</div>
+          </div>
+          <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">
+            <a class="pill" href="https://www.draftea.mx" target="_blank" rel="noopener noreferrer" style="text-decoration:none">🌐 draftea.mx</a>
+            <span class="pill">📏 Tope Draftea: 25 patas</span>
+            <span class="pill">🚀 Momio máximo: 25,000x</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- =================================================================== -->
+  <!-- VIEW 4: DRAFTEA TICKET FORENSIC MULTI-PHOTO SCANNER (OCR HD + TEXT) -->
+  <!-- =================================================================== -->
+  <section id="scannerView" class="history-view hidden" aria-label="Escáner inteligente de tickets Draftea">
+    <div class="history-hero">
+      <div class="history-hero-top">
+        <div>
+          <div class="history-eyebrow">📸 ESCÁNER MULTI-FOTO HD DE BOLETOS DRAFTEA · OCR OSCURO + MONTE CARLO 5,000 + INTELIGENCIA OMNIDEPORTE</div>
+          <h2>Escáner de Tickets: Sube 1 o Varias Fotos y Audita Cada Pata</h2>
+        </div>
+        <div class="history-hero-actions">
+          <button class="btn btn-violet" id="btnLoadSampleTicket" type="button">
+            🧪 Probar con Boleto en Vivo
+          </button>
+          <button class="btn btn-ghost" id="btnBackFromScanner" type="button">
+            ← Volver a Partidos
+          </button>
+        </div>
+      </div>
+
+      <div class="scanner-input-grid">
+        <!-- PANEL A: MULTI-PHOTO UPLOAD QUEUE (+ TO ADD MORE, ➤ ARROW TO SEND/SCAN) -->
+        <div class="deep-card scanner-card">
+          <h4>📸 1. Sube 1 o Más Capturas de tu Ticket Draftea</h4>
+          <p style="font-size:12px;color:#94a3b8;margin-bottom:10px">
+            Para boletos largos te conviene subir <strong>2 o 3 capturas normales</strong> (o una captura larga). Agrega todas con el botón <strong>➕</strong> o pegando con <code>Ctrl + V</code>, y cuando termines presiona la <strong>flechita ➤</strong> para escanearlas juntas (sin duplicar patas).
+          </p>
+          <div class="dropzone" id="ticketDropZone" tabindex="0" role="button" aria-label="Subir imágenes del ticket Draftea">
+            <input type="file" id="ticketFileInput" accept="image/*" multiple hidden />
+            <div class="dropzone-icon">📸</div>
+            <div class="dropzone-title">Haz clic, arrastra tus capturas aquí o presiona Ctrl + V</div>
+            <div class="dropzone-sub">Puedes seleccionar varias fotos a la vez · Optimización HD para fondo oscuro Draftea</div>
+          </div>
+
+          <!-- MULTI-PHOTO QUEUE BAR WITH + BUTTON & SEND ARROW ➤ -->
+          <div id="photoQueueWrap" class="photo-queue-wrap hidden">
+            <div class="photo-queue-header">
+              <span id="photoQueueCount">0 foto(s) en cola</span>
+              <button class="btn btn-ghost btn-sm" id="btnClearPhotoQueue" type="button" title="Vaciar cola de fotos">🗑️ Limpiar fotos</button>
+            </div>
+            <div class="photo-queue-row">
+              <div id="photoQueueStrip" class="photo-queue-strip"></div>
+              <button class="photo-add-plus" id="btnAddMorePhotos" type="button" title="Agregar otra foto del boleto">
+                <span>➕</span>
+                <small>Agregar</small>
+              </button>
+              <button class="btn-send-arrow" id="btnSendPhotosOCR" type="button" title="Enviar y escanear todas las fotos">
+                <span class="arrow-icon">➤</span>
+                <small id="sendPhotosLabel">Escanear</small>
+              </button>
+            </div>
+            <div id="ocrStatusBar" class="ocr-status-bar">Agrega más fotos con ➕ o presiona la flechita ➤ para escanear.</div>
+          </div>
+        </div>
+
+        <!-- PANEL B: FULL VISIBLE OCR TEXT + QUICK-ADD FROM 785 MATCHES -->
+        <div class="deep-card scanner-card">
+          <h4>✍️ 2. Patas Detectadas (Visibles y Editables) o Agregar Manual</h4>
+          <p style="font-size:12px;color:#94a3b8;margin-bottom:8px">
+            Aquí aparece <strong>todo</strong> lo que leyó el escáner (puedes corregir cualquier equipo o momio si alguna foto salió borrosa y volver a auditar):
+          </p>
+          <textarea
+            id="ticketTextInput"
+            class="ticket-textarea"
+            rows="9"
+            placeholder="Aquí aparecerán todas las patas leídas de tus capturas, o escribe 1 por línea:&#10;GANA PA Rayo Vallecano · Rayo Vallecano vs Málaga 1.55x&#10;GOLES TOTALES ↑ 1.5 · Union Berlin vs Hoffenheim 1.14x&#10;AMBOS ANOTAN Sí · Sunderland vs Crystal Palace 1.77x"
+          ></textarea>
+
+          <!-- QUICK-ADD PICKER FROM ALL ACTIVE MATCHES -->
+          <div class="quick-add-box">
+            <div style="font-size:11px;font-weight:800;color:#cbd5e1;margin-bottom:5px">➕ Agregar rápido desde los partidos cargados hoy:</div>
+            <div class="quick-add-row">
+              <input type="text" id="scannerQuickSearch" class="search-input" list="scannerMatchesDatalist" placeholder="Buscar partido (ej. Barcelona, Real Madrid, Spurs...)" />
+              <datalist id="scannerMatchesDatalist"></datalist>
+              <select id="scannerQuickMarket" class="select-input">
+                <option value="winner_home">Gana Local</option>
+                <option value="winner_away">Gana Visita</option>
+                <option value="dc_home">1X Local o Empate</option>
+                <option value="dc_away">X2 Visita o Empate</option>
+                <option value="over_1.5">Más de 1.5 Goles</option>
+                <option value="over_2.5">Más de 2.5 Goles</option>
+                <option value="under_3.5">Menos de 3.5 Goles</option>
+                <option value="btts_yes">Ambos Anotan Sí</option>
+                <option value="corners_7.5">Más de 7.5 Córners</option>
+                <option value="cards_2.5">Más de 2.5 Tarjetas</option>
+              </select>
+              <button class="btn btn-emerald btn-sm" id="btnScannerQuickAdd" type="button">➕ Añadir</button>
+            </div>
+          </div>
+
+          <div class="scanner-action-bar">
+            <label class="scanner-stake-label">
+              Entrada ($)
+              <input type="number" id="scannerStakeInput" value="25" min="1" max="100000" step="1" />
+            </label>
+            <button class="btn btn-emerald" id="btnAuditTicket" type="button" style="flex:1;justify-content:center">
+              🧠 Auditar Boleto Completo (% y Veredicto)
+            </button>
+            <button class="btn btn-ghost" id="btnClearScanner" type="button">🗑️</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- FULL VISIBLE AUDIT OUTPUT AREA -->
+      <div id="scannerResults" class="scanner-results hidden"></div>
+    </div>
+  </section>
+
+  <!-- =================================================================== -->
+  <!-- VIEW 5: GRÁFICOS DE RADAR, BARRAS, CALIFICACIONES, CARA A CARA & MAPAS -->
+  <!-- =================================================================== -->
+  <section id="chartsView" class="history-view hidden" aria-label="Gráficos de radar, barras, rasgos y mapas de calor por partido">
+    <div class="history-hero">
+      <div class="history-hero-top">
+        <div>
+          <div class="history-eyebrow">📊 CENTRO VISUAL SPORTIQ · CALIFICACIONES · RASGOS DE EQUIPO Y JUGADOR · CARA A CARA · MAPAS DE CALOR Y TIROS</div>
+          <h2>Gráficos por Partido: Radar + Barras + Cara a Cara + Desglose</h2>
+        </div>
+        <div class="history-hero-actions">
+          <button class="btn btn-ghost" id="btnBackFromCharts" type="button">
+            ← Volver a Partidos
+          </button>
+        </div>
+      </div>
+
+      <div class="history-toolbar" style="margin-top:6px">
+        <div class="filter-group" id="chartsSportFilters">
+          <button class="pill active" data-csport="all" type="button">🌐 Todos</button>
+          <button class="pill" data-csport="soccer" type="button">⚽ Fútbol</button>
+          <button class="pill" data-csport="nba" type="button">🏀 NBA</button>
+          <button class="pill" data-csport="ncaab" type="button">🎓 NCAAB</button>
+          <button class="pill" data-csport="ncaaw" type="button">🏀 NCAAW</button>
+          <button class="pill" data-csport="nfl" type="button">🏈 NFL</button>
+          <button class="pill" data-csport="ncaaf" type="button">🏈 NCAAF</button>
+          <button class="pill" data-csport="nhl" type="button">🏒 NHL</button>
+          <button class="pill" data-csport="tennis" type="button">🎾 Tenis</button>
+        </div>
+        <div class="filter-right">
+          <select id="chartsStatusFilter" class="select-input" aria-label="Estado de partidos en Gráficos">
+            <option value="active" selected>En Vivo + Próximos</option>
+            <option value="in">🔴 Solo En Vivo</option>
+            <option value="pre">📅 Solo Próximos</option>
+          </select>
+          <input type="search" id="chartsSearchInput" class="search-input" placeholder="🔍 Buscar equipo o liga en Gráficos..." />
+        </div>
+      </div>
+
+      <div class="history-feed-header" style="margin-top:8px">
+        <h3>Gráfica de Radar + Gráfica de Barras + Calificaciones por Partido</h3>
+        <span class="feed-count" id="chartsCount">0 partidos</span>
+      </div>
+      <div id="chartsList" class="charts-list">
+        <div class="empty-state">
+          <div class="spinner large"></div>
+          <p>Cargando gráficos de radar y barras...</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- =================================================================== -->
+  <!-- VIEW 6 (V17): REAL MONEY FLOW & WHALE BIG-GAIN BETTORS (POLYMARKET) -->
+  <!-- =================================================================== -->
+  <section id="moneyView" class="history-view hidden" aria-label="Flujo real de dinero apostado y grandes jugadas">
+    <div class="history-hero">
+      <div class="history-hero-top">
+        <div>
+          <div class="history-eyebrow">💰 FLUJO REAL DE DINERO &amp; BALLENAS · DATOS PÚBLICOS VERIFICABLES EN USD (CERO INVENTOS)</div>
+          <h2>¿A Qué Apuestas Le Meten Más Dinero? (Grandes Sumas y Ganancias Fuertes)</h2>
+        </div>
+        <div class="history-hero-actions">
+          <button class="btn btn-emerald" id="btnRefreshMoneyFlow" type="button">🔄 Actualizar Dinero Real</button>
+          <button class="btn btn-ghost" id="btnBackFromMoney" type="button">← Volver a Partidos</button>
+        </div>
+      </div>
+
+      <div class="isolation-notice" style="background:rgba(16,185,129,0.09);border-color:rgba(16,185,129,0.38)">
+        ℹ️ <strong>Transparencia 100% real:</strong> Las casas privadas como Draftea o Caliente <strong>no publican</strong> cuánto dinero ni cuántos usuarios metieron en sus cuentas privadas (por eso jamás inventamos cifras de Draftea). Esta sección consulta el <strong>libro público en tiempo real de Polymarket</strong> (mercado abierto en dólares USD donde SÍ es público el <strong>dinero total apostado</strong>, las <strong>grandes sumas de dinero / ballenas</strong> y <strong>cuántos usuarios tienen apuestas de ganancias fuertes</strong>) y lo cruza con SportIQ IA.
+      </div>
+
+      <div class="history-toolbar" style="margin-top:8px">
+        <div class="filter-right" style="width:100%;justify-content:space-between;flex-wrap:wrap">
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+            <select id="moneySportFilter" class="select-input" aria-label="Filtrar flujo de dinero por deporte">
+              <option value="all">🌐 Todos los Deportes</option>
+              <option value="nba">🏀 NBA</option>
+              <option value="ncaab">🎓 NCAAB</option>
+              <option value="nfl">🏈 NFL</option>
+              <option value="ncaaf">🏈 NCAAF</option>
+              <option value="soccer">⚽ Fútbol</option>
+              <option value="nhl">🏒 NHL</option>
+              <option value="ufc">🥊 UFC / Box</option>
+              <option value="tennis">🎾 Tenis</option>
+              <option value="mlb">⚾ MLB</option>
+            </select>
+            <label style="font-size:12px;color:#cbd5e1;font-weight:700;display:flex;align-items:center;gap:6px">
+              🦈 Solo ganancias fuertes ≥
+              <select id="moneyMinGainSelect" class="select-input">
+                <option value="1000" selected>$1,000 USD</option>
+                <option value="5000">$5,000 USD</option>
+                <option value="10000">$10,000 USD</option>
+                <option value="25000">$25,000 USD</option>
+              </select>
+            </label>
+          </div>
+          <input type="search" id="moneySearchInput" class="search-input" placeholder="🔍 Buscar partido o equipo en dinero apostado..." />
+        </div>
+      </div>
+
+      <div id="moneyContent" style="margin-top:12px">
+        <div class="empty-state"><div class="spinner large"></div><p>Consultando volumen real en dólares y carteras de grandes apostadores...</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- DEEP INVESTIGATION MODAL -->
+  <div class="modal-backdrop" id="deepModal" aria-hidden="true">
+    <div class="modal-panel">
+      <div class="modal-header">
+        <div>
+          <span class="modal-league" id="modalLeague">LIGA</span>
+          <h2 id="modalTitle">Partido</h2>
+          <div class="modal-sub" id="modalSub">Sede · Hora</div>
+        </div>
+        <button class="modal-close" id="btnCloseModal" aria-label="Cerrar">✕</button>
+      </div>
+      <div class="modal-body" id="modalBody">
+        <div class="empty-state">
+          <div class="spinner large"></div>
+          <p>Ejecutando motor cuantitativo v4, prensa oficial, comentaristas y últimos 10 partidos...</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST NOTIFICATION -->
+  <div class="toast" id="toast"></div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>

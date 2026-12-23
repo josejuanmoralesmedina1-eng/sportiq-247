@@ -1,0 +1,24 @@
+name: SportIQ 24/7 Cloud Scanner & SHA-256 Sealer
+
+on:
+  schedule:
+    - cron: '*/30 * * * *' # Corre solo cada 30 minutos 24/7 ($0/mes)
+  workflow_dispatch:       # También te deja correrlo con 1 clic manual
+
+jobs:
+  scan-and-seal:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout SportIQ 24/7
+        uses: actions/checkout@v4
+
+      - name: Setup Node 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Run 24/7 Scanner, 10k Sims & Supabase Sealer
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: node backend_247/cron_scanner.mjs

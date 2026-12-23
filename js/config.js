@@ -1,0 +1,263 @@
+// SportIQ 24/7 v7 ULTRA — Global Multi-Sport Catalog (57 Priority Leagues + Worldwide Soccer Sweep), Draftea Constants & Helpers
+
+import { powerVigFreeProbs } from './math.js';
+
+export const APP_CONFIG = {
+  refreshIntervalSec: 180, // Real-time auto-refresh every 3 minutes by default (user can switch 1m / 3m / 5m)
+  defaultBankroll: 40,
+  timezone: 'America/Mexico_City',
+  proxyBase: '/api/proxy?url=',
+  drafteaOfficialUrl: 'https://www.draftea.mx',
+};
+
+// 57 Real Official ESPN Priority Feeds + Worldwide soccer/all Live Catch-All Sweep
+export const LEAGUES = [
+  // TENNIS
+  { id: 'atp', sport: 'tennis', label: 'ATP Tenis', emoji: '🎾', path: 'tennis/atp', priority: 1 },
+  { id: 'wta', sport: 'tennis', label: 'WTA Tenis', emoji: '🎾', path: 'tennis/wta', priority: 1 },
+
+  // SOCCER — Mexico, LatAm, Major Cups, Top Europe, 2nd Divisions, Women's & Global
+  { id: 'mex.1', sport: 'soccer', label: 'Liga MX', emoji: '⚽', path: 'soccer/mex.1', priority: 1 },
+  { id: 'mex.2', sport: 'soccer', label: 'Liga Expansión MX', emoji: '⚽', path: 'soccer/mex.2', priority: 2 },
+  { id: 'mex.w', sport: 'soccer', label: 'Liga MX Femenil', emoji: '⚽', path: 'soccer/mex.w', priority: 2 },
+  { id: 'concacaf.champions', sport: 'soccer', label: 'Concacaf Champions', emoji: '⚽', path: 'soccer/concacaf.champions', priority: 1 },
+  { id: 'conmebol.libertadores', sport: 'soccer', label: 'Copa Libertadores', emoji: '⚽', path: 'soccer/conmebol.libertadores', priority: 1 },
+  { id: 'conmebol.sudamericana', sport: 'soccer', label: 'Copa Sudamericana', emoji: '⚽', path: 'soccer/conmebol.sudamericana', priority: 1 },
+  { id: 'uefa.champions', sport: 'soccer', label: 'Champions League', emoji: '⚽', path: 'soccer/uefa.champions', priority: 1 },
+  { id: 'uefa.europa', sport: 'soccer', label: 'Europa League', emoji: '⚽', path: 'soccer/uefa.europa', priority: 1 },
+  { id: 'uefa.europa.conf', sport: 'soccer', label: 'Conference League', emoji: '⚽', path: 'soccer/uefa.europa.conf', priority: 1 },
+  { id: 'uefa.wchampions', sport: 'soccer', label: 'Champions Femenil', emoji: '⚽', path: 'soccer/uefa.wchampions', priority: 1 },
+  { id: 'esp.copa_del_rey', sport: 'soccer', label: 'Copa del Rey', emoji: '⚽', path: 'soccer/esp.copa_del_rey', priority: 1 },
+  { id: 'eng.fa', sport: 'soccer', label: 'FA Cup (ING)', emoji: '⚽', path: 'soccer/eng.fa', priority: 1 },
+  { id: 'eng.league_cup', sport: 'soccer', label: 'Carabao Cup', emoji: '⚽', path: 'soccer/eng.league_cup', priority: 2 },
+  { id: 'fra.coupe_de_france', sport: 'soccer', label: 'Copa de Francia', emoji: '⚽', path: 'soccer/fra.coupe_de_france', priority: 1 },
+  { id: 'ger.dfb_pokal', sport: 'soccer', label: 'DFB-Pokal (ALE)', emoji: '⚽', path: 'soccer/ger.dfb_pokal', priority: 1 },
+  { id: 'ita.coppa_italia', sport: 'soccer', label: 'Coppa Italia', emoji: '⚽', path: 'soccer/ita.coppa_italia', priority: 2 },
+  { id: 'ned.cup', sport: 'soccer', label: 'Copa de Holanda', emoji: '⚽', path: 'soccer/ned.cup', priority: 1 },
+  { id: 'por.cup', sport: 'soccer', label: 'Copa de Portugal', emoji: '⚽', path: 'soccer/por.cup', priority: 1 },
+  { id: 'eng.1', sport: 'soccer', label: 'Premier League', emoji: '⚽', path: 'soccer/eng.1', priority: 1 },
+  { id: 'eng.2', sport: 'soccer', label: 'Championship (ING)', emoji: '⚽', path: 'soccer/eng.2', priority: 2 },
+  { id: 'eng.3', sport: 'soccer', label: 'League One (ING)', emoji: '⚽', path: 'soccer/eng.3', priority: 2 },
+  { id: 'eng.4', sport: 'soccer', label: 'League Two (ING)', emoji: '⚽', path: 'soccer/eng.4', priority: 3 },
+  { id: 'eng.w.1', sport: 'soccer', label: 'WSL Femenil (ING)', emoji: '⚽', path: 'soccer/eng.w.1', priority: 2 },
+  { id: 'esp.1', sport: 'soccer', label: 'LaLiga', emoji: '⚽', path: 'soccer/esp.1', priority: 1 },
+  { id: 'esp.2', sport: 'soccer', label: 'LaLiga 2 (ESP)', emoji: '⚽', path: 'soccer/esp.2', priority: 2 },
+  { id: 'ita.1', sport: 'soccer', label: 'Serie A', emoji: '⚽', path: 'soccer/ita.1', priority: 1 },
+  { id: 'ita.2', sport: 'soccer', label: 'Serie B (ITA)', emoji: '⚽', path: 'soccer/ita.2', priority: 2 },
+  { id: 'ger.1', sport: 'soccer', label: 'Bundesliga', emoji: '⚽', path: 'soccer/ger.1', priority: 1 },
+  { id: 'ger.2', sport: 'soccer', label: '2. Bundesliga', emoji: '⚽', path: 'soccer/ger.2', priority: 2 },
+  { id: 'fra.1', sport: 'soccer', label: 'Ligue 1', emoji: '⚽', path: 'soccer/fra.1', priority: 1 },
+  { id: 'fra.2', sport: 'soccer', label: 'Ligue 2 (FRA)', emoji: '⚽', path: 'soccer/fra.2', priority: 2 },
+  { id: 'fra.w.1', sport: 'soccer', label: 'Ligue 1 Femenil', emoji: '⚽', path: 'soccer/fra.w.1', priority: 2 },
+  { id: 'ned.1', sport: 'soccer', label: 'Eredivisie', emoji: '⚽', path: 'soccer/ned.1', priority: 2 },
+  { id: 'por.1', sport: 'soccer', label: 'Liga Portugal', emoji: '⚽', path: 'soccer/por.1', priority: 2 },
+  { id: 'bel.1', sport: 'soccer', label: 'Liga de Bélgica', emoji: '⚽', path: 'soccer/bel.1', priority: 2 },
+  { id: 'sco.1', sport: 'soccer', label: 'Scottish Premiership', emoji: '⚽', path: 'soccer/sco.1', priority: 2 },
+  { id: 'tur.1', sport: 'soccer', label: 'Süper Lig Turquía', emoji: '⚽', path: 'soccer/tur.1', priority: 2 },
+  { id: 'gre.1', sport: 'soccer', label: 'Super League Grecia', emoji: '⚽', path: 'soccer/gre.1', priority: 2 },
+  { id: 'arg.1', sport: 'soccer', label: 'Liga Argentina', emoji: '⚽', path: 'soccer/arg.1', priority: 2 },
+  { id: 'arg.2', sport: 'soccer', label: 'Primera Nacional ARG', emoji: '⚽', path: 'soccer/arg.2', priority: 3 },
+  { id: 'bra.1', sport: 'soccer', label: 'Brasileirão', emoji: '⚽', path: 'soccer/bra.1', priority: 2 },
+  { id: 'col.1', sport: 'soccer', label: 'Liga Colombia', emoji: '⚽', path: 'soccer/col.1', priority: 2 },
+  { id: 'chi.1', sport: 'soccer', label: 'Liga Chile', emoji: '⚽', path: 'soccer/chi.1', priority: 2 },
+  { id: 'uru.1', sport: 'soccer', label: 'Liga Uruguay', emoji: '⚽', path: 'soccer/uru.1', priority: 2 },
+  { id: 'ecu.1', sport: 'soccer', label: 'LigaPro Ecuador', emoji: '⚽', path: 'soccer/ecu.1', priority: 2 },
+  { id: 'per.1', sport: 'soccer', label: 'Liga 1 Perú', emoji: '⚽', path: 'soccer/per.1', priority: 3 },
+  { id: 'par.1', sport: 'soccer', label: 'Primera Paraguay', emoji: '⚽', path: 'soccer/par.1', priority: 3 },
+  { id: 'bol.1', sport: 'soccer', label: 'Liga Bolivia (Altitud)', emoji: '⚽', path: 'soccer/bol.1', priority: 3 },
+  { id: 'crc.1', sport: 'soccer', label: 'Liga Costa Rica', emoji: '⚽', path: 'soccer/crc.1', priority: 3 },
+  { id: 'usa.1', sport: 'soccer', label: 'MLS', emoji: '⚽', path: 'soccer/usa.1', priority: 2 },
+  // MIDDLE EAST, ASIA & OCEANIA (Saudi Pro League, AFC Champions, J-League, China, Australia, India)
+  { id: 'ksa.1', sport: 'soccer', label: 'Saudi Pro League', emoji: '⚽', path: 'soccer/ksa.1', priority: 1 },
+  { id: 'afc.champions', sport: 'soccer', label: 'AFC Champions Asia', emoji: '⚽', path: 'soccer/afc.champions', priority: 1 },
+  { id: 'jpn.1', sport: 'soccer', label: 'J1 League Japón', emoji: '⚽', path: 'soccer/jpn.1', priority: 2 },
+  { id: 'chn.1', sport: 'soccer', label: 'Superliga China', emoji: '⚽', path: 'soccer/chn.1', priority: 2 },
+  { id: 'aus.1', sport: 'soccer', label: 'A-League Australia', emoji: '⚽', path: 'soccer/aus.1', priority: 2 },
+  { id: 'ind.1', sport: 'soccer', label: 'Indian Super League', emoji: '⚽', path: 'soccer/ind.1', priority: 3 },
+  // AFRICA (CAF Champions, CAF Confederación, AFCON, Premier Sudáfrica)
+  { id: 'caf.champions', sport: 'soccer', label: 'CAF Champions África', emoji: '⚽', path: 'soccer/caf.champions', priority: 1 },
+  { id: 'caf.confed', sport: 'soccer', label: 'CAF Confederación África', emoji: '⚽', path: 'soccer/caf.confed', priority: 2 },
+  { id: 'caf.nations', sport: 'soccer', label: 'Copa Africana (AFCON)', emoji: '⚽', path: 'soccer/caf.nations', priority: 1 },
+  { id: 'rsa.1', sport: 'soccer', label: 'Premier Sudáfrica', emoji: '⚽', path: 'soccer/rsa.1', priority: 2 },
+  // EXTRA EUROPE (Switzerland, Austria, Denmark, Sweden, Norway)
+  { id: 'sui.1', sport: 'soccer', label: 'Super League Suiza', emoji: '⚽', path: 'soccer/sui.1', priority: 2 },
+  { id: 'aut.1', sport: 'soccer', label: 'Bundesliga Austria', emoji: '⚽', path: 'soccer/aut.1', priority: 2 },
+  { id: 'den.1', sport: 'soccer', label: 'Superliga Dinamarca', emoji: '⚽', path: 'soccer/den.1', priority: 2 },
+  { id: 'swe.1', sport: 'soccer', label: 'Allsvenskan Suecia', emoji: '⚽', path: 'soccer/swe.1', priority: 2 },
+  { id: 'nor.1', sport: 'soccer', label: 'Eliteserien Noruega', emoji: '⚽', path: 'soccer/nor.1', priority: 2 },
+  { id: 'fifa.cwc', sport: 'soccer', label: 'Copas FIFA', emoji: '⚽', path: 'soccer/fifa.cwc', priority: 1 },
+
+  // BASKETBALL (Full Division I Men & Women via groups=50 + NBA)
+  { id: 'nba', sport: 'nba', label: 'NBA', emoji: '🏀', path: 'basketball/nba', priority: 1 },
+  { id: 'ncaab', sport: 'ncaab', label: 'NCAAB Universitario (D1)', emoji: '🎓', path: 'basketball/mens-college-basketball', priority: 1 },
+  { id: 'ncaaw', sport: 'ncaaw', label: 'NCAAW Femenil (D1)', emoji: '🏀', path: 'basketball/womens-college-basketball', priority: 2 },
+
+  // AMERICAN FOOTBALL (NFL + College Football Playoffs / Bowls via groups=80)
+  { id: 'nfl', sport: 'nfl', label: 'NFL', emoji: '🏈', path: 'football/nfl', priority: 1 },
+  { id: 'ncaaf', sport: 'ncaaf', label: 'NCAAF College Bowls/CFP', emoji: '🏈', path: 'football/college-football', priority: 1 },
+
+  // BASEBALL, HOCKEY & UFC/MMA
+  { id: 'mlb', sport: 'mlb', label: 'MLB Béisbol', emoji: '⚾', path: 'baseball/mlb', priority: 2 },
+  { id: 'nhl', sport: 'nhl', label: 'NHL Hockey', emoji: '🏒', path: 'hockey/nhl', priority: 2 },
+  { id: 'ufc', sport: 'ufc', label: 'UFC / MMA', emoji: '🥊', path: 'mma/ufc', priority: 1 },
+];
+
+// Human-readable names for extra global soccer leagues automatically discovered via soccer/all
+const EXTRA_SOCCER_LABELS = {
+  'eng.5': 'National League (ING)',
+  'ned.2': 'Eerste Divisie (HOL)',
+  'ned.w.1': 'Eredivisie Femenil',
+  'sco.2': 'Championship Escocia',
+  'esp.copa_de_la_reina': 'Copa de la Reina (ESP)',
+  'caf.confed': 'CAF Confederación',
+  'rsa.1': 'Premier Sudáfrica',
+  'aus.w.1': 'A-League Femenil',
+  'ind.1': 'Indian Super League',
+  'ind.2': 'I-League India',
+  'sui.1': 'Super League Suiza',
+  'aut.1': 'Bundesliga Austria',
+  'den.1': 'Superliga Dinamarca',
+  'swe.1': 'Allsvenskan Suecia',
+  'nor.1': 'Eliteserien Noruega',
+  'uru.1': 'Primera Uruguay',
+  'per.1': 'Liga 1 Perú',
+  'ecu.1': 'LigaPro Ecuador',
+  'par.1': 'Primera Paraguay',
+  'afc.champions': 'AFC Champions',
+  'fifa.friendly': 'Amistosos FIFA',
+  'fifa.worldq': 'Eliminatorias FIFA',
+};
+
+export function resolveSoccerLeagueMeta(slug) {
+  const clean = String(slug || '').trim().toLowerCase();
+  const known = LEAGUES.find((l) => l.id === clean);
+  if (known) return known;
+  if (clean && EXTRA_SOCCER_LABELS[clean]) {
+    return { id: clean, sport: 'soccer', label: EXTRA_SOCCER_LABELS[clean], emoji: '⚽', path: `soccer/${clean}`, priority: 3 };
+  }
+  if (clean && !clean.startsWith('uid_')) {
+    const pretty = clean
+      .replace(/[._]+/g, ' ')
+      .replace(/\b\w/g, (c) => c.toUpperCase());
+    return { id: clean, sport: 'soccer', label: `Fútbol · ${pretty}`, emoji: '⚽', path: `soccer/${clean}`, priority: 3 };
+  }
+  return { id: 'soccer.global', sport: 'soccer', label: 'Fútbol Mundial', emoji: '⚽', path: 'soccer/all', priority: 3 };
+}
+
+export const SPORT_META = {
+  all: { label: 'Todos', emoji: '🌐' },
+  soccer: { label: 'Fútbol', emoji: '⚽' },
+  nba: { label: 'NBA', emoji: '🏀' },
+  ncaab: { label: 'NCAAB', emoji: '🎓' },
+  ncaaw: { label: 'NCAAW', emoji: '🏀' },
+  tennis: { label: 'Tenis', emoji: '🎾' },
+  nfl: { label: 'NFL', emoji: '🏈' },
+  ncaaf: { label: 'NCAAF', emoji: '🏈' },
+  nhl: { label: 'NHL', emoji: '🏒' },
+  mlb: { label: 'MLB', emoji: '⚾' },
+  ufc: { label: 'UFC', emoji: '🥊' },
+};
+
+// Probability tiers
+export const TIERS = [
+  { id: '90', min: 89.5, label: '90%+ Roca Suprema', short: '90%+', color: '#a855f7', bg: 'rgba(168, 85, 247, 0.16)', border: 'rgba(168, 85, 247, 0.45)' },
+  { id: '85', min: 84.5, label: '85% Muy Sólido', short: '85%', color: '#10b981', bg: 'rgba(16, 185, 129, 0.16)', border: 'rgba(16, 185, 129, 0.45)' },
+  { id: '80', min: 79.5, label: '80% Fuerte', short: '80%', color: '#38bdf8', bg: 'rgba(56, 189, 248, 0.16)', border: 'rgba(56, 189, 248, 0.45)' },
+  { id: '75', min: 74.5, label: '75% Límite Seguro', short: '75%', color: '#f59e0b', bg: 'rgba(245, 158, 11, 0.16)', border: 'rgba(245, 158, 11, 0.45)' },
+  { id: '70', min: 69.5, label: '70% Solo Soñadora', short: '70%', color: '#fb923c', bg: 'rgba(251, 146, 60, 0.14)', border: 'rgba(251, 146, 60, 0.35)' },
+  { id: 'trap', min: 0, label: 'Volado / Trampa (<70%)', short: 'TRAMPA', color: '#ef4444', bg: 'rgba(239, 68, 68, 0.14)', border: 'rgba(239, 68, 68, 0.35)' },
+];
+
+export function getTier(probPct) {
+  for (const t of TIERS) {
+    if (probPct >= t.min) return t;
+  }
+  return TIERS[TIERS.length - 1];
+}
+
+// Known high-altitude venues
+export const HIGH_ALTITUDE_CITIES = {
+  'la paz': 3640,
+  'quito': 2850,
+  'bogota': 2640,
+  'bogotá': 2640,
+  'toluca': 2660,
+  'mexico city': 2240,
+  'ciudad de mexico': 2240,
+  'ciudad de méxico': 2240,
+  'pachuca': 2430,
+  'puebla': 2135,
+  'guadalajara': 1566,
+  'denver': 1609,
+  'salt lake city': 1288,
+  'provo': 1387,
+  'boulder': 1655,
+  'albuquerque': 1619,
+  'colorado springs': 1839,
+  'johannesburg': 1753,
+  'madrid': 667,
+  'gstaad': 1050,
+  'kitzbuhel': 762,
+};
+
+export const INDOOR_SPORTS = new Set(['nba', 'ncaab', 'ncaaw', 'nhl', 'ufc']);
+
+export function americanToDecimal(ml) {
+  const n = Number(ml);
+  if (!Number.isFinite(n) || n === 0) return null;
+  if (n > 0) return +(1 + n / 100).toFixed(2);
+  return +(1 + 100 / Math.abs(n)).toFixed(2);
+}
+
+// Upgraded V4: uses Power/Shin De-Vigging to avoid favorite-longshot bias!
+export function vigFreeProbs(decA, decB, decDraw = null) {
+  return powerVigFreeProbs(decA, decB, decDraw);
+}
+
+export function getDateYYYYMMDD(offsetDays = 0) {
+  const now = new Date();
+  const target = new Date(now.getTime() + offsetDays * 86400000);
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: APP_CONFIG.timezone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(target);
+  const y = parts.find((p) => p.type === 'year').value;
+  const m = parts.find((p) => p.type === 'month').value;
+  const d = parts.find((p) => p.type === 'day').value;
+  return `${y}${m}${d}`;
+}
+
+export function formatLocalTime(isoStr) {
+  if (!isoStr) return 'Por confirmar';
+  try {
+    const d = new Date(isoStr);
+    return new Intl.DateTimeFormat('es-MX', {
+      timeZone: APP_CONFIG.timezone,
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    }).format(d);
+  } catch {
+    return '--:--';
+  }
+}
+
+export function formatLocalDateShort(isoStr) {
+  if (!isoStr) return '';
+  try {
+    const d = new Date(isoStr);
+    return new Intl.DateTimeFormat('es-MX', {
+      timeZone: APP_CONFIG.timezone,
+      weekday: 'short',
+      day: 'numeric',
+      month: 'short',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    }).format(d);
+  } catch {
+    return '';
+  }
+}
