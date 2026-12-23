@@ -50,6 +50,9 @@
         <button class="view-tab" id="btnViewMoney" type="button">
           💰 Flujo Dinero
         </button>
+        <button class="view-tab" id="btnViewContact" type="button">
+          💬 Mensajes
+        </button>
         <button class="view-tab hidden" id="btnViewDraftea" type="button" aria-hidden="true">
           ⚡ Boosters Draftea
         </button>
@@ -116,7 +119,7 @@
       <div class="kpi-card" data-quick-tier="all">
         <div class="kpi-label">Partidos Activos</div>
         <div class="kpi-val" id="kpiTotal">0</div>
-        <div class="kpi-sub">Hoy · Mañana · Pasado</div>
+        <div class="kpi-sub">Hoy · Mañana · Pasado · +3–5d</div>
       </div>
       <div class="kpi-card kpi-90" data-quick-tier="90">
         <div class="kpi-label">💎 Bloque 90%+</div>
@@ -169,6 +172,7 @@
           <button class="pill" data-day="today">📅 Hoy</button>
           <button class="pill" data-day="tomorrow">⏭️ Mañana</button>
           <button class="pill" data-day="day2">🗓️ Pasado</button>
+          <button class="pill" data-day="week">📆 +3–5 días</button>
         </div>
       </div>
 
@@ -176,14 +180,18 @@
         <button class="pill active" data-sport="all">🌐 Todos</button>
         <button class="pill" data-sport="soccer">⚽ Fútbol</button>
         <button class="pill" data-sport="nba">🏀 NBA</button>
+        <button class="pill" data-sport="euroleague">🏀 Euroliga</button>
         <button class="pill" data-sport="ncaab">🎓 NCAAB</button>
         <button class="pill" data-sport="ncaaw">🏀 NCAAW</button>
         <button class="pill" data-sport="tennis">🎾 Tenis</button>
         <button class="pill" data-sport="nfl">🏈 NFL</button>
         <button class="pill" data-sport="ncaaf">🏈 NCAAF</button>
         <button class="pill" data-sport="nhl">🏒 NHL</button>
-        <button class="pill" data-sport="mlb">⚾ MLB</button>
-        <button class="pill" data-sport="ufc">🥊 UFC</button>
+        <button class="pill" data-sport="mlb">⚾ Béisbol</button>
+        <button class="pill" data-sport="ufc">🥊 MMA / UFC</button>
+        <button class="pill" data-sport="rugby">🏉 Rugby</button>
+        <button class="pill" data-sport="volleyball">🏐 Voleibol</button>
+        <button class="pill" data-sport="lacrosse">🥍 Lacrosse</button>
       </div>
 
       <div class="filter-row-2">
@@ -381,14 +389,18 @@
                 <button class="bs-chip active" data-bsport="all" type="button">🌐 Todos</button>
                 <button class="bs-chip" data-bsport="soccer" type="button">⚽ Fútbol</button>
                 <button class="bs-chip" data-bsport="nba" type="button">🏀 NBA</button>
+                <button class="bs-chip" data-bsport="euroleague" type="button">🏀 Euroliga</button>
                 <button class="bs-chip" data-bsport="ncaab" type="button">🎓 NCAAB</button>
                 <button class="bs-chip" data-bsport="ncaaw" type="button">🏀 NCAAW</button>
                 <button class="bs-chip" data-bsport="tennis" type="button">🎾 Tenis</button>
                 <button class="bs-chip" data-bsport="nfl" type="button">🏈 NFL</button>
                 <button class="bs-chip" data-bsport="ncaaf" type="button">🏈 NCAAF</button>
                 <button class="bs-chip" data-bsport="nhl" type="button">🏒 NHL</button>
-                <button class="bs-chip" data-bsport="mlb" type="button">⚾ MLB</button>
-                <button class="bs-chip" data-bsport="ufc" type="button">🥊 UFC</button>
+                <button class="bs-chip" data-bsport="mlb" type="button">⚾ Béisbol</button>
+                <button class="bs-chip" data-bsport="ufc" type="button">🥊 MMA</button>
+                <button class="bs-chip" data-bsport="rugby" type="button">🏉 Rugby</button>
+                <button class="bs-chip" data-bsport="volleyball" type="button">🏐 Voley</button>
+                <button class="bs-chip" data-bsport="lacrosse" type="button">🥍 Lax</button>
               </div>
 
               <select id="customModeSelect" class="mini-select cb-mode-select" aria-label="Modo de seguridad">
@@ -726,14 +738,18 @@
           <option value="all">🌐 Todos los Deportes</option>
           <option value="soccer">⚽ Fútbol</option>
           <option value="nba">🏀 NBA</option>
+          <option value="euroleague">🏀 Euroliga</option>
           <option value="ncaab">🎓 NCAAB</option>
           <option value="ncaaw">🏀 NCAAW</option>
           <option value="tennis">🎾 Tenis</option>
           <option value="nfl">🏈 NFL</option>
           <option value="ncaaf">🏈 NCAAF</option>
           <option value="nhl">🏒 NHL</option>
-          <option value="mlb">⚾ MLB</option>
-          <option value="ufc">🥊 UFC</option>
+          <option value="mlb">⚾ Béisbol</option>
+          <option value="ufc">🥊 MMA / UFC</option>
+          <option value="rugby">🏉 Rugby</option>
+          <option value="volleyball">🏐 Voleibol</option>
+          <option value="lacrosse">🥍 Lacrosse</option>
         </select>
         <select id="histMarketFilter" class="select-input" aria-label="Filtrar historial por mercado o estadística">
           <option value="all">📊 Todos los Mercados</option>
@@ -1057,12 +1073,18 @@
           <button class="pill active" data-csport="all" type="button">🌐 Todos</button>
           <button class="pill" data-csport="soccer" type="button">⚽ Fútbol</button>
           <button class="pill" data-csport="nba" type="button">🏀 NBA</button>
+          <button class="pill" data-csport="euroleague" type="button">🏀 Euroliga</button>
           <button class="pill" data-csport="ncaab" type="button">🎓 NCAAB</button>
           <button class="pill" data-csport="ncaaw" type="button">🏀 NCAAW</button>
           <button class="pill" data-csport="nfl" type="button">🏈 NFL</button>
           <button class="pill" data-csport="ncaaf" type="button">🏈 NCAAF</button>
           <button class="pill" data-csport="nhl" type="button">🏒 NHL</button>
+          <button class="pill" data-csport="mlb" type="button">⚾ Béisbol</button>
           <button class="pill" data-csport="tennis" type="button">🎾 Tenis</button>
+          <button class="pill" data-csport="ufc" type="button">🥊 MMA</button>
+          <button class="pill" data-csport="rugby" type="button">🏉 Rugby</button>
+          <button class="pill" data-csport="volleyball" type="button">🏐 Voleibol</button>
+          <button class="pill" data-csport="lacrosse" type="button">🥍 Lacrosse</button>
         </div>
         <div class="filter-right">
           <select id="chartsStatusFilter" class="select-input" aria-label="Estado de partidos en Gráficos">
@@ -1113,14 +1135,18 @@
             <select id="moneySportFilter" class="select-input" aria-label="Filtrar flujo de dinero por deporte">
               <option value="all">🌐 Todos los Deportes</option>
               <option value="nba">🏀 NBA</option>
+              <option value="euroleague">🏀 Euroliga</option>
               <option value="ncaab">🎓 NCAAB</option>
               <option value="nfl">🏈 NFL</option>
               <option value="ncaaf">🏈 NCAAF</option>
               <option value="soccer">⚽ Fútbol</option>
               <option value="nhl">🏒 NHL</option>
-              <option value="ufc">🥊 UFC / Box</option>
+              <option value="ufc">🥊 MMA / UFC</option>
               <option value="tennis">🎾 Tenis</option>
-              <option value="mlb">⚾ MLB</option>
+              <option value="mlb">⚾ Béisbol</option>
+              <option value="rugby">🏉 Rugby</option>
+              <option value="volleyball">🏐 Voleibol</option>
+              <option value="lacrosse">🥍 Lacrosse</option>
             </select>
             <label style="font-size:12px;color:#cbd5e1;font-weight:700;display:flex;align-items:center;gap:6px">
               🦈 Solo ganancias fuertes ≥
@@ -1138,6 +1164,93 @@
 
       <div id="moneyContent" style="margin-top:12px">
         <div class="empty-state"><div class="spinner large"></div><p>Consultando volumen real en dólares y carteras de grandes apostadores...</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- =================================================================== -->
+  <!-- VIEW 7: MENSAJES Y CONTACTO DIRECTO (sportiq247@gmail.com)          -->
+  <!-- =================================================================== -->
+  <section id="contactView" class="history-view hidden" aria-label="Mensajes y Contacto SportIQ">
+    <div class="history-hero">
+      <div class="history-hero-top">
+        <div>
+          <div class="history-eyebrow">💬 CONTACTO DIRECTO SPORTIQ · RESPUESTA A TU CORREO</div>
+          <h2>Envíanos un Mensaje, Sugerencia o Reporte</h2>
+        </div>
+        <div class="history-hero-actions">
+          <a class="btn btn-emerald" href="mailto:sportiq247@gmail.com?subject=Mensaje%20desde%20SportIQ%2024%2F7" style="text-decoration:none">
+            ✉️ Correo Directo
+          </a>
+          <button class="btn btn-ghost" id="btnBackFromContact" type="button">← Volver a Partidos</button>
+        </div>
+      </div>
+
+      <div class="contact-layout-grid">
+        <div class="deep-card">
+          <h4>📝 Escribe tu Mensaje Aquí</h4>
+          <p style="font-size:12px;color:#94a3b8;margin-bottom:12px">
+            Deja tu correo electrónico y tu mensaje; llegará directamente a la bandeja oficial de <strong>SportIQ</strong> para responderte lo antes posible.
+          </p>
+          <form id="contactMessageForm" class="contact-form" novalidate>
+            <input type="text" name="website" id="contactWebsite" tabindex="-1" autocomplete="off" style="display:none" aria-hidden="true" />
+            <div class="cf-row-2">
+              <label class="calc-field">
+                <span>Tu Nombre (opcional)</span>
+                <input type="text" id="contactName" maxlength="80" placeholder="Ej. Carlos / Tu apodo" />
+              </label>
+              <label class="calc-field">
+                <span>Tu Correo Electrónico *</span>
+                <input type="email" id="contactEmail" maxlength="120" required placeholder="tucorreo@ejemplo.com" />
+              </label>
+            </div>
+            <label class="calc-field">
+              <span>Tema del Mensaje</span>
+              <select id="contactTopic" class="select-input">
+                <option value="Sugerencia o Mejora">💡 Sugerencia o Mejora</option>
+                <option value="Consulta sobre un Partido">📊 Consulta sobre un Partido / Liga</option>
+                <option value="Reportar un Fallo">🛠️ Reportar un Fallo</option>
+                <option value="Colaboración o Negocio">🤝 Colaboración / Negocio</option>
+                <option value="Otro Mensaje">💬 Otro Mensaje</option>
+              </select>
+            </label>
+            <label class="calc-field">
+              <span>Tu Mensaje *</span>
+              <textarea id="contactMessage" class="ticket-textarea" rows="5" maxlength="2000" required placeholder="Escribe aquí tu duda, sugerencia, liga que te gustaría ver o comentario..."></textarea>
+            </label>
+            <div id="contactFormFeedback" class="contact-feedback hidden"></div>
+            <button type="submit" class="btn btn-primary btn-full" id="btnSubmitContact">
+              📨 Enviar Mensaje Ahora
+            </button>
+          </form>
+        </div>
+
+        <div class="deep-card contact-info-card">
+          <h4>📧 Contacto Rápido por Correo</h4>
+          <p style="font-size:12.5px;color:#cbd5e1;line-height:1.55;margin-bottom:12px">
+            ¿Prefieres escribir directamente desde Gmail, Outlook o la app de correo de tu celular? Usa el botón de abajo o copia la dirección oficial:
+          </p>
+          <div class="contact-email-pill">
+            <span>✉️</span>
+            <strong id="ownerEmailDisplay">sportiq247@gmail.com</strong>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px">
+            <a class="btn btn-emerald btn-sm" href="mailto:sportiq247@gmail.com?subject=Contacto%20SportIQ%2024%2F7" style="text-decoration:none;justify-content:center;padding:10px 8px">
+              📧 Abrir Correo
+            </a>
+            <button class="btn btn-ghost btn-sm" id="btnCopyOwnerEmail" type="button" style="justify-content:center;padding:10px 8px">
+              📋 Copiar Correo
+            </button>
+          </div>
+          <div class="contact-tips-box">
+            <strong>¿En qué te podemos ayudar?</strong>
+            <ul>
+              <li>Pedir nuevas ligas, torneos o estadísticas.</li>
+              <li>Reportar cualquier detalle en celular o PC.</li>
+              <li>Ideas para mejorar predicciones, gráficas o herramientas.</li>
+            </ul>
+          </div>
+        </div>
       </div>
     </div>
   </section>
@@ -1160,6 +1273,16 @@
         </div>
       </div>
     </div>
+  </div>
+
+  <!-- FLOATING CONTACT BUBBLES (BOTTOM-LEFT: DIRECT EMAIL + MESSAGES VIEW) -->
+  <div class="contact-bubbles-dock" id="contactBubblesDock" aria-label="Burbujas de contacto rápido">
+    <a class="contact-bubble cb-mail" id="btnBubbleEmail" href="mailto:sportiq247@gmail.com?subject=Mensaje%20desde%20SportIQ%2024%2F7" title="Enviar correo directo a sportiq247@gmail.com" aria-label="Enviar correo directo">
+      <span>✉️</span>
+    </a>
+    <button class="contact-bubble cb-msg" id="btnBubbleMessages" type="button" title="Abrir apartado de Mensajes" aria-label="Abrir apartado de Mensajes">
+      <span>💬</span>
+    </button>
   </div>
 
   <!-- MOBILE FLOATING TICKET FAB + BOTTOM APP BAR (HIDDEN ON DESKTOP) -->

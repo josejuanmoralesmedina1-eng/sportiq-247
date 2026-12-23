@@ -104,9 +104,10 @@ export function computeMatchVisualProfile(match) {
       { label: 'Tiros al Arco (SOG)', hVal: +hSot, aVal: +aSot, hDisp: `${Number(hSot).toFixed(1)}`, aDisp: `${Number(aSot).toFixed(1)}` },
       { label: 'Córners Estimados', hVal: +hCorn, aVal: +aCorn, hDisp: `${Number(hCorn).toFixed(1)}`, aDisp: `${Number(aCorn).toFixed(1)}` },
     ];
-  } else if (sport === 'nba' || sport === 'ncaab' || sport === 'ncaaw') {
+  } else if (sport === 'nba' || sport === 'euroleague' || sport === 'ncaab' || sport === 'ncaaw') {
     const isNba = sport === 'nba';
-    const basePts = isNba ? 113 : sport === 'ncaaw' ? 68 : 73;
+    const isEu = sport === 'euroleague';
+    const basePts = isNba ? 113 : isEu ? 81 : sport === 'ncaaw' ? 68 : 73;
     const margin = (analysis.monteCarlo?.expMargin || 0) * (analysis.favSide === 'home' ? 1 : -1);
     const hPts = hR.ptsPG ?? home.standing?.avgPF ?? +(basePts + margin * 0.5).toFixed(1);
     const aPts = aR.ptsPG ?? away.standing?.avgPF ?? +(basePts - margin * 0.5).toFixed(1);
@@ -367,7 +368,7 @@ export function buildPlayerTraitCard(player, sport) {
   })();
 
   let axes = [];
-  if (sport === 'nba' || sport === 'ncaab' || sport === 'ncaaw') {
+  if (sport === 'nba' || sport === 'euroleague' || sport === 'ncaab' || sport === 'ncaaw') {
     const pts = map.get('pts');
     const reb = map.get('reb');
     const ast = map.get('ast');

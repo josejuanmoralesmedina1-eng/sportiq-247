@@ -139,7 +139,7 @@ export function matchPassesProSystem(m, systemId, slidersKey = '') {
     return tmAlert !== 'RED';
   }
   if (systemId === 'backtest_green') {
-    return ['nba', 'ncaab', 'nfl', 'nhl'].includes(m.sport) && consPct >= 70 && tmAlert === 'GREEN';
+    return ['nba', 'euroleague', 'ncaab', 'nfl', 'nhl', 'rugby'].includes(m.sport) && consPct >= 70 && tmAlert === 'GREEN';
   }
   if (systemId === 'mispriced_ev') {
     const pcEv = m.analysis.pinnacleConsensus?.mispriced?.[0]?.evPct ?? m.analysis.pinnacleConsensus?.pinEvPct;

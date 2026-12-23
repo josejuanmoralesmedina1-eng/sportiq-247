@@ -190,6 +190,54 @@ export const SPORT_COUNCIL_ROSTER = {
     { id: 'memory_auto', name: '9. Historial Combates', icon: '📊', role: 'Comportamiento de favoritos en MMA' },
     { id: 'tenth_man', name: '10. Control de Riesgo', icon: '🛡️', role: 'Detector de riesgo de sorpresa' },
   ],
+  euroleague: [
+    { id: 'bayes_market', name: '1. Lectura de Mercado', icon: '📡', role: 'Consenso de cuotas Euroliga y hándicap' },
+    { id: 'ratings', name: '2. Nivel y Tabla Europa', icon: '🏆', role: 'Posición en tabla y fuerza de plantilla' },
+    { id: 'scoring', name: '3. Ritmo 40 Minutos', icon: '🏀', role: 'Eficiencia ofensiva y posesiones FIBA' },
+    { id: 'timeseries', name: '4. Forma Reciente', icon: '📈', role: 'Rachas de las últimas jornadas' },
+    { id: 'montecarlo', name: '5. Escenarios de Partido', icon: '🎲', role: 'Proyección de cierre en 4 cuartos' },
+    { id: 'context_phys', name: '6. Pabellón, Viaje y Bajas', icon: '🏟️', role: 'Fuerte localía europea y doble jornada' },
+    { id: 'nlp_forums', name: '7. Noticias de Clubes', icon: '📰', role: 'Reportes previos y bajas de rotación' },
+    { id: 'sharp_anom', name: '8. Flujo de Mercado', icon: '📈', role: 'Movimientos relevantes de línea' },
+    { id: 'memory_auto', name: '9. Historial Euroliga', icon: '📊', role: 'Patrones históricos del torneo' },
+    { id: 'tenth_man', name: '10. Control de Riesgo', icon: '🛡️', role: 'Detector de trampa de doble jornada' },
+  ],
+  rugby: [
+    { id: 'bayes_market', name: '1. Lectura de Mercado', icon: '📡', role: 'Consenso de cuotas y hándicap rugby' },
+    { id: 'ratings', name: '2. Nivel y Clasificación', icon: '🏆', role: 'Fuerza de plantel y récord acumulado' },
+    { id: 'scoring', name: '3. Proyección de Puntos/Tries', icon: '🏉', role: 'Margen esperado y puntos por tiempo' },
+    { id: 'timeseries', name: '4. Forma Reciente', icon: '📈', role: 'Tendencia de marcadores recientes' },
+    { id: 'montecarlo', name: '5. Escenarios 80 Min', icon: '🎲', role: 'Distribución de cierre y remontadas' },
+    { id: 'context_phys', name: '6. Clima, Lluvia y Localía', icon: '🌧️', role: 'Impacto del viento/lluvia en pateo y cancha' },
+    { id: 'nlp_forums', name: '7. Reportes de Plantel', icon: '📰', role: 'Bajas titulares y convocatorias' },
+    { id: 'sharp_anom', name: '8. Flujo de Mercado', icon: '📈', role: 'Movimientos fuertes de cuota' },
+    { id: 'memory_auto', name: '9. Historial Rugby', icon: '📊', role: 'Patrones históricos por competición' },
+    { id: 'tenth_man', name: '10. Control de Riesgo', icon: '🛡️', role: 'Detector de trampa climática y sorpresas' },
+  ],
+  volleyball: [
+    { id: 'bayes_market', name: '1. Lectura de Mercado', icon: '📡', role: 'Consenso de cuotas en sets' },
+    { id: 'ratings', name: '2. Nivel de Equipo', icon: '🏆', role: 'Récord y consistencia por set' },
+    { id: 'scoring', name: '3. Proyección de Sets', icon: '🏐', role: 'Distribución 3-0 / 3-1 / 3-2' },
+    { id: 'timeseries', name: '4. Forma Reciente', icon: '📈', role: 'Racha y estabilidad de cierre' },
+    { id: 'montecarlo', name: '5. Escenarios de Sets', icon: '🎲', role: 'Probabilidad de victoria y 5to set' },
+    { id: 'context_phys', name: '6. Localía y Carga', icon: '🏟️', role: 'Ventaja de cancha y partidos seguidos' },
+    { id: 'nlp_forums', name: '7. Noticias de Equipo', icon: '📰', role: 'Disponibilidad de atacantes clave' },
+    { id: 'sharp_anom', name: '8. Flujo de Mercado', icon: '📈', role: 'Cambios de línea pre-partido' },
+    { id: 'memory_auto', name: '9. Historial Voleibol', icon: '📊', role: 'Rendimiento histórico de favoritos' },
+    { id: 'tenth_man', name: '10. Control de Riesgo', icon: '🛡️', role: 'Detector de partidos a 5 sets' },
+  ],
+  lacrosse: [
+    { id: 'bayes_market', name: '1. Lectura de Mercado', icon: '📡', role: 'Consenso de cuotas y totales' },
+    { id: 'ratings', name: '2. Nivel Competitivo', icon: '🏆', role: 'Eficiencia ofensiva y defensiva' },
+    { id: 'scoring', name: '3. Proyección de Goles', icon: '🥍', role: 'Ritmo de posesiones y tiros' },
+    { id: 'timeseries', name: '4. Forma Reciente', icon: '📈', role: 'Tendencia de las últimas jornadas' },
+    { id: 'montecarlo', name: '5. Escenarios de Partido', icon: '🎲', role: 'Distribución de margen y cierre' },
+    { id: 'context_phys', name: '6. Sede, Clima y Bajas', icon: '🌤️', role: 'Condiciones de juego y portería' },
+    { id: 'nlp_forums', name: '7. Reportes Previos', icon: '📰', role: 'Noticias de alineaciones y lesiones' },
+    { id: 'sharp_anom', name: '8. Flujo de Mercado', icon: '📈', role: 'Movimiento relevante de cuotas' },
+    { id: 'memory_auto', name: '9. Historial Lacrosse', icon: '📊', role: 'Patrones históricos de liga' },
+    { id: 'tenth_man', name: '10. Control de Riesgo', icon: '🛡️', role: 'Detector de varianza y sorpresas' },
+  ],
 };
 
 export const TOTAL_SPECIALIZED_AIS = Object.keys(SPORT_COUNCIL_ROSTER).length * 10; // 100 IAs Especializadas!
@@ -728,8 +776,13 @@ export function evaluateTenthManCouncil(match, { buzzIntel = null, moneyFlowInte
     reason: `Cuota justa de mercado ${(mktFavProb * 100).toFixed(1)}% · Brecha modelo vs mercado: ${(Math.abs(baseFavProb - mktFavProb) * 100).toFixed(1)}%`,
   };
 
-  // 2) IA-2: Glicko-2 + TrueSkill + Bradley-Terry
-  const homeAdv = sport === 'ncaab' || sport === 'ncaaw' ? 0.055 : sport === 'soccer' ? 0.045 : 0.035;
+  // 2) Ratings & Home Court calibrated across all 14 sports
+  const HOME_ADV_MAP = {
+    euroleague: 0.058, ncaab: 0.055, ncaaw: 0.055, rugby: 0.052,
+    soccer: 0.045, volleyball: 0.042, lacrosse: 0.040, nba: 0.035,
+    nfl: 0.032, ncaaf: 0.048, nhl: 0.030, mlb: 0.028, tennis: 0.0, ufc: 0.0,
+  };
+  const homeAdv = HOME_ADV_MAP[sport] ?? 0.035;
   const rts = computeGlicko2TrueSkill(hWrObj.wr, aWrObj.wr, hWrObj.n, aWrObj.n, homeAdv);
   const p2Raw = favIsHome ? rts.fusedHomeProb : 1 - rts.fusedHomeProb;
   const p2 = clampProb(p2Raw * 0.65 + baseFavProb * 0.35, 0.08, 0.95);
@@ -755,7 +808,8 @@ export function evaluateTenthManCouncil(match, { buzzIntel = null, moneyFlowInte
     ia3Reason = `Proyección de victoria ${(skFav * 100).toFixed(1)}% (dif. goles ${skellamData.expectedDiff}) · +2.5 goles: ${(comOv25 * 100).toFixed(1)}% · Riesgo 0-0: ${(zip0 * 100).toFixed(1)}%`;
   } else {
     const spread = typeof match.odds?.spread === 'number' ? Math.abs(match.odds.spread) : null;
-    const sdSp = sport === 'nba' ? 12.1 : sport === 'nfl' ? 13.6 : sport === 'nhl' ? 1.9 : 11.4;
+    const SD_SP = { nba: 12.1, euroleague: 10.6, nfl: 13.6, ncaaf: 15.2, nhl: 1.9, rugby: 13.2, volleyball: 1.35, lacrosse: 4.2, ncaab: 11.4, ncaaw: 12.2 };
+    const sdSp = SD_SP[sport] || 11.4;
     const stP = spread ? clampProb(1 - studentTCDF(-spread / sdSp, 7), 0.15, 0.95) : baseFavProb;
     p3 = clampProb(stP * 0.5 + baseFavProb * 0.5, 0.1, 0.95);
     ia3Reason = `Proyección por margen ${(stP * 100).toFixed(1)}% · Total proyectado ${a.smartTotal?.projected ?? 'N/D'}`;
@@ -956,6 +1010,14 @@ export function evaluateTenthManCouncil(match, { buzzIntel = null, moneyFlowInte
     riskFactors.push(`Aunque el panorama favorece al pick (${avg9.toFixed(1)}%), existe un ${mc10k.upsetPct}% de riesgo por varianza normal del juego.`);
   }
 
+  // Cross-Signal Coherence & Contradiction Check (v24 reasoning upgrade)
+  const coreVotes = [p1, p2, p3, p5];
+  const coreSpread = Math.max(...coreVotes) - Math.min(...coreVotes);
+  if (coreSpread >= 0.18 && riskTags.length >= 1) {
+    collapseScore += 7;
+    riskTags.push('contradiccion_senales');
+    riskFactors.push(`Contradicción entre pilares (${(coreSpread * 100).toFixed(0)}% de brecha entre mercado, forma y marcador) — requiere cautela extra.`);
+  }
   collapseScore = Math.max(8, Math.min(72, +collapseScore.toFixed(1)));
   const p10 = clampProb(1 - collapseScore / 100, 0.25, 0.88);
   const alertLevel =

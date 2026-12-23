@@ -92,22 +92,67 @@ export const LEAGUES = [
   { id: 'den.1', sport: 'soccer', label: 'Superliga Dinamarca', emoji: '⚽', path: 'soccer/den.1', priority: 2 },
   { id: 'swe.1', sport: 'soccer', label: 'Allsvenskan Suecia', emoji: '⚽', path: 'soccer/swe.1', priority: 2 },
   { id: 'nor.1', sport: 'soccer', label: 'Eliteserien Noruega', emoji: '⚽', path: 'soccer/nor.1', priority: 2 },
+  { id: 'cze.1', sport: 'soccer', label: 'Liga Checa', emoji: '⚽', path: 'soccer/cze.1', priority: 3 },
+  { id: 'rou.1', sport: 'soccer', label: 'Liga 1 Rumania', emoji: '⚽', path: 'soccer/rou.1', priority: 3 },
+  { id: 'isr.1', sport: 'soccer', label: 'Premier Israel', emoji: '⚽', path: 'soccer/isr.1', priority: 3 },
+  { id: 'tha.1', sport: 'soccer', label: 'Thai League 1', emoji: '⚽', path: 'soccer/tha.1', priority: 3 },
+  { id: 'arg.copa', sport: 'soccer', label: 'Copa Argentina', emoji: '⚽', path: 'soccer/arg.copa', priority: 2 },
+  { id: 'esp.super_cup', sport: 'soccer', label: 'Supercopa España', emoji: '⚽', path: 'soccer/esp.super_cup', priority: 1 },
+  { id: 'ita.super_cup', sport: 'soccer', label: 'Supercoppa Italia', emoji: '⚽', path: 'soccer/ita.super_cup', priority: 1 },
+  { id: 'ger.super_cup', sport: 'soccer', label: 'Supercopa Alemania', emoji: '⚽', path: 'soccer/ger.super_cup', priority: 2 },
+  { id: 'fra.super_cup', sport: 'soccer', label: 'Supercopa Francia', emoji: '⚽', path: 'soccer/fra.super_cup', priority: 2 },
+  { id: 'uefa.nations', sport: 'soccer', label: 'UEFA Nations League', emoji: '⚽', path: 'soccer/uefa.nations', priority: 1 },
+  { id: 'uefa.euro', sport: 'soccer', label: 'Eurocopa UEFA', emoji: '⚽', path: 'soccer/uefa.euro', priority: 1 },
+  { id: 'fifa.world', sport: 'soccer', label: 'Copa Mundial FIFA', emoji: '⚽', path: 'soccer/fifa.world', priority: 1 },
   { id: 'fifa.cwc', sport: 'soccer', label: 'Copas FIFA', emoji: '⚽', path: 'soccer/fifa.cwc', priority: 1 },
 
-  // BASKETBALL (Full Division I Men & Women via groups=50 + NBA + WNBA)
+  // BASKETBALL (NBA, WNBA, G League, FIBA, EuroLeague + Full Division I Men & Women)
   { id: 'nba', sport: 'nba', label: 'NBA', emoji: '🏀', path: 'basketball/nba', priority: 1 },
   { id: 'wnba', sport: 'nba', label: 'WNBA Femenil', emoji: '🏀', path: 'basketball/wnba', priority: 2 },
+  { id: 'nba-development', sport: 'nba', label: 'NBA G League', emoji: '🏀', path: 'basketball/nba-development', priority: 2 },
+  { id: 'fiba', sport: 'nba', label: 'FIBA Internacional', emoji: '🏀', path: 'basketball/fiba', priority: 2 },
+  { id: 'euroleague', sport: 'euroleague', label: 'Euroliga (EuroLeague)', emoji: '🏀', path: 'euroleague/official', priority: 1 },
   { id: 'ncaab', sport: 'ncaab', label: 'NCAAB Universitario (D1)', emoji: '🎓', path: 'basketball/mens-college-basketball', priority: 1 },
   { id: 'ncaaw', sport: 'ncaaw', label: 'NCAAW Femenil (D1)', emoji: '🏀', path: 'basketball/womens-college-basketball', priority: 2 },
 
-  // AMERICAN FOOTBALL (NFL + College Football Playoffs / Bowls via groups=80)
+  // AMERICAN FOOTBALL (NFL, CFL, UFL + College Football Playoffs / Bowls)
   { id: 'nfl', sport: 'nfl', label: 'NFL', emoji: '🏈', path: 'football/nfl', priority: 1 },
+  { id: 'cfl', sport: 'nfl', label: 'CFL Canadá', emoji: '🏈', path: 'football/cfl', priority: 2 },
+  { id: 'ufl', sport: 'nfl', label: 'UFL Primavera', emoji: '🏈', path: 'football/ufl', priority: 2 },
   { id: 'ncaaf', sport: 'ncaaf', label: 'NCAAF College Bowls/CFP', emoji: '🏈', path: 'football/college-football', priority: 1 },
 
-  // BASEBALL, HOCKEY & UFC/MMA
+  // BASEBALL (MLB, Liga ARCO LMP, LIDOM, LVBP, LBPRC, Serie del Caribe, NCAA Baseball)
   { id: 'mlb', sport: 'mlb', label: 'MLB Béisbol', emoji: '⚾', path: 'baseball/mlb', priority: 2 },
-  { id: 'nhl', sport: 'nhl', label: 'NHL Hockey', emoji: '🏒', path: 'hockey/nhl', priority: 2 },
+  { id: 'lmp', sport: 'mlb', label: 'Liga ARCO MX (LMP)', emoji: '⚾', path: 'baseball/mexican-winter-league', priority: 1 },
+  { id: 'lidom', sport: 'mlb', label: 'LIDOM Dominicana', emoji: '⚾', path: 'baseball/dominican-winter-league', priority: 2 },
+  { id: 'lvbp', sport: 'mlb', label: 'LVBP Venezuela', emoji: '⚾', path: 'baseball/venezuelan-winter-league', priority: 2 },
+  { id: 'lbprc', sport: 'mlb', label: 'LBPRC Puerto Rico', emoji: '⚾', path: 'baseball/puerto-rican-winter-league', priority: 2 },
+  { id: 'caribbean', sport: 'mlb', label: 'Serie del Caribe', emoji: '⚾', path: 'baseball/caribbean-series', priority: 1 },
+  { id: 'ncaa-baseball', sport: 'mlb', label: 'NCAA Béisbol', emoji: '⚾', path: 'baseball/college-baseball', priority: 2 },
+
+  // HOCKEY (NHL + NCAA Men's & Women's)
+  { id: 'nhl', sport: 'nhl', label: 'NHL Hockey', emoji: '🏒', path: 'hockey/nhl', priority: 1 },
+  { id: 'ncaa-hockey', sport: 'nhl', label: 'NCAA Hockey Varonil', emoji: '🏒', path: 'hockey/mens-college-hockey', priority: 2 },
+  { id: 'ncaa-whockey', sport: 'nhl', label: 'NCAA Hockey Femenil', emoji: '🏒', path: 'hockey/womens-college-hockey', priority: 3 },
+
+  // MMA (UFC, PFL, Bellator)
   { id: 'ufc', sport: 'ufc', label: 'UFC / MMA', emoji: '🥊', path: 'mma/ufc', priority: 1 },
+  { id: 'pfl', sport: 'ufc', label: 'PFL MMA', emoji: '🥊', path: 'mma/pfl', priority: 2 },
+  { id: 'bellator', sport: 'ufc', label: 'Bellator MMA', emoji: '🥊', path: 'mma/bellator', priority: 2 },
+
+  // RUGBY MUNDIAL (6 Ligas Oficiales)
+  { id: 'rugby-6n', sport: 'rugby', label: 'Six Nations Rugby', emoji: '🏉', path: 'rugby/180659', priority: 1 },
+  { id: 'rugby-prem', sport: 'rugby', label: 'Gallagher Premiership', emoji: '🏉', path: 'rugby/267979', priority: 1 },
+  { id: 'rugby-urc', sport: 'rugby', label: 'United Rugby (URC)', emoji: '🏉', path: 'rugby/270557', priority: 1 },
+  { id: 'rugby-cc', sport: 'rugby', label: 'Champions Cup Rugby', emoji: '🏉', path: 'rugby/271937', priority: 1 },
+  { id: 'rugby-sr', sport: 'rugby', label: 'Super Rugby Pacific', emoji: '🏉', path: 'rugby/242041', priority: 2 },
+  { id: 'rugby-int', sport: 'rugby', label: 'Test Internacional Rugby', emoji: '🏉', path: 'rugby/289234', priority: 1 },
+
+  // VOLEIBOL & LACROSSE
+  { id: 'vb-men', sport: 'volleyball', label: 'Voleibol Varonil NCAA', emoji: '🏐', path: 'volleyball/mens-college-volleyball', priority: 2 },
+  { id: 'vb-women', sport: 'volleyball', label: 'Voleibol Femenil NCAA', emoji: '🏐', path: 'volleyball/womens-college-volleyball', priority: 2 },
+  { id: 'lax-pll', sport: 'lacrosse', label: 'PLL Lacrosse', emoji: '🥍', path: 'lacrosse/pll', priority: 2 },
+  { id: 'lax-nll', sport: 'lacrosse', label: 'NLL Lacrosse Indoor', emoji: '🥍', path: 'lacrosse/nll', priority: 2 },
 ];
 
 // Human-readable names for extra global soccer leagues automatically discovered via soccer/all
@@ -156,14 +201,18 @@ export const SPORT_META = {
   all: { label: 'Todos', emoji: '🌐' },
   soccer: { label: 'Fútbol', emoji: '⚽' },
   nba: { label: 'NBA', emoji: '🏀' },
+  euroleague: { label: 'Euroliga', emoji: '🏀' },
   ncaab: { label: 'NCAAB', emoji: '🎓' },
   ncaaw: { label: 'NCAAW', emoji: '🏀' },
   tennis: { label: 'Tenis', emoji: '🎾' },
   nfl: { label: 'NFL', emoji: '🏈' },
   ncaaf: { label: 'NCAAF', emoji: '🏈' },
   nhl: { label: 'NHL', emoji: '🏒' },
-  mlb: { label: 'MLB', emoji: '⚾' },
-  ufc: { label: 'UFC', emoji: '🥊' },
+  mlb: { label: 'Béisbol', emoji: '⚾' },
+  ufc: { label: 'MMA / UFC', emoji: '🥊' },
+  rugby: { label: 'Rugby', emoji: '🏉' },
+  volleyball: { label: 'Voleibol', emoji: '🏐' },
+  lacrosse: { label: 'Lacrosse', emoji: '🥍' },
 };
 
 // Probability tiers
@@ -208,7 +257,7 @@ export const HIGH_ALTITUDE_CITIES = {
   'kitzbuhel': 762,
 };
 
-export const INDOOR_SPORTS = new Set(['nba', 'ncaab', 'ncaaw', 'nhl', 'ufc']);
+export const INDOOR_SPORTS = new Set(['nba', 'euroleague', 'ncaab', 'ncaaw', 'nhl', 'ufc', 'volleyball']);
 
 export function americanToDecimal(ml) {
   const n = Number(ml);

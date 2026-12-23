@@ -79,6 +79,10 @@ export function getEspnVerifyUrl(entry) {
   if (entry.sport === 'mlb') return `https://www.espn.com/mlb/game/_/gameId/${entry.espnEventId}`;
   if (entry.sport === 'ufc') return `https://www.espn.com/mma/fightcenter/_/id/${entry.espnEventId}`;
   if (entry.sport === 'tennis') return `https://www.espn.com/tennis/scoreboard`;
+  if (entry.sport === 'euroleague') return `https://www.euroleaguebasketball.net/euroleague/game-center/`;
+  if (entry.sport === 'rugby') return `https://www.espn.com/rugby/scoreboard`;
+  if (entry.sport === 'volleyball') return `https://www.espn.com/volleyball/scoreboard`;
+  if (entry.sport === 'lacrosse') return `https://www.espn.com/lacrosse/scoreboard`;
   return '';
 }
 
@@ -993,14 +997,18 @@ export class HistoryManager {
     const SPORT_META = {
       soccer: { label: 'Fútbol', emoji: '⚽' },
       nba: { label: 'NBA', emoji: '🏀' },
+      euroleague: { label: 'Euroliga', emoji: '🏀' },
       ncaab: { label: 'NCAAB', emoji: '🎓' },
       ncaaw: { label: 'NCAAW', emoji: '🏀' },
       tennis: { label: 'Tenis', emoji: '🎾' },
       nfl: { label: 'NFL', emoji: '🏈' },
       ncaaf: { label: 'NCAAF', emoji: '🏈' },
       nhl: { label: 'NHL', emoji: '🏒' },
-      mlb: { label: 'MLB', emoji: '⚾' },
-      ufc: { label: 'UFC', emoji: '🥊' },
+      mlb: { label: 'Béisbol', emoji: '⚾' },
+      ufc: { label: 'MMA / UFC', emoji: '🥊' },
+      rugby: { label: 'Rugby', emoji: '🏉' },
+      volleyball: { label: 'Voleibol', emoji: '🏐' },
+      lacrosse: { label: 'Lacrosse', emoji: '🥍' },
     };
 
     const map = new Map();
@@ -1066,7 +1074,7 @@ export class HistoryManager {
     const leagueMap = new Map();
     const sysDefs = [
       { id: 'all', label: '🌐 Todos los Sellados', fn: () => true },
-      { id: 'alta_ef', label: '🏆 Alta Efectividad (NBA/NCAAB/NFL/NHL ≥70%)', fn: (e, p) => ['nba', 'ncaab', 'nfl', 'nhl'].includes(e.sport) && (p.probPct || 0) >= 70 },
+      { id: 'alta_ef', label: '🏆 Alta Efectividad (NBA/Euroliga/NCAAB/NFL/NHL ≥70%)', fn: (e, p) => ['nba', 'euroleague', 'ncaab', 'nfl', 'nhl', 'rugby'].includes(e.sport) && (p.probPct || 0) >= 70 },
       { id: 'rec75', label: '⭐ Recomendados (≥75%)', fn: (_e, p) => (p.probPct || 0) >= 75 },
       { id: 'no_micro', label: '💎 Sin Micro-Cuotas (≥1.20x y ≥65%)', fn: (_e, p, od) => od >= 1.2 && (p.probPct || 0) >= 65 },
       { id: 'ev_val', label: '📈 Cuotas de Valor (1.25x–2.20x)', fn: (_e, _p, od) => od >= 1.25 && od <= 2.2 },

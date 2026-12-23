@@ -245,6 +245,41 @@ const DRAFTEA_CODE_MAP = {
   bay: 'Bayern Munich',
   bvb: 'Borussia Dortmund',
   ars: 'Arsenal',
+  // Euroliga, NBA & Liga MX codes (Draftea / Caliente / Bet365 / Codere)
+  rmb: 'Real Madrid',
+  bar: 'FC Barcelona',
+  oly: 'Olympiacos',
+  pao: 'Panathinaikos',
+  fen: 'Fenerbahce',
+  efs: 'Anadolu Efes',
+  par: 'Partizan',
+  mac: 'Maccabi Tel Aviv',
+  bos: 'Celtics',
+  bkn: 'Nets',
+  lal: 'Lakers',
+  gsw: 'Warriors',
+  sas: 'Spurs',
+  min: 'Timberwolves',
+  okc: 'Thunder',
+  cle: 'Cavaliers',
+  hou: 'Rockets',
+  phi: '76ers',
+  mia: 'Heat',
+  nyk: 'Knicks',
+  mem: 'Grizzlies',
+  chi: 'Bulls',
+  den: 'Nuggets',
+  dal: 'Mavericks',
+  phx: 'Suns',
+  gtw: 'Georgetown',
+  con: 'UConn',
+  ame: 'América',
+  caz: 'Cruz Azul',
+  gdl: 'Chivas',
+  tig: 'Tigres',
+  mty: 'Monterrey',
+  pum: 'Pumas',
+  tol: 'Toluca',
 };
 
 function expandAbbrevCode(token) {
@@ -318,7 +353,7 @@ function extractDecimalOddsFromLine(str, isHeaderLine = false) {
 
 function extractOddsFromBlock(blk) {
   for (let i = 0; i < blk.length; i++) {
-    const isHdr = i <= 1 || /^(?:gana|cana|oana|empate|ambos|goles|puntos|juegos|doble)/i.test(blk[i]);
+    const isHdr = i <= 1 || /^(?:gana|cana|oana|empate|ambos|goles|puntos|juegos|doble|resultado|linea|money|handicap|spread|total|mas de|menos de|over|under)/i.test(blk[i]);
     const o = extractDecimalOddsFromLine(blk[i], isHdr);
     if (o !== null) return o;
   }

@@ -19,7 +19,11 @@ function runServerMonteCarlo10k(seedStr, baseProb, sport, volMult = 1.0) {
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
-  const sd = (sport === 'soccer' ? 1.38 : sport === 'nhl' ? 1.95 : sport === 'nba' ? 12.2 : 13.4) * clamp(volMult, 0.85, 1.45);
+  const SD_MAP = {
+    soccer: 1.38, nhl: 1.95, nba: 12.2, euroleague: 10.6, ncaab: 11.4, ncaaw: 12.2,
+    nfl: 13.6, ncaaf: 15.2, rugby: 13.2, volleyball: 1.35, lacrosse: 4.2, mlb: 2.9, tennis: 1.8, ufc: 1.5,
+  };
+  const sd = (SD_MAP[sport] || 12.5) * clamp(volMult, 0.85, 1.45);
   const p = clamp(baseProb, 0.08, 0.96);
   const mu = (logit(p) / 1.702) * sd;
   let wins = 0;

@@ -5962,3 +5962,210 @@ body {
     overflow: hidden;
   }
 }
+
+/* ========================================================================= */
+/* V24 OMNI-WORLD: FLOATING CONTACT BUBBLES, MESSAGES VIEW & LAPTOP POLISH   */
+/* ========================================================================= */
+
+/* Floating Contact Bubbles Dock (bottom-left — never overlaps bottom-right Ticket FAB) */
+.contact-bubbles-dock {
+  position: fixed;
+  left: 18px;
+  bottom: 20px;
+  z-index: 66;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.contact-bubble {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 20px;
+  text-decoration: none;
+  cursor: pointer;
+  color: #f8fafc;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+}
+
+.contact-bubble.cb-mail {
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.92), rgba(14, 165, 233, 0.92));
+  border: 1.5px solid rgba(110, 231, 183, 0.65);
+  box-shadow: 0 8px 22px rgba(16, 185, 129, 0.34);
+}
+
+.contact-bubble.cb-msg {
+  background: linear-gradient(135deg, rgba(99, 102, 241, 0.94), rgba(139, 92, 246, 0.94));
+  border: 1.5px solid rgba(196, 181, 253, 0.65);
+  box-shadow: 0 8px 22px rgba(99, 102, 241, 0.38);
+}
+
+.contact-bubble:hover {
+  transform: translateY(-2px) scale(1.06);
+}
+
+.contact-bubble.cb-msg.active {
+  box-shadow: 0 0 0 3px rgba(167, 139, 250, 0.45), 0 10px 26px rgba(139, 92, 246, 0.52);
+  border-color: #ffffff;
+}
+
+/* View 7: Direct Messages & Contact Section */
+.contact-layout-grid {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr;
+  gap: 14px;
+  margin-top: 12px;
+  align-items: start;
+}
+
+.contact-form {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+.cf-row-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.contact-form input[type="text"],
+.contact-form input[type="email"],
+.contact-form select,
+.contact-form textarea {
+  width: 100%;
+  box-sizing: border-box;
+  background: rgba(9, 13, 24, 0.85);
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  border-radius: 10px;
+  padding: 10px 12px;
+  color: #f8fafc;
+  font-size: 13px;
+  font-family: inherit;
+}
+
+.contact-form input:focus,
+.contact-form select:focus,
+.contact-form textarea:focus {
+  outline: none;
+  border-color: #8b5cf6;
+  box-shadow: 0 0 0 2px rgba(139, 92, 246, 0.22);
+}
+
+.contact-email-pill {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 11px 13px;
+  border-radius: 11px;
+  background: rgba(16, 185, 129, 0.11);
+  border: 1px solid rgba(16, 185, 129, 0.42);
+  color: #6ee7b7;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 13px;
+  word-break: break-all;
+}
+
+.contact-tips-box {
+  margin-top: 14px;
+  padding: 11px 13px;
+  border-radius: 11px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  font-size: 12px;
+  color: #cbd5e1;
+  line-height: 1.5;
+}
+
+.contact-tips-box ul {
+  margin: 6px 0 0 18px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.contact-feedback {
+  padding: 10px 12px;
+  border-radius: 10px;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.contact-feedback.ok {
+  background: rgba(16, 185, 129, 0.14);
+  border: 1px solid rgba(16, 185, 129, 0.48);
+  color: #a7f3d0;
+}
+
+.contact-feedback.err {
+  background: rgba(239, 68, 68, 0.14);
+  border: 1px solid rgba(239, 68, 68, 0.48);
+  color: #fecaca;
+}
+
+/* Laptop Breakpoint (1024px–1380px): ensure 7 desktop tabs + HUD fit cleanly */
+@media (max-width: 1380px) and (min-width: 861px) {
+  .topbar-inner {
+    padding: 8px 14px;
+    gap: 8px;
+  }
+  .view-switcher {
+    gap: 3px;
+    padding: 3px;
+  }
+  .view-tab {
+    padding: 6px 9px;
+    font-size: 11.5px;
+  }
+  .hud-actions .btn {
+    padding: 6px 9px;
+    font-size: 11.5px;
+  }
+  .brand-sub {
+    display: none;
+  }
+}
+
+/* Mobile Responsive Polish for v24 Contact Bubbles, Messages View & 14 Sport Pills */
+@media (max-width: 860px) {
+  .contact-bubbles-dock {
+    left: 12px;
+    bottom: calc(70px + env(safe-area-inset-bottom));
+    flex-direction: row;
+    gap: 8px;
+  }
+  .contact-bubble {
+    width: 42px;
+    height: 42px;
+    font-size: 18px;
+  }
+  .contact-layout-grid,
+  .cf-row-2 {
+    grid-template-columns: 1fr !important;
+  }
+  #sportFilters,
+  #chartsSportFilters {
+    flex-wrap: nowrap !important;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding-bottom: 4px;
+    max-width: 100%;
+  }
+  #sportFilters::-webkit-scrollbar,
+  #chartsSportFilters::-webkit-scrollbar {
+    display: none;
+  }
+  #sportFilters .pill,
+  #chartsSportFilters .pill {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+}

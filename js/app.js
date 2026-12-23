@@ -152,6 +152,7 @@ const el = {
   btnViewScanner: document.getElementById('btnViewScanner'),
   btnViewHistory: document.getElementById('btnViewHistory'),
   btnViewMoney: document.getElementById('btnViewMoney'),
+  btnViewContact: document.getElementById('btnViewContact'),
   btnViewDraftea: document.getElementById('btnViewDraftea'),
   liveNavBadge: document.getElementById('liveNavBadge'),
   upcomingNavBadge: document.getElementById('upcomingNavBadge'),
@@ -162,6 +163,7 @@ const el = {
   scannerView: document.getElementById('scannerView'),
   historyView: document.getElementById('historyView'),
   moneyView: document.getElementById('moneyView'),
+  contactView: document.getElementById('contactView'),
   drafteaView: document.getElementById('drafteaView'),
   moneyContent: document.getElementById('moneyContent'),
   moneySportFilter: document.getElementById('moneySportFilter'),
@@ -357,6 +359,7 @@ function setActiveView(view) {
   if (el.scannerView) el.scannerView.classList.toggle('hidden', normalized !== 'scanner');
   el.historyView.classList.toggle('hidden', normalized !== 'history');
   if (el.moneyView) el.moneyView.classList.toggle('hidden', normalized !== 'money');
+  if (el.contactView) el.contactView.classList.toggle('hidden', normalized !== 'contact');
   el.drafteaView.classList.toggle('hidden', normalized !== 'draftea');
 
   el.btnViewLive.classList.toggle('active', normalized === 'live');
@@ -365,7 +368,9 @@ function setActiveView(view) {
   if (el.btnViewScanner) el.btnViewScanner.classList.toggle('active', normalized === 'scanner');
   el.btnViewHistory.classList.toggle('active', normalized === 'history');
   if (el.btnViewMoney) el.btnViewMoney.classList.toggle('active', normalized === 'money');
+  if (el.btnViewContact) el.btnViewContact.classList.toggle('active', normalized === 'contact');
   el.btnViewDraftea.classList.toggle('active', normalized === 'draftea');
+  document.getElementById('btnBubbleMessages')?.classList.toggle('active', normalized === 'contact');
 
   // Sync mobile bottom navigation bar
   document.querySelectorAll('#mobileBottomNav .mbn-item').forEach((btn) => {
@@ -856,7 +861,14 @@ function renderCompactMatchCard(m) {
       : away.abbr || away.name.split(' ')[0].slice(0, 7);
   const tier = TIERS.find((t) => displayProb >= t.min) || TIERS[TIERS.length - 1];
   const isSelected = parlay.has(m.uid);
-  const dayTag = m.dayKey === 'today' ? 'Hoy' : m.dayKey === 'tomorrow' ? 'Mañana' : 'Pasado';
+  const dayTag =
+    m.dayKey === 'today'
+      ? 'Hoy'
+      : m.dayKey === 'tomorrow'
+      ? 'Mañana'
+      : m.dayKey === 'day2'
+      ? 'Pasado'
+      : formatLocalDateShort(m.dateISO);
 
   const statusHtml =
     m.state === 'in'
@@ -924,7 +936,14 @@ function renderMatchCard(m) {
   const displayFavSide = liveIntel?.liveFavSide ?? analysis.favSide;
   const tier = TIERS.find((t) => displayProb >= t.min) || TIERS[TIERS.length - 1];
   const isSelected = parlay.has(m.uid);
-  const dayTag = m.dayKey === 'today' ? 'HOY' : m.dayKey === 'tomorrow' ? 'MAÑANA' : 'PASADO';
+  const dayTag =
+    m.dayKey === 'today'
+      ? 'HOY'
+      : m.dayKey === 'tomorrow'
+      ? 'MAÑANA'
+      : m.dayKey === 'day2'
+      ? 'PASADO'
+      : formatLocalDateShort(m.dateISO).toUpperCase();
 
   const renderTeam = (t, side) => {
     const isFav = displayFavSide === side;
@@ -1168,7 +1187,14 @@ function renderMatchTableCard(m) {
   const displayProb = liveIntel?.liveWinProbPct ?? analysis.probPct;
   const tier = TIERS.find((t) => displayProb >= t.min) || TIERS[TIERS.length - 1];
   const isSelected = parlay.has(m.uid);
-  const dayTag = m.dayKey === 'today' ? 'HOY' : m.dayKey === 'tomorrow' ? 'MAÑANA' : 'PASADO';
+  const dayTag =
+    m.dayKey === 'today'
+      ? 'HOY'
+      : m.dayKey === 'tomorrow'
+      ? 'MAÑANA'
+      : m.dayKey === 'day2'
+      ? 'PASADO'
+      : formatLocalDateShort(m.dateISO).toUpperCase();
 
   const hasScore = home.score !== '' || away.score !== '';
   const scoreHtml = hasScore
@@ -4802,10 +4828,140 @@ function bindEvents() {
   el.btnViewScanner?.addEventListener('click', () => setActiveView('scanner'));
   el.btnViewHistory.addEventListener('click', () => setActiveView('history'));
   el.btnViewMoney?.addEventListener('click', () => setActiveView('money'));
+  el.btnViewContact?.addEventListener('click', () => setActiveView('contact'));
   el.btnViewDraftea.addEventListener('click', () => setActiveView('draftea'));
   document.getElementById('btnBackToRadar').addEventListener('click', () => setActiveView('matches'));
   document.getElementById('btnBackFromMoney')?.addEventListener('click', () => setActiveView('matches'));
+  document.getElementById('btnBackFromContact')?.addEventListener('click', () => setActiveView('matches'));
   document.getElementById('btnBackFromDraftea').addEventListener('click', () => setActiveView('matches'));
+
+  // V24: Floating Contact Bubbles + Direct Messages View (sportiq247@gmail.com)
+  document.getElementById('btnBubbleMessages')?.addEventListener('click', () => {
+    setActiveView(state.view === 'contact' ? 'matches' : 'contact');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+
+  document.getElementById('btnCopyOwnerEmail')?.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText('sportiq247@gmail.com');
+      showToast('📋 Correo copiado: sportiq247@gmail.com');
+    } catch {
+      showToast('📧 Correo oficial: sportiq247@gmail.com');
+    }
+  });
+
+  const contactForm = document.getElementById('contactMessageForm');
+  contactForm?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const nameEl = document.getElementById('contactName');
+    const emailEl = document.getElementById('contactEmail');
+    const topicEl = document.getElementById('contactTopic');
+    const msgEl = document.getElementById('contactMessage');
+    const honeypotEl = document.getElementById('contactWebsite');
+    const fbEl = document.getElementById('contactFormFeedback');
+    const btnEl = document.getElementById('btnSubmitContact');
+
+    const name = (nameEl?.value || '').trim();
+    const email = (emailEl?.value || '').trim();
+    const topic = (topicEl?.value || 'Mensaje SportIQ').trim();
+    const message = (msgEl?.value || '').trim();
+    const website = (honeypotEl?.value || '').trim();
+
+    const setFb = (ok, html) => {
+      if (!fbEl) return;
+      fbEl.classList.remove('hidden', 'ok', 'err');
+      fbEl.classList.add(ok ? 'ok' : 'err');
+      fbEl.innerHTML = html;
+    };
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+      setFb(false, '⚠️ Por favor escribe un correo electrónico válido para poder responderte.');
+      emailEl?.focus();
+      return;
+    }
+    if (message.length < 5) {
+      setFb(false, '⚠️ Escribe un mensaje más detallado (mínimo 5 caracteres).');
+      msgEl?.focus();
+      return;
+    }
+
+    const prevText = btnEl?.textContent || '📨 Enviar Mensaje Ahora';
+    if (btnEl) {
+      btnEl.disabled = true;
+      btnEl.textContent = '⏳ Enviando mensaje...';
+    }
+
+    try {
+      let delivered = false;
+      let serverMsg = '';
+      // Primary: Vercel serverless /api/contact (delivers directly to sportiq247@gmail.com + Supabase backup)
+      if (location.protocol === 'https:' || location.hostname !== '127.0.0.1') {
+        try {
+          const resp = await fetch('/api/contact', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ name, email, topic, message, website }),
+          });
+          const data = await resp.json().catch(() => ({}));
+          if (resp.ok && data?.ok) {
+            delivered = true;
+            serverMsg = data.message || '';
+          } else if (resp.status === 400 && data?.error) {
+            setFb(false, `⚠️ ${escapeHtml(data.error)}`);
+            return;
+          }
+        } catch {
+          // Try direct FormSubmit AJAX fallback (e.g., on static Netlify or local preview)
+        }
+      }
+
+      if (!delivered) {
+        try {
+          const fsResp = await fetch('https://formsubmit.co/ajax/sportiq247@gmail.com', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+            body: JSON.stringify({
+              name: name || 'Usuario SportIQ',
+              email,
+              _replyto: email,
+              _subject: `[SportIQ 24/7] ${topic}`,
+              tema: topic,
+              mensaje: message,
+              _template: 'table',
+              _captcha: 'false',
+            }),
+          });
+          const fsData = await fsResp.json().catch(() => ({}));
+          if (fsResp.ok && (fsData.success === true || fsData.success === 'true')) {
+            delivered = true;
+          }
+        } catch {
+          // Fall back to mailto below
+        }
+      }
+
+      if (delivered) {
+        setFb(
+          true,
+          `✅ <strong>¡Mensaje enviado con éxito!</strong> ${escapeHtml(serverMsg || 'Recibimos tu mensaje y te responderemos pronto a tu correo.')}`
+        );
+        showToast('✅ ¡Mensaje enviado a sportiq247@gmail.com!');
+        if (msgEl) msgEl.value = '';
+      } else {
+        const subject = encodeURIComponent(`[SportIQ 24/7] ${topic}`);
+        const body = encodeURIComponent(`De: ${name || 'Usuario'} (${email})\n\n${message}`);
+        setFb(
+          false,
+          `⚠️ No se pudo conectar automáticamente en este momento. <a href="mailto:sportiq247@gmail.com?subject=${subject}&body=${body}" style="color:#6ee7b7;font-weight:800;text-decoration:underline">Haz clic aquí para enviarlo directo desde tu app de correo</a>.`
+        );
+      }
+    } finally {
+      if (btnEl) {
+        btnEl.disabled = false;
+        btnEl.textContent = prevText;
+      }
+    }
+  });
 
   // V17 Real Money Flow controls
   document.getElementById('btnRefreshMoneyFlow')?.addEventListener('click', () => loadAndRenderMoneyFlow(true));
@@ -5468,10 +5624,17 @@ function bindEvents() {
           <label class="calc-field"><span>Deporte</span>
             <select id="acSport" class="select-input">
               <option value="nba" selected>🏀 NBA</option>
+              <option value="euroleague">🏀 Euroliga</option>
               <option value="ncaab">🎓 NCAAB</option>
+              <option value="ncaaw">🏀 NCAAW</option>
               <option value="nfl">🏈 NFL</option>
+              <option value="ncaaf">🏈 NCAAF</option>
               <option value="nhl">🏒 NHL</option>
+              <option value="mlb">⚾ Béisbol</option>
               <option value="soccer">⚽ Fútbol</option>
+              <option value="rugby">🏉 Rugby</option>
+              <option value="volleyball">🏐 Voleibol</option>
+              <option value="lacrosse">🥍 Lacrosse</option>
             </select>
           </label>
           <label class="calc-field"><span>Mercado</span>

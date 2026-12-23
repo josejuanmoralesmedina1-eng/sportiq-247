@@ -389,8 +389,34 @@ export function calculateAltLineProbability({ sport = 'nba', marketType = 'total
   const odds = Number(offeredOdds);
   if (!Number.isFinite(proj) || !Number.isFinite(line)) return null;
 
-  const SPREAD_SD = { nba: 12.1, ncaab: 11.4, ncaaw: 12.6, nfl: 13.5, ncaaf: 15.2, nhl: 1.9, soccer: 1.38 };
-  const TOTAL_SD = { nba: 15.8, ncaab: 13.8, ncaaw: 14.5, nfl: 13.2, ncaaf: 16.4, nhl: 2.2, soccer: 1.55 };
+  const SPREAD_SD = {
+    nba: 12.1,
+    euroleague: 10.6,
+    ncaab: 11.4,
+    ncaaw: 12.6,
+    nfl: 13.5,
+    ncaaf: 15.2,
+    nhl: 1.9,
+    mlb: 2.75,
+    soccer: 1.38,
+    rugby: 13.4,
+    volleyball: 1.45,
+    lacrosse: 3.4,
+  };
+  const TOTAL_SD = {
+    nba: 15.8,
+    euroleague: 12.8,
+    ncaab: 13.8,
+    ncaaw: 14.5,
+    nfl: 13.2,
+    ncaaf: 16.4,
+    nhl: 2.2,
+    mlb: 3.6,
+    soccer: 1.55,
+    rugby: 14.2,
+    volleyball: 1.15,
+    lacrosse: 4.1,
+  };
 
   let probOver;
   if (marketType === 'total' && (sport === 'soccer' || sport === 'nhl')) {

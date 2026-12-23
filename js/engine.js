@@ -466,6 +466,7 @@ function parseTeamEvent(ev, league, dayKey, injuriesMap, b2bSet, leagueStandings
       if (ymd === getDateYYYYMMDD(0)) resolvedDayKey = 'today';
       else if (ymd === getDateYYYYMMDD(1)) resolvedDayKey = 'tomorrow';
       else if (ymd === getDateYYYYMMDD(2)) resolvedDayKey = 'day2';
+      else if (ymd === getDateYYYYMMDD(3) || ymd === getDateYYYYMMDD(4) || ymd === getDateYYYYMMDD(5)) resolvedDayKey = 'week';
     } catch {
       // Keep passed dayKey
     }
@@ -2256,14 +2257,22 @@ export async function loadAllMatches(onProgress = () => {}, selfCalModel = null)
     fetchYesterdayTeamIds(),
   ]);
 
-  // Fetch official standings using controlled concurrency pool (never starves browser sockets on Netlify!)
-  const bulkStandings = await fetchBulkStandings(LEAGUES.map((l) => l.path));
+  // Fetch official standings using controlled concurrency pool (skip non-ESPN paths like euroleague/official)
+  const bulkStandings = await fetchBulkStandings(LEAGUES.filter((l) => l.path !== 'euroleague/official').map((l) => l.path));
 
   const injBySport = { nba: nbaInj, nfl: nflInj, nhl: nhlInj, mlb: mlbInj };
 
   const allMatches = [];
   const seenUids = new Set();
   const seenEventKeys = new Set();
+
+  // Extended 5-day window for NFL, NCAAF, NHL, Rugby, EuroLeague, UFC, Volleyball, Lacrosse so upcoming weekend slates ALWAYS load!
+  const extendedDates = [
+    ...dates,
+    { key: 'week', ymd: getDateYYYYMMDD(3), label: 'Próximos días' },
+    { key: 'week', ymd: getDateYYYYMMDD(4), label: 'Próximos días' },
+  ];
+  const EXTENDED_SPORTS = new Set(['nfl', 'ncaaf', 'nhl', 'rugby', 'volleyball', 'lacrosse', 'ufc']);
 
   // Direct leagues = ALL non-soccer sports + Top 23 odds-rich soccer leagues (+ soccer/all global sweep for ALL 70+ world soccer leagues!)
   const directLeagues = LEAGUES.filter((l) => l.sport !== 'soccer' || DIRECT_ODDS_SOCCER_IDS.has(l.id));
@@ -2279,11 +2288,147 @@ export async function loadAllMatches(onProgress = () => {}, selfCalModel = null)
     allMatches.push(m);
   };
 
-  // WAVE 1: Controlled 10-worker pool across all core leagues (NBA, NFL, NHL, NCAAB/W D1, NCAAF, Tenis, MLB, UFC + Top 23 Fútbol)
+  // Helper to convert Official EuroLeague API games into 100% standard SportIQ analyzed matches
+  const fetchEuroleagueMatches = async (league) => {
+    const isHttpsPublic = location.protocol === 'https:' && location.hostname !== '127.0.0.1' && location.hostname !== 'localhost';
+    let games = [];
+    if (isHttpsPublic) {
+      const d = await fetchJSON('/api/euroleague', 12000, 1);
+      games = Array.isArray(d?.games) ? d.games : [];
+    } else if (hasLocalProxy) {
+      const now = new Date();
+      const sYear = now.getUTCMonth() >= 6 ? now.getUTCFullYear() : now.getUTCFullYear() - 1;
+      const rawUrl = `https://api-live.euroleague.net/v2/competitions/E/seasons/E${sYear}/games?limit=400`;
+      const d = await fetchJSON(rawUrl, 12000, 1);
+      const list = Array.isArray(d?.data) ? d.data : [];
+      const nowMs = now.getTime();
+      games = list
+        .filter((g) => {
+          const ms = new Date(g.utcDate || g.date || 0).getTime();
+          return Number.isFinite(ms) && ms >= nowMs - 86400000 && ms <= nowMs + 6 * 86400000;
+        })
+        .map((g) => ({
+          id: String(g.identifier || g.id || g.gameCode),
+          roundName: g.roundName || 'Euroliga',
+          utcDate: g.utcDate || g.date,
+          state: g.played ? 'post' : 'pre',
+          statusDetail: g.played ? 'Final' : g.roundName || 'Programado',
+          venueName: g.venue?.name || 'Pabellón Euroliga',
+          venueCity: g.venue?.address || '',
+          home: {
+            code: g.local?.club?.code || '',
+            name: g.local?.club?.editorialName || g.local?.club?.name || 'Local',
+            fullName: g.local?.club?.name || 'Local',
+            logo: g.local?.club?.images?.crest || '',
+            score: g.played ? String(g.local?.score ?? '') : '',
+            record: '',
+            rank: null,
+            form: '',
+          },
+          away: {
+            code: g.road?.club?.code || '',
+            name: g.road?.club?.editorialName || g.road?.club?.name || 'Visita',
+            fullName: g.road?.club?.name || 'Visita',
+            logo: g.road?.club?.images?.crest || '',
+            score: g.played ? String(g.road?.score ?? '') : '',
+            record: '',
+            rank: null,
+            form: '',
+          },
+        }));
+    }
+
+    for (const g of games) {
+      let dk = 'week';
+      try {
+        const dp = new Intl.DateTimeFormat('en-CA', { timeZone: APP_CONFIG.timezone, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date(g.utcDate));
+        const ymd = `${dp.find((p) => p.type === 'year').value}${dp.find((p) => p.type === 'month').value}${dp.find((p) => p.type === 'day').value}`;
+        if (ymd === getDateYYYYMMDD(0)) dk = 'today';
+        else if (ymd === getDateYYYYMMDD(1)) dk = 'tomorrow';
+        else if (ymd === getDateYYYYMMDD(2)) dk = 'day2';
+      } catch {
+        // default week
+      }
+      const match = {
+        uid: `euroleague_${g.id}`,
+        espnEventId: String(g.id),
+        leagueId: league.id,
+        leagueLabel: league.label,
+        leaguePath: league.path,
+        sport: 'euroleague',
+        emoji: '🏀',
+        dayKey: g.state === 'in' ? 'today' : dk,
+        dateISO: g.utcDate,
+        timeLocal: formatLocalTime(g.utcDate),
+        state: g.state,
+        statusDetail: g.statusDetail || g.roundName || '',
+        liveClock: '',
+        livePeriod: 0,
+        situation: null,
+        liveDetails: [],
+        broadcast: 'EuroLeague TV',
+        venue: { name: g.venueName || 'Pabellón Euroliga', city: g.venueCity || '', state: '', country: 'Europa', indoor: true, neutral: false },
+        home: {
+          id: g.home.code || g.home.name,
+          name: g.home.name,
+          fullName: g.home.fullName,
+          abbr: g.home.code,
+          logo: g.home.logo,
+          score: g.home.score,
+          linescores: [],
+          statsMap: {},
+          topLeaders: [],
+          rank: g.home.rank || null,
+          record: g.home.record || '',
+          splitRecord: '',
+          form: g.home.form || '',
+          injuries: [],
+          leaderNames: [],
+          standing: null,
+          pitcher: null,
+          isB2B: false,
+          oddsDec: null,
+        },
+        away: {
+          id: g.away.code || g.away.name,
+          name: g.away.name,
+          fullName: g.away.fullName,
+          abbr: g.away.code,
+          logo: g.away.logo,
+          score: g.away.score,
+          linescores: [],
+          statsMap: {},
+          topLeaders: [],
+          rank: g.away.rank || null,
+          record: g.away.record || '',
+          splitRecord: '',
+          form: g.away.form || '',
+          injuries: [],
+          leaderNames: [],
+          standing: null,
+          pitcher: null,
+          isB2B: false,
+          oddsDec: null,
+        },
+        odds: { provider: '', homeDec: null, awayDec: null, drawDec: null, spread: null, overUnder: 162.5, details: '', lineMovement: null, liveCurrent: null },
+        weather: null,
+      };
+      pushMatchUnique(analyzeMatch(match));
+    }
+  };
+
+  // WAVE 1: Controlled 10-worker pool across ALL 14 sports (NBA, Euroliga, NFL, NHL, NCAAB/W, NCAAF, Tenis, Béisbol/LMP, MMA, Rugby, Voleibol, Lacrosse + Top 23 Fútbol)
   await runPool(directLeagues, 10, async (league) => {
     const injMap = injBySport[league.sport] || new Map();
 
-    if (league.sport === 'tennis') {
+    if (league.sport === 'euroleague') {
+      try {
+        await fetchEuroleagueMatches(league);
+        leagueStats.ok++;
+      } catch {
+        leagueStats.fail++;
+      }
+    } else if (league.sport === 'tennis') {
       try {
         const data = await fetchJSON(`${ESPN_SITE}/${league.path}/scoreboard`, 14000, 1);
         for (const d of dates) {
@@ -2297,7 +2442,7 @@ export async function loadAllMatches(onProgress = () => {}, selfCalModel = null)
     } else if (league.sport === 'ufc') {
       try {
         const data = await fetchJSON(`${ESPN_SITE}/${league.path}/scoreboard`, 14000, 1);
-        const parsed = parseUfcEvents(data, league, dates);
+        const parsed = parseUfcEvents(data, league, extendedDates);
         for (const m of parsed) pushMatchUnique(m);
         leagueStats.ok++;
       } catch {
@@ -2306,18 +2451,19 @@ export async function loadAllMatches(onProgress = () => {}, selfCalModel = null)
     } else {
       let anyOk = false;
       const extra = getScoreboardExtraParams(league);
-      const fetchTasks = dates.map((d) => ({
+      const sportDates = EXTENDED_SPORTS.has(league.sport) ? extendedDates : dates;
+      const fetchTasks = sportDates.map((d) => ({
         dayKey: d.key,
         url: `${ESPN_SITE}/${league.path}/scoreboard?dates=${d.ymd}${extra}`,
       }));
-      if (['nba', 'ncaab', 'ncaaw', 'nhl', 'nfl', 'ncaaf'].includes(league.sport)) {
+      if (['nba', 'ncaab', 'ncaaw', 'nhl', 'nfl', 'ncaaf', 'rugby', 'volleyball', 'lacrosse', 'mlb'].includes(league.sport)) {
         fetchTasks.unshift({
           dayKey: 'today',
           url: `${ESPN_SITE}/${league.path}/scoreboard?${extra.replace(/^&/, '')}`,
         });
       }
 
-      // Run a league's 3-4 day slices sequentially/paired inside its worker slot to keep total active sockets <= 12!
+      // Run a league's day slices sequentially inside its worker slot to keep active sockets lean
       for (const { dayKey, url } of fetchTasks) {
         try {
           const data = await fetchJSON(url, 14000, 1);
@@ -2335,7 +2481,7 @@ export async function loadAllMatches(onProgress = () => {}, selfCalModel = null)
     }
 
     completed++;
-    onProgress(`Super-Inteligencia v10 (${completed}/${leagueStats.total} bloques · ${allMatches.length} partidos)...`);
+    onProgress(`Analizando ligas mundiales (${completed}/${leagueStats.total} bloques · ${allMatches.length} partidos)...`);
   });
 
   // WAVE 2: Worldwide Global Soccer Catch-All Sweep (soccer/all) — captures ALL 5 continents in just 4 clean requests!

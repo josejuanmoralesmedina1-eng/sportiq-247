@@ -841,21 +841,25 @@ export function buildDrafteaStructuredMarkets(match, { referees = [], whatIfDelt
   }
 
   // -----------------------------------------------------------------------
-  // 4) NBA / NCAAB / NCAAW / NFL / NCAAF — Partido Completo + Cuartos / Mitades
+  // 4) NBA / EUROLEAGUE / NCAAB / NCAAW / NFL / NCAAF / RUGBY / VOLLEYBALL / LACROSSE
   // -----------------------------------------------------------------------
   const isNba = sport === 'nba';
+  const isEuro = sport === 'euroleague';
   const isNfl = sport === 'nfl';
   const isNcaaf = sport === 'ncaaf';
+  const isRugby = sport === 'rugby';
+  const isVolley = sport === 'volleyball';
+  const isLax = sport === 'lacrosse';
   const isCollegeBasket = sport === 'ncaab' || sport === 'ncaaw';
 
-  const marginSd = isNba ? 12.1 : isNfl ? 13.6 : isNcaaf ? 15.2 : sport === 'ncaaw' ? 12.2 : 11.4;
-  const totalSd = isNba ? 18.4 : isNfl ? 13.8 : isNcaaf ? 16.0 : sport === 'ncaaw' ? 14.8 : 15.2;
+  const marginSd = isNba ? 12.1 : isEuro ? 10.6 : isNfl ? 13.6 : isNcaaf ? 15.2 : isRugby ? 13.2 : isVolley ? 1.35 : isLax ? 4.2 : sport === 'ncaaw' ? 12.2 : 11.4;
+  const totalSd = isNba ? 18.4 : isEuro ? 14.4 : isNfl ? 13.8 : isNcaaf ? 16.0 : isRugby ? 14.2 : isVolley ? 0.85 : isLax ? 5.2 : sport === 'ncaaw' ? 14.8 : 15.2;
   const refMult = refProf?.known && refProf.totalMult ? refProf.totalMult : 1.0;
 
   const baseTotRaw =
     analysis.smartTotal?.projected ??
     odds.overUnder ??
-    (isNba ? 226 : isNfl ? 44.5 : isNcaaf ? 52.5 : sport === 'ncaaw' ? 136 : 145);
+    (isNba ? 226 : isEuro ? 162.5 : isNfl ? 44.5 : isNcaaf ? 52.5 : isRugby ? 46.5 : isVolley ? 3.8 : isLax ? 22.5 : sport === 'ncaaw' ? 136 : 145);
   const expTotal = +(baseTotRaw * refMult + totalShift).toFixed(1);
 
   const z = Math.log(adjFavProb / (1 - adjFavProb)) / 1.702;
@@ -1045,7 +1049,7 @@ export function evaluateAdjustableLine(match, kind, customLine, whatIfDelta = nu
   const adjFavProb = clampProb(((analysis.probPct || 55) + probShift) / 100, 0.1, 0.96);
 
   if (kind === 'spread') {
-    const marginSd = sport === 'soccer' ? 1.35 : sport === 'nhl' ? 1.9 : sport === 'nba' ? 12.1 : sport === 'nfl' ? 13.6 : sport === 'ncaaf' ? 15.2 : 11.4;
+    const marginSd = sport === 'soccer' ? 1.35 : sport === 'nhl' ? 1.9 : sport === 'nba' ? 12.1 : sport === 'euroleague' ? 10.6 : sport === 'nfl' ? 13.6 : sport === 'ncaaf' ? 15.2 : sport === 'rugby' ? 13.2 : sport === 'lacrosse' ? 4.2 : 11.4;
     const z = Math.log(adjFavProb / (1 - adjFavProb)) / 1.702;
     const expMarginFav = typeof odds.spread === 'number' && Math.abs(odds.spread) > 0
       ? Math.abs(odds.spread) * 0.55 + z * marginSd * 0.45
@@ -1108,8 +1112,8 @@ export function evaluateAdjustableLine(match, kind, customLine, whatIfDelta = nu
   }
 
   // Generic Total Points / NHL Goals
-  const totalSd = sport === 'nhl' ? 2.1 : sport === 'nba' ? 18.4 : sport === 'nfl' ? 13.8 : sport === 'ncaaf' ? 16.0 : 15.2;
-  const baseTot = (analysis.smartTotal?.projected ?? odds.overUnder ?? (sport === 'nhl' ? 6.0 : sport === 'nba' ? 226 : 145)) + totalShift;
+  const totalSd = sport === 'nhl' ? 2.1 : sport === 'nba' ? 18.4 : sport === 'euroleague' ? 14.4 : sport === 'nfl' ? 13.8 : sport === 'ncaaf' ? 16.0 : sport === 'rugby' ? 14.2 : sport === 'lacrosse' ? 5.2 : 15.2;
+  const baseTot = (analysis.smartTotal?.projected ?? odds.overUnder ?? (sport === 'nhl' ? 6.0 : sport === 'nba' ? 226 : sport === 'euroleague' ? 162.5 : sport === 'rugby' ? 46.5 : sport === 'lacrosse' ? 22.5 : 145)) + totalShift;
   const overPct = sTOver(baseTot, line, totalSd, 7);
   const underPct = +(100 - overPct).toFixed(1);
   const isOv = overPct >= underPct;
@@ -1140,7 +1144,7 @@ export function computeWhatIfAdjustment(match, outPlayers = []) {
   for (const pl of outPlayers) {
     const isFavTeam = pl.teamSide === analysis.favSide;
     const weight = pl.isTopStar ? 1.0 : 0.65;
-    if (sport === 'nba' || sport === 'ncaab' || sport === 'ncaaw') {
+    if (sport === 'nba' || sport === 'euroleague' || sport === 'ncaab' || sport === 'ncaaw') {
       const pImpact = 5.5 * weight;
       probShiftFav += isFavTeam ? -pImpact : pImpact;
       totalShift -= (pl.ptsAvg ? Math.min(6.5, pl.ptsAvg * 0.22) : 3.2) * weight;

@@ -1,53 +1,66 @@
-// SportIQ 24/7 v20 — Escáner Real NLP de Prensa, Comentaristas y Foros (ESPN News + Reddit)
-// • Lee noticias y discusiones reales por deporte buscando menciones concretas de equipos/jugadores:
-//   cansancio/fatiga, lesiones/dudas, rotación/descanso, crisis/vestidor, sorpresas/trampas y racha positiva.
-// • Alimenta directamente a la IA-7 (Prensa & Foros NLP) y a IA-10 (El Décimo Hombre).
-// • 100% honesto: si no hay menciones reales, reporta 0 menciones (jamás inventa comentarios).
+// SportIQ 24/7 v24 — Deep Bilingual Sports Commentary & News NLP Scanner (ES + EN)
+// • Uses server-side /api/buzz proxy on Vercel (zero CORS blocks!) + official ESPN News across ALL 14 sports
+// • Negation-aware comprehension ("sin lesiones" / "not injured" / "cleared to play" won't false-trigger penalties!)
+// • Scans headlines, article descriptions, forum bodies, and flairs for injuries, rest, weather, motivation,
+//   coaching drama, tactical mismatches, lineup confirmations, and hot/cold streaks.
 
 import { normalizeSearchText } from './math.js';
 
 const SPORT_SUBREDDITS = {
-  nba: 'nba',
-  ncaab: 'CollegeBasketball',
-  ncaaw: 'NCAAW',
-  nfl: 'nfl',
-  ncaaf: 'CFB',
-  nhl: 'hockey',
-  soccer: 'soccer',
-  tennis: 'tennis',
-  mlb: 'baseball',
-  ufc: 'MMA',
+  nba: ['nba', 'sportsbook'],
+  euroleague: ['Euroleague'],
+  ncaab: ['CollegeBasketball'],
+  ncaaw: ['NCAAW'],
+  nfl: ['nfl', 'sportsbook'],
+  ncaaf: ['CFB'],
+  nhl: ['hockey'],
+  soccer: ['soccer', 'LigaMX'],
+  tennis: ['tennis'],
+  mlb: ['baseball'],
+  ufc: ['MMA'],
+  rugby: ['rugbyunion'],
+  volleyball: ['volleyball'],
+  lacrosse: ['lacrosse'],
 };
 
 const SPORT_ESPN_NEWS = {
-  nba: 'https://site.api.espn.com/apis/site/v2/sports/basketball/nba/news?limit=25',
-  ncaab: 'https://site.api.espn.com/apis/site/v2/sports/basketball/mens-college-basketball/news?limit=25',
-  nfl: 'https://site.api.espn.com/apis/site/v2/sports/football/nfl/news?limit=25',
-  ncaaf: 'https://site.api.espn.com/apis/site/v2/sports/football/college-football/news?limit=25',
+  nba: 'https://site.api.espn.com/apis/site/v2/sports/basketball/nba/news?limit=30',
+  euroleague: 'https://site.api.espn.com/apis/site/v2/sports/basketball/nba/news?limit=15',
+  ncaab: 'https://site.api.espn.com/apis/site/v2/sports/basketball/mens-college-basketball/news?limit=30',
+  ncaaw: 'https://site.api.espn.com/apis/site/v2/sports/basketball/womens-college-basketball/news?limit=20',
+  nfl: 'https://site.api.espn.com/apis/site/v2/sports/football/nfl/news?limit=30',
+  ncaaf: 'https://site.api.espn.com/apis/site/v2/sports/football/college-football/news?limit=30',
   nhl: 'https://site.api.espn.com/apis/site/v2/sports/hockey/nhl/news?limit=25',
-  soccer: 'https://site.api.espn.com/apis/site/v2/sports/soccer/all/news?limit=30',
+  soccer: 'https://site.api.espn.com/apis/site/v2/sports/soccer/all/news?limit=40',
   tennis: 'https://site.api.espn.com/apis/site/v2/sports/tennis/atp/news?limit=20',
-  mlb: 'https://site.api.espn.com/apis/site/v2/sports/baseball/mlb/news?limit=20',
-  ufc: 'https://site.api.espn.com/apis/site/v2/sports/mma/ufc/news?limit=20',
+  mlb: 'https://site.api.espn.com/apis/site/v2/sports/baseball/mlb/news?limit=25',
+  ufc: 'https://site.api.espn.com/apis/site/v2/sports/mma/ufc/news?limit=25',
+  rugby: 'https://site.api.espn.com/apis/site/v2/sports/rugby/news?limit=20',
+  volleyball: 'https://site.api.espn.com/apis/site/v2/sports/volleyball/womens-college-volleyball/news?limit=15',
+  lacrosse: 'https://site.api.espn.com/apis/site/v2/sports/lacrosse/pll/news?limit=15',
 };
 
+// Negation guard: detects phrases that CANCEL an injury/negative alert ("not injured", "sin bajas", "no longer out")
+const NEGATION_CLEAR_RE = /\b(not injured|no longer (out|doubtful|questionable|injured)|sin lesiones|sin bajas|ya recuperado|fully healthy|100% healthy|cleared to play|will play tonight|va de titular|alta medica)\b/i;
+
 const NEGATIVE_SIGNALS = [
-  { re: /\b(ruled out|out for|will not play|sidelined|torn|fracture|concussion|lesionado|descartado|baja confirmada|fuera)\b/i, tag: '🏥 Baja / Lesión', weight: -0.032 },
-  { re: /\b(questionable|doubtful|game-time decision|soreness|hamstring|ankle|knee|molestia|duda|tocado)\b/i, tag: '⚠️ Duda física', weight: -0.018 },
-  { re: /\b(tired|fatigued|gassed|exhausted|heavy legs|back-to-back|cansado|fatiga|desgaste)\b/i, tag: '🔋 Cansancio / Fatiga', weight: -0.022 },
-  { re: /\b(resting|load management|rotated|bench|suplentes|rotacion|descanso)\b/i, tag: '🔄 Rotación / Descanso', weight: -0.02 },
-  { re: /\b(upset|trap game|struggling|slump|losing streak|collapse|crisis|drama|locker room|trampa|sorpresa|mala racha)\b/i, tag: '🚩 Alerta / Crisis', weight: -0.018 },
+  { re: /\b(ruled out|out for|will not play|sidelined|torn|fracture|concussion|surgery|dnp|late scratch|lesionado|descartado|baja confirmada|fuera de convocatoria|suspendido|expulsado)\b/i, tag: '🏥 Baja confirmada', weight: -0.036, cancellable: true },
+  { re: /\b(questionable|doubtful|game-time decision|gtd|soreness|hamstring|ankle|knee|calf|shoulder|illness|flu|molestia|duda|tocado|sobrecarga)\b/i, tag: '⚠️ Duda física', weight: -0.019, cancellable: true },
+  { re: /\b(tired|fatigued|gassed|exhausted|heavy legs|back-to-back|travel fatigue|jet lag|short rest|cansado|fatiga|desgaste|viaje largo|pocas horas de descanso)\b/i, tag: '🔋 Fatiga / Desgaste', weight: -0.024 },
+  { re: /\b(resting|load management|rotated|bench|backup goalie|backup qb|second string|suplentes|rotacion|descanso|alterno|dosificar)\b/i, tag: '🔄 Rotación / Suplentes', weight: -0.025 },
+  { re: /\b(upset|trap game|struggling|slump|losing streak|collapse|crisis|drama|locker room|fired|hot seat|cold shooting|turnover|trampa|sorpresa|mala racha|vestidor roto|despedido)\b/i, tag: '🚩 Alerta / Crisis', weight: -0.020 },
+  { re: /\b(nothing to play for|already eliminated|already clinched|tanking|opt-out|opt out|transfer portal|ya eliminado|sin nada en juego)\b/i, tag: '📉 Baja motivación', weight: -0.028 },
 ];
 
 const POSITIVE_SIGNALS = [
-  { re: /\b(returning|cleared to play|will play|healthy|full strength|recuperado|titular confirmado|regresa)\b/i, tag: '✅ Regreso / Titular', weight: 0.022 },
-  { re: /\b(dominant|hot streak|winning streak|on fire|unstoppable|imparable|racha positiva|goleada)\b/i, tag: '🔥 Momento fuerte', weight: 0.016 },
+  { re: /\b(returning|cleared to play|will play|healthy|full strength|back in lineup|expected to start|recuperado|titular confirmado|regresa|plantel completo|alta medica)\b/i, tag: '✅ Regreso / Titular', weight: 0.024 },
+  { re: /\b(dominant|hot streak|winning streak|on fire|unstoppable|blowout|statement win|must-win|revenge game|imparable|racha positiva|goleada|motivacion maxima|final adelantada)\b/i, tag: '🔥 Momento fuerte', weight: 0.018 },
 ];
 
-const feedCache = new Map(); // sport -> { ts, items }
-const CACHE_TTL_MS = 10 * 60 * 1000;
+const feedCache = new Map();
+const CACHE_TTL_MS = 8 * 60 * 1000;
 
-async function fetchJsonSafe(url, timeoutMs = 6500) {
+async function fetchJsonSafe(url, timeoutMs = 7000) {
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
@@ -68,19 +81,20 @@ export async function fetchSportBuzzFeed(sport) {
 
   const items = [];
   const espnUrl = SPORT_ESPN_NEWS[key];
-  const sub = SPORT_SUBREDDITS[key];
+  const subs = SPORT_SUBREDDITS[key] || ['sportsbook'];
   const isLocal = location.hostname === '127.0.0.1' || location.hostname === 'localhost';
+  const isHttpsVercel = location.protocol === 'https:' && !isLocal;
 
   const promises = [];
   if (espnUrl) {
     promises.push(
       fetchJsonSafe(espnUrl).then((d) => {
         for (const art of d?.articles || []) {
-          const text = `${art.headline || ''} ${art.description || ''}`.trim();
+          const text = `${art.headline || ''} ${art.description || ''} ${(art.categories || []).map((c) => c.description || '').join(' ')}`.trim();
           if (!text) continue;
           items.push({
-            source: 'ESPN Prensa',
-            title: art.headline || text.slice(0, 90),
+            source: 'Prensa Deportiva',
+            title: art.headline || text.slice(0, 96),
             text,
             url: art.links?.web?.href || '',
             published: art.published || '',
@@ -89,22 +103,32 @@ export async function fetchSportBuzzFeed(sport) {
       })
     );
   }
-  if (sub) {
-    const redditRaw = `https://www.reddit.com/r/${sub}/hot.json?limit=25`;
-    const redditUrl = isLocal ? `/api/proxy?url=${encodeURIComponent(redditRaw)}` : redditRaw;
+
+  for (const sub of subs.slice(0, 2)) {
+    const url = isHttpsVercel
+      ? `/api/buzz?sub=${encodeURIComponent(sub)}`
+      : isLocal
+      ? `/api/proxy?url=${encodeURIComponent(`https://www.reddit.com/r/${sub}/hot.json?limit=25`)}`
+      : null; // Avoid direct browser CORS error on static hosts without proxy
+    if (!url) continue;
+
     promises.push(
-      fetchJsonSafe(redditUrl).then((d) => {
-        for (const ch of d?.data?.children || []) {
-          const p = ch?.data;
-          if (!p?.title) continue;
-          items.push({
-            source: `Foro r/${sub}`,
-            title: p.title,
-            text: `${p.title} ${(p.selftext || '').slice(0, 260)}`,
-            url: p.permalink ? `https://www.reddit.com${p.permalink}` : '',
-            score: p.score || 0,
-            comments: p.num_comments || 0,
-          });
+      fetchJsonSafe(url).then((d) => {
+        if (Array.isArray(d?.posts)) {
+          for (const p of d.posts) items.push(p);
+        } else if (Array.isArray(d?.data?.children)) {
+          for (const ch of d.data.children) {
+            const p = ch?.data;
+            if (!p?.title) continue;
+            items.push({
+              source: `Comunidad r/${sub}`,
+              title: p.title,
+              text: `${p.title} ${(p.selftext || '').slice(0, 360)}`,
+              url: p.permalink ? `https://www.reddit.com${p.permalink}` : '',
+              score: p.score || 0,
+              comments: p.num_comments || 0,
+            });
+          }
         }
       })
     );
@@ -115,19 +139,26 @@ export async function fetchSportBuzzFeed(sport) {
   return items;
 }
 
-function teamTokens(teamName) {
-  const norm = normalizeSearchText(teamName || '');
-  const parts = norm.split(/\s+/).filter((w) => w.length >= 4 && !['club', 'real', 'city', 'united', 'state', 'sport', 'team', 'athletic'].includes(w));
-  return parts.length ? parts : [norm].filter(Boolean);
+function teamTokens(teamName, fullName = '') {
+  const norm = normalizeSearchText(`${teamName || ''} ${fullName || ''}`);
+  const stop = new Set(['club', 'real', 'city', 'united', 'state', 'sport', 'team', 'athletic', 'deportivo', 'atletico', 'football', 'basketball', 'rugby']);
+  const parts = Array.from(new Set(norm.split(/\s+/).filter((w) => w.length >= 4 && !stop.has(w))));
+  return parts.length ? parts : [normalizeSearchText(teamName || '')].filter(Boolean);
 }
 
 export async function analyzeMatchBuzzNLP(match) {
-  if (!match || !match.analysis) return { checked: false, posts: [], negativeFlags: [], positiveFlags: [], favSentimentDelta: 0, summary: 'Sin análisis' };
+  if (!match || !match.analysis) {
+    return { checked: false, posts: [], negativeFlags: [], positiveFlags: [], favSentimentDelta: 0, summary: 'Sin análisis' };
+  }
   const items = await fetchSportBuzzFeed(match.sport);
-  const favName = match.analysis.favName || '';
-  const dogName = match.analysis.dogName || '';
-  const favToks = teamTokens(favName);
-  const dogToks = teamTokens(dogName);
+  const favIsHome = match.analysis.favSide === 'home';
+  const favObj = favIsHome ? match.home : match.away;
+  const dogObj = favIsHome ? match.away : match.home;
+  const favName = match.analysis.favName || favObj?.name || '';
+  const dogName = match.analysis.dogName || dogObj?.name || '';
+
+  const favToks = teamTokens(favName, favObj?.fullName);
+  const dogToks = teamTokens(dogName, dogObj?.fullName);
 
   const matchedPosts = [];
   const negativeFlags = [];
@@ -140,10 +171,13 @@ export async function analyzeMatchBuzzNLP(match) {
     const mentionsDog = dogToks.some((t) => normTxt.includes(t));
     if (!mentionsFav && !mentionsDog) continue;
 
+    const hasNegationClear = NEGATION_CLEAR_RE.test(it.text);
     const tags = [];
     let score = 0;
+
     for (const sig of NEGATIVE_SIGNALS) {
       if (sig.re.test(it.text)) {
+        if (sig.cancellable && hasNegationClear) continue; // Smart negation comprehension!
         tags.push(sig.tag);
         score += sig.weight;
       }
@@ -155,15 +189,18 @@ export async function analyzeMatchBuzzNLP(match) {
       }
     }
 
-    // Impact relative to Favorite
+    // Engagement boost for widely discussed threads
+    const hypeBoost = (it.comments || 0) >= 80 ? 1.25 : 1.0;
+    score *= hypeBoost;
+
     if (mentionsFav && !mentionsDog) {
       favDelta += score;
-      if (score < 0) negativeFlags.push(`${favName}: ${tags[0]} ("${it.title.slice(0, 68)}")`);
-      else if (score > 0) positiveFlags.push(`${favName}: ${tags[0]} ("${it.title.slice(0, 68)}")`);
+      if (score < 0 && tags[0]) negativeFlags.push(`${favName}: ${tags[0]} ("${it.title.slice(0, 72)}")`);
+      else if (score > 0 && tags[0]) positiveFlags.push(`${favName}: ${tags[0]} ("${it.title.slice(0, 72)}")`);
     } else if (mentionsDog && !mentionsFav) {
-      favDelta -= score * 0.7; // Negative news for underdog helps favorite
-      if (score > 0) negativeFlags.push(`Rival ${dogName}: ${tags[0]} ("${it.title.slice(0, 68)}")`);
-      else if (score < 0) positiveFlags.push(`Rival ${dogName}: ${tags[0]} ("${it.title.slice(0, 68)}")`);
+      favDelta -= score * 0.72;
+      if (score > 0 && tags[0]) negativeFlags.push(`Rival ${dogName}: ${tags[0]} ("${it.title.slice(0, 72)}")`);
+      else if (score < 0 && tags[0]) positiveFlags.push(`Rival ${dogName}: ${tags[0]} ("${it.title.slice(0, 72)}")`);
     } else {
       favDelta += score * 0.4;
     }
@@ -176,23 +213,18 @@ export async function analyzeMatchBuzzNLP(match) {
     });
   }
 
-  favDelta = +Math.max(-0.08, Math.min(0.06, favDelta)).toFixed(3);
+  favDelta = +Math.max(-0.085, Math.min(0.065, favDelta)).toFixed(3);
   const summary = !matchedPosts.length
-    ? `0 menciones recientes de ${favName} / ${dogName} en ESPN Prensa y Foros`
-    : negativeFlags.length
-    ? `${matchedPosts.length} menciones reales (${negativeFlags.length} alerta/s): ${negativeFlags[0]}`
-    : positiveFlags.length
-    ? `${matchedPosts.length} menciones reales favorables: ${positiveFlags[0]}`
-    : `${matchedPosts.length} menciones neutras en prensa/foros (${matchedPosts[0].source})`;
+    ? `Sin alertas críticas en prensa o comunidad (${items.length} fuentes revisadas)`
+    : `${matchedPosts.length} reporte(s) leídos · ${negativeFlags.length} alerta(s) · ${positiveFlags.length} señal(es) positivas`;
 
   return {
     checked: true,
     totalScanned: items.length,
-    matchedCount: matchedPosts.length,
+    posts: matchedPosts.slice(0, 10),
+    negativeFlags: negativeFlags.slice(0, 5),
+    positiveFlags: positiveFlags.slice(0, 5),
     favSentimentDelta: favDelta,
-    negativeFlags: negativeFlags.slice(0, 6),
-    positiveFlags: positiveFlags.slice(0, 6),
-    posts: matchedPosts.slice(0, 8),
     summary,
   };
 }
