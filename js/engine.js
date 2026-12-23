@@ -1635,8 +1635,8 @@ export function buildTeamStatMarkets(match) {
     projection: liveIntel
       ? `VIVO ${home.score}-${away.score} · ${favDisplay} (${liveProb}%)`
       : analysis.paProbPct
-      ? `Bayes ${analysis.probPct}% · PA ${analysis.paProbPct}%`
-      : `Bayes ${analysis.probPct}% · MC 2k ${monteCarlo?.favWinPct ?? analysis.probPct}%`,
+      ? `Est. ${analysis.probPct}% · PA ${analysis.paProbPct}%`
+      : `Est. ${analysis.probPct}% · Proy. ${monteCarlo?.favWinPct ?? analysis.probPct}%`,
     probPct: liveProb,
     detail: `~${analysis.estOdds.toFixed(2)}x${calTag}`,
     sealable: false,
@@ -2149,8 +2149,8 @@ function buildCardMetrics(match) {
 
   if (sport === 'ufc') {
     return [
-      { label: 'Bayes IA', val: `${analysis.probPct}%` },
-      { label: 'MC 2k Sim', val: `${monteCarlo?.favWinPct ?? analysis.probPct}%` },
+      { label: 'Prob. Est.', val: `${analysis.probPct}%` },
+      { label: 'Escenario', val: `${monteCarlo?.favWinPct ?? analysis.probPct}%` },
       { label: 'Fin / Dec', val: `${monteCarlo?.finishPct ?? 52}% / ${monteCarlo?.decisionPct ?? 48}%` },
       { label: 'Categoría', val: home.splitRecord || 'MMA' },
     ];
@@ -2172,7 +2172,7 @@ function buildCardMetrics(match) {
       { label: 'Abridor Loc', val: `${home.pitcher.name.split(' ').pop()} (${home.pitcher.era ?? 'N/D'})` },
       { label: 'Abridor Vis', val: `${away.pitcher.name.split(' ').pop()} (${away.pitcher.era ?? 'N/D'})` },
       { label: 'Total Proy.', val: smartTotal ? `${smartTotal.label} (${smartTotal.probPct}%)` : `~${monteCarlo?.totalP50 ?? 8.5}` },
-      { label: 'Aire ρ', val: `${analysis.physics?.airDensityRho ?? 1.225} kg/m³` },
+      { label: 'Condición', val: analysis.physics?.isIndoor ? 'Techado' : `${analysis.physics?.windKmh ?? 0} km/h` },
     ];
   }
 

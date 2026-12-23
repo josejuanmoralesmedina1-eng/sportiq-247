@@ -511,7 +511,7 @@ function buildMarketsTable(match, h10, a10, hStats, aStats) {
     refinedPoisson = dixonColesSoccerMatrix(lambdaHome, lambdaAway);
 
     rows.push({
-      market: '⚽ Goles Estimados (Dixon-Coles Poisson)',
+      market: '⚽ Goles Estimados del Partido',
       homeVal: `λ ${lambdaHome} (${hGF} fav / ${hGA} con)`,
       awayVal: `λ ${lambdaAway} (${aGF} fav / ${aGA} con)`,
       projection: `~${refinedPoisson.expectedTotal} goles · Top: ${refinedPoisson.topScores.map((s) => `${s.score} (${s.pct}%)`).join(', ')}`,
@@ -531,21 +531,21 @@ function buildMarketsTable(match, h10, a10, hStats, aStats) {
       market: '🔥 Más de 2.5 Goles (↑ 2.5)',
       homeVal: h10 ? `${h10.o25Pct}% en 10 PJ` : 'N/D',
       awayVal: a10 ? `${a10.o25Pct}% en 10 PJ` : 'N/D',
-      projection: `${refinedPoisson.over25Pct}% Poisson (↓2.5: ${refinedPoisson.under25Pct}%)`,
+      projection: `${refinedPoisson.over25Pct}% est. (↓2.5: ${refinedPoisson.under25Pct}%)`,
       signal: refinedPoisson.over25Pct >= 62 ? '✅ Tendencia ↑ 2.5' : refinedPoisson.under25Pct >= 60 ? '🛡️ Tendencia ↓ 2.5' : '⚖️ Mixto',
     });
     rows.push({
       market: '🤝 Ambos Anotan (BTTS)',
       homeVal: h10 ? `${h10.bttsPct}% (Portería 0: ${h10.cleanSheetPct}%)` : 'N/D',
       awayVal: a10 ? `${a10.bttsPct}% (Sin gol: ${a10.failedScorePct}%)` : 'N/D',
-      projection: `${refinedPoisson.bttsPct}% Poisson`,
+      projection: `${refinedPoisson.bttsPct}% est.`,
       signal: refinedPoisson.bttsPct >= 63 ? '🟢 Tendencia SÍ' : refinedPoisson.bttsPct <= 42 ? '🛡️ Tendencia NO' : '⚠️ Volado (evitar)',
     });
     rows.push({
       market: '🧊 Riesgo de 0–0 exacto',
       homeVal: h10 ? `${h10.zeroZeroPct}% en 10 PJ` : 'N/D',
       awayVal: a10 ? `${a10.zeroZeroPct}% en 10 PJ` : 'N/D',
-      projection: `${refinedPoisson.zeroZeroPct}% Poisson`,
+      projection: `${refinedPoisson.zeroZeroPct}% est.`,
       signal: refinedPoisson.zeroZeroPct <= 9 ? `✅ Muy bajo (↑ 0.5 al ${refinedPoisson.over05Pct}%)` : '⚠️ Ojo: partido cerrado',
     });
 

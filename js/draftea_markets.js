@@ -236,7 +236,7 @@ export function buildDrafteaStructuredMarkets(match, { referees = [], whatIfDelt
               pickLabel: `Gana ${analysis.favName}`,
               projection: tm
                 ? `Markov: 2-0 (${tm.fav20Pct}%) · 3 sets (${tm.threeSetsPct}%) · ~${tm.expectedGames} juegos`
-                : `Bayes ${adjFavPct}%`,
+                : `Est. ${adjFavPct}%`,
               recommendedPick: `Gana ${analysis.favName}`,
               recTone: 'pick',
               recSub: 'Money Line directo',

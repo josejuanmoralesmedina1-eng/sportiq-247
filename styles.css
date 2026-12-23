@@ -5032,10 +5032,10 @@ body {
     font-size: 10.5px;
   }
 
-  /* Mobile Bottom App Navigation Bar */
+  /* Mobile Bottom App Navigation Bar (6 roomy thumb tabs) */
   .mobile-bottom-nav {
     display: grid;
-    grid-template-columns: repeat(7, minmax(0, 1fr));
+    grid-template-columns: repeat(6, minmax(0, 1fr));
     position: fixed;
     left: 0;
     right: 0;
@@ -5214,44 +5214,75 @@ body {
     font-size: 11.5px;
   }
 
-  /* Match Feed & Cards — 100% Full Width, Zero Overflow */
+  /* Match Feed & Cards — 100% Full Width, Zero Overflow in Compacto, Tablas & Detallado */
   .workspace {
     padding: 0 12px;
     margin: 6px auto 20px;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .workspace > *,
+  .matches-column,
+  .matches-container,
+  .tier-section,
+  .tier-grid,
+  .match-table-card,
+  .match-card {
+    min-width: 0 !important;
+    max-width: 100% !important;
+    width: 100% !important;
   }
   .feed-header {
     flex-direction: column;
     align-items: stretch;
     gap: 8px;
+    min-width: 0;
+    max-width: 100%;
   }
   .feed-header-right {
     display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    flex-wrap: wrap;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+    width: 100%;
+    min-width: 0;
+  }
+  .feed-count {
+    text-align: right;
+    font-size: 11.5px;
   }
   .view-mode-toggle {
-    flex: 1;
+    width: 100%;
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
   .vmt-btn {
     justify-content: center;
     font-size: 11.5px;
-    padding: 7px 6px;
+    padding: 8px 6px;
+    white-space: nowrap;
   }
   .tier-grid {
-    grid-template-columns: 1fr !important;
+    grid-template-columns: minmax(0, 1fr) !important;
     gap: 10px;
   }
-  .match-card {
-    padding: 12px;
+
+  /* Tablas view: card locked to 100% phone width, ONLY inner table swipes horizontally */
+  .match-table-card {
+    overflow: hidden;
   }
   .mt-header {
     flex-direction: column;
     align-items: stretch;
     gap: 8px;
+    padding: 10px 11px;
+  }
+  .mt-head-left {
+    min-width: 0 !important;
+    width: 100%;
+  }
+  .mt-matchup {
+    font-size: 13.5px;
+    gap: 6px;
   }
   .mt-head-right {
     display: flex;
@@ -5261,7 +5292,107 @@ body {
     gap: 6px;
   }
   .mt-table-scroll {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
     -webkit-overflow-scrolling: touch;
+  }
+  .mt-table th,
+  .mt-table td {
+    padding: 7px 9px;
+    font-size: 11.5px;
+  }
+
+  /* Detallado view: every inner strip & pill wraps cleanly inside 360px-430px phone */
+  .match-card {
+    padding: 11px;
+    overflow: hidden;
+  }
+  .mc-top {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .mc-timer-strip {
+    flex-wrap: wrap;
+    gap: 4px;
+    font-size: 11px;
+    padding: 6px 8px;
+  }
+  .mc-main {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+    min-width: 0;
+  }
+  .mc-teams {
+    flex: 1;
+    min-width: 0;
+  }
+  .team-row {
+    flex-wrap: wrap;
+    gap: 4px;
+    min-width: 0;
+  }
+  .team-name {
+    font-size: 13.5px;
+    word-break: break-word;
+  }
+  .prob-box {
+    flex-shrink: 0;
+    min-width: 66px;
+    padding: 7px 6px;
+  }
+  .prob-pct {
+    font-size: 18px;
+  }
+  .si-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 6px;
+  }
+  .si-cell {
+    min-width: 0;
+    padding: 7px 8px;
+    overflow: hidden;
+  }
+  .si-val {
+    font-size: 12px;
+    word-break: break-word;
+  }
+  .mc-leaders,
+  .rec-totals,
+  .q-pill,
+  .alt-market-pill,
+  .risk-pill,
+  .mc-weather,
+  .star-inj-pill,
+  .lineup-pill,
+  .tactical-pill,
+  .cp-chip {
+    white-space: normal !important;
+    word-break: break-word;
+    max-width: 100%;
+  }
+  .quant-strip {
+    gap: 5px;
+  }
+  .mc-rec {
+    padding: 9px 10px;
+  }
+  .mc-rec-row {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .mc-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 7px;
+  }
+  .mc-actions .btn {
+    justify-content: center;
+    width: 100%;
+    padding: 9px 8px;
+    font-size: 12px;
   }
 
   /* History, Evolution, Scanner, Charts, Money, Draftea Views */

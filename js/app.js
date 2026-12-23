@@ -1103,11 +1103,11 @@ function renderMatchCard(m) {
       ${renderCardPropsStrip(analysis.statMarkets)}
       ${altHtml}
       ${liveTactic}
-      <div class="mc-weather">🌤️ ${weatherText}${analysis.physics ? ` · ρ=${analysis.physics.airDensityRho} kg/m³` : ''}</div>
+      <div class="mc-weather">🌤️ ${weatherText}</div>
       ${topRisk}
 
       <div class="mc-actions">
-        <button class="btn btn-ghost" data-action="deep" data-uid="${escapeHtml(m.uid)}">⚛️ Física + IA</button>
+        <button class="btn btn-ghost" data-action="deep" data-uid="${escapeHtml(m.uid)}">🔍 Ver Análisis</button>
         <button class="btn ${isSelected ? 'btn-emerald' : 'btn-violet'}" data-action="toggle-leg" data-uid="${escapeHtml(m.uid)}">
           ${isSelected ? '✅ En Ticket' : '➕ Ticket'}
         </button>
@@ -3127,14 +3127,30 @@ async function openDeepModal(m, activeTab = 'overview') {
     });
   };
 
-  // V20: QUANT COUNCIL PRO ("El Consejo del Décimo Hombre" + Suite Matemática Extrema + NLP Foros)
+  // V20/V22: Risk & Consensus Panel (enriches with Vercel server-side /api/council when hosted on HTTPS)
+  let serverCouncilPatch = null;
   const renderCouncilProPanel = () => {
     const mount = document.getElementById('councilProMount');
     if (!mount) return;
     councilData = evaluateTenthManCouncil(m, { buzzIntel: liveBuzzNlp });
     if (!councilData) {
-      mount.innerHTML = `<div class="deep-card full"><p>No hay datos suficientes para el Consejo.</p></div>`;
+      mount.innerHTML = `<div class="deep-card full"><p>No hay datos suficientes para el análisis.</p></div>`;
       return;
+    }
+    if (serverCouncilPatch?.ok) {
+      councilData = {
+        ...councilData,
+        verifiedServer: true,
+        consensusPct: serverCouncilPatch.consensusPct,
+        ciLow: serverCouncilPatch.ciLow,
+        ciHigh: serverCouncilPatch.ciHigh,
+        verdictLabel: serverCouncilPatch.verdictLabel,
+        tenthMan: {
+          ...councilData.tenthMan,
+          alertLevel: serverCouncilPatch.alertLevel,
+          collapseRiskPct: serverCouncilPatch.riskScore,
+        },
+      };
     }
     const c = councilData;
     const tm = c.tenthMan;
@@ -3193,7 +3209,7 @@ async function openDeepModal(m, activeTab = 'overview') {
       <div class="deep-card full">
         <div class="council-pro-head">
           <div>
-            <span class="pro-tier-badge">🛡️ Análisis de Riesgo y Consenso SportIQ</span>
+            <span class="pro-tier-badge">🛡️ Análisis de Riesgo y Consenso SportIQ${c.verifiedServer ? ' · 🔒 Servidor' : ''}</span>
             <h3 style="margin:6px 0 4px;font-size:18px;color:#fff">${escapeHtml(c.sportCouncilLabel || 'Panel de Consenso y Riesgo')}</h3>
             <p style="font-size:12px;color:#94a3b8;margin:0">Evaluación independiente por bloques (mercado, forma, marcador, bajas y contexto) más control estricto de posibles sorpresas.</p>
           </div>
@@ -3249,6 +3265,31 @@ async function openDeepModal(m, activeTab = 'overview') {
   };
 
   renderCouncilProPanel();
+  if (location.protocol === 'https:' && location.hostname !== '127.0.0.1' && location.hostname !== 'localhost') {
+    const favIsHomeSrv = analysis.favSide === 'home';
+    fetch('/api/council', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        uid: m.uid,
+        sport: m.sport,
+        baseProb: (Number(analysis.probPct) || 55) / 100,
+        mktProb: favIsHomeSrv ? (analysis.marketProbHome ?? 0.55) : (analysis.marketProbAway ?? 0.55),
+        favInjuries: (favIsHomeSrv ? m.home?.injuriesCount : m.away?.injuriesCount) || 0,
+        isB2BFav: Boolean(analysis.scheduleIntel?.isBackToBackFav),
+        isRLM: Boolean(analysis.lineMove?.isReverseLineMove),
+        drawProb: analysis.poisson?.drawPct ? analysis.poisson.drawPct / 100 : 0,
+      }),
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((srv) => {
+        if (srv?.ok) {
+          serverCouncilPatch = srv;
+          renderCouncilProPanel();
+        }
+      })
+      .catch(() => {});
+  }
   analyzeMatchBuzzNLP(m)
     .then((res) => {
       liveBuzzNlp = res;

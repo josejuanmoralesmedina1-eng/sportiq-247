@@ -44,7 +44,7 @@
         <button class="view-tab" id="btnViewMoney" type="button">
           💰 Flujo Dinero
         </button>
-        <button class="view-tab" id="btnViewDraftea" type="button">
+        <button class="view-tab hidden" id="btnViewDraftea" type="button" aria-hidden="true">
           ⚡ Boosters Draftea
         </button>
       </nav>
@@ -363,8 +363,8 @@
             </div>
           </div>
 
-          <!-- DRAFTEA BOOSTER SIMULATOR -->
-          <div class="booster-row">
+          <!-- DRAFTEA BOOSTER SIMULATOR (OCULTO POR PREFERENCIA) -->
+          <div class="booster-row hidden">
             <div class="booster-head">
               <span>⚡ Booster Draftea</span>
               <strong id="boosterActiveTag">Sin Booster (0%)</strong>
@@ -1140,10 +1140,6 @@
     <button class="mbn-item" data-mview="money" type="button">
       <span class="mbn-ic">💰</span>
       <span class="mbn-tx">Dinero</span>
-    </button>
-    <button class="mbn-item" data-mview="draftea" type="button">
-      <span class="mbn-ic">⚡</span>
-      <span class="mbn-tx">Boost</span>
     </button>
   </nav>
 
