@@ -544,6 +544,9 @@ body {
 .parlay-column {
   position: sticky;
   top: 78px;
+  max-height: calc(100vh - 90px);
+  overflow-y: auto;
+  scrollbar-width: thin;
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -815,6 +818,7 @@ body {
   bottom: 24px;
   left: 50%;
   transform: translateX(-50%) translateY(90px);
+  pointer-events: none;
   background: #1e293b;
   color: #fff;
   border: 1px solid var(--violet);
@@ -5583,6 +5587,9 @@ body {
   gap: 8px;
   flex-wrap: wrap;
   margin-bottom: 10px;
+}
+#apexHubPanel .mt-table-scroll {
+  padding-right: 46px;
 }
 
 .streaks-grid {

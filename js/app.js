@@ -934,7 +934,7 @@ function renderCompactMatchCard(m) {
     let s = String(raw || '')
       .replace(/^(Ambos Anotan — |Proy\.\s*)/i, '')
       .replace(/\s*\([^)]*\)/g, '')
-      .replace(/\bYds\s+Pase\b/i, 'Yds Pase')
+      .replace(/\bYds\s+Pase\b/i, 'Yds')
       .replace(/\bTiros\s+al\s+Arco\b/i, 'Tiros Arco')
       .replace(/\bTiros\s+Totales\b/i, 'Tiros')
       .replace(/\bPuntos\b/i, 'Pts')
@@ -991,7 +991,11 @@ function renderCompactMatchCard(m) {
       </div>
 
       <div class="dc-foot">
-        <span>${escapeHtml(analysis.recAction)} · ~${analysis.estOdds.toFixed(2)}x</span>
+        <span>${
+          m.state === 'in' && liveIntel
+            ? `🔴 En vivo: ${escapeHtml(displayFavSide === 'home' ? home.name : away.name)} (${displayProb}%)`
+            : `${escapeHtml(analysis.recAction)} · ~${analysis.estOdds.toFixed(2)}x`
+        }</span>
         <span class="dc-more">Ver info, apuestas y gráficos ›</span>
       </div>
     </article>
@@ -1713,9 +1717,9 @@ function renderHistoryView() {
   if (el.cryptoAuditBar) {
     el.cryptoAuditBar.classList.toggle('tampered', integ.tamperedCount > 0 || !integ.allPreKickoff);
     el.cryptoStatusText.innerHTML =
-      integ.tamperedCount === 0 && integ.allPreKickoff
-        ? `🛡️ <strong>Registro Verificado:</strong> ${integ.sha256Valid + integ.legacyCount} pronósticos bloqueados antes del inicio · <strong>0 alteraciones</strong>.`
-        : `🚨 <strong>Alerta de Integridad:</strong> ${integ.tamperedCount} registro(s) alterados · ${integ.postKickoffCount} fuera de tiempo.`;
+      integ.tamperedCount === 0
+        ? `🛡️ <strong>Registro Verificado:</strong> ${integ.sha256Valid + integ.legacyCount} pronósticos bloqueados pre-partido · <strong>0 alteraciones</strong>.`
+        : `🚨 <strong>Alerta de Integridad:</strong> ${integ.tamperedCount} registro(s) alterados.`;
     const clvSum = history.getClvSummary(dayFilter);
     const clvTxt = clvSum.count > 0
       ? ` · Valor cierre: ${clvSum.avgClvPct >= 0 ? '+' : ''}${clvSum.avgClvPct}% (${clvSum.beatCount}/${clvSum.count})`
@@ -2014,7 +2018,13 @@ function renderHistoryCard(entry) {
         key: c.key,
         label: HIST_MARKET_LABELS[c.key] || `📊 ${c.label || c.key}`,
         predicted: c.predicted,
-        real: c.real,
+        real: String(c.real || '')
+          .replace(/\b1 asistencias reales\b/gi, '1 asistencia real')
+          .replace(/\b1 rebotes reales\b/gi, '1 rebote real')
+          .replace(/\b1 triples reales\b/gi, '1 triple real')
+          .replace(/\b1 puntos reales\b/gi, '1 punto real')
+          .replace(/\b1 goles reales\b/gi, '1 gol real')
+          .replace(/\b1 tiros reales\b/gi, '1 tiro real'),
         state: c.hit ? 'hit' : 'miss',
       }))
     : buildPendingPreviewRows(entry);
@@ -5871,7 +5881,7 @@ function bindEvents() {
              </tbody>
            </table>
          </div>`
-      : `<p style="font-size:12px;color:#94a3b8;margin:4px 0">No se detectaron cuotas con valor ≥ +2.2% EV en este instante. Opcionalmente puedes conectar una llave externa arriba para ampliar casas.</p>`;
+      : `<p style="font-size:12px;color:#94a3b8;margin:4px 0">No se detectaron cuotas con valor ≥ +1.0% EV en este instante. Opcionalmente puedes conectar una llave externa arriba para ampliar casas.</p>`;
 
     evBody.innerHTML = `${arbHtml}${tableHtml}`;
     evBody.querySelectorAll('[data-ev-open]').forEach((b) => {

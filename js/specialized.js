@@ -241,7 +241,8 @@ export async function fetchNhlTeamGoalies(teamAbbr) {
 }
 
 export async function hydrateNhlGoalies(matches) {
-  const nhlGames = (matches || []).filter((m) => m.sport === 'nhl' && m.state !== 'post');
+  // Only pro NHL teams exist in api-web.nhle.com (exclude NCAA college hockey to prevent 404s!)
+  const nhlGames = (matches || []).filter((m) => m.leagueId === 'nhl' && m.state !== 'post');
   if (!nhlGames.length) return;
 
   const uniqueAbbrs = new Set();

@@ -229,11 +229,14 @@ export function gradePlayerPicks(entry, facts) {
     const val = pl[pk.statKey];
     if (val === null || val === undefined) continue;
     const hit = pk.dir === 'under' ? val < pk.line : val > pk.line;
+    const rawUnit = String(pk.statLabel || '').toLowerCase();
+    const singMap = { asistencias: 'asistencia real', rebotes: 'rebote real', puntos: 'punto real', triples: 'triple real', goles: 'gol real', tiros: 'tiro real' };
+    const unitTxt = Number(val) === 1 && singMap[rawUnit] ? singMap[rawUnit] : `${rawUnit} reales`;
     out.push({
       key: 'player_prop',
       label: `Prop Jugador · ${pk.name}`,
       predicted: `${pk.text} (${pk.probPct}%)`,
-      real: `${val} ${String(pk.statLabel).toLowerCase()} reales${pl.min != null ? ` · ${pl.min} min` : ''}`,
+      real: `${val} ${unitTxt}${pl.min != null ? ` · ${pl.min} min` : ''}`,
       hit,
       playerId: pk.playerId,
     });

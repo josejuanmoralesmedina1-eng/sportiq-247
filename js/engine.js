@@ -2294,7 +2294,40 @@ const SEASON_SLUG_TO_CODE = [
   [/welsh-premier|cymru/, 'wal.1'],
 ];
 
+// Exact ESPN numeric league IDs embedded in ev.uid ("s:600~l:XXXX~e:...") for soccer/all events whose season.slug is generic ("regular-season")
+const ESPN_SOCCER_UID_LEAGUE_MAP = {
+  700: 'eng.1',
+  3914: 'eng.2',
+  3915: 'eng.3',
+  3916: 'eng.4',
+  3917: 'eng.5',
+  735: 'sco.1',
+  3940: 'sco.2',
+  3901: 'bel.1',
+  3931: 'ita.2',
+  730: 'ita.1',
+  740: 'esp.1',
+  710: 'ger.1',
+  720: 'fra.1',
+  750: 'ned.1',
+  760: 'por.1',
+  3906: 'aus.1',
+  18992: 'aus.w.1',
+  4005: 'crc.1',
+  770: 'usa.1',
+  2197: 'mex.1',
+  2313: 'ksa.1',
+  780: 'tur.1',
+};
+
+const GENERIC_STAGE_SLUG_RE = /^(?:regular[-_ ]season|first[-_ ]phase|second[-_ ]phase|group[-_ ]stage|knockout|playoffs?|finals?|apertura|clausura|club[-_ ]friendly|friendly)/i;
+
 function extractLeagueSlugFromSoccerEvent(ev) {
+  // 1) Exact numeric league ID from ESPN UID (most reliable across soccer/all!)
+  const uidM = String(ev.uid || '').match(/~l:(\d+)~/);
+  if (uidM && ESPN_SOCCER_UID_LEAGUE_MAP[uidM[1]]) {
+    return ESPN_SOCCER_UID_LEAGUE_MAP[uidM[1]];
+  }
   for (const lk of ev.links || []) {
     const m = String(lk.href || '').match(/\/league\/([^/?#]+)/i);
     if (m) return m[1].toLowerCase();
@@ -2305,7 +2338,7 @@ function extractLeagueSlugFromSoccerEvent(ev) {
       if (re.test(sSlug)) return code;
     }
     const clean = sSlug.replace(/^\d{4}(?:-\d{2,4})?-/, '').trim();
-    if (clean) return clean;
+    if (clean && !GENERIC_STAGE_SLUG_RE.test(clean)) return clean;
   }
   return '';
 }

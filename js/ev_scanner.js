@@ -94,7 +94,7 @@ export function computeMispricedOpportunities(matches = [], slidersKey = '') {
           fairOdd: mp.fairOdd,
           trueProbPct: mp.fairPct,
           evPct: mp.evPct,
-          kellyPct: +(computeEVandKelly(mp.fairPct / 100, mp.odd, APP_CONFIG.defaultBankroll).kellyPct || 0).toFixed(2),
+          kellyPct: +(computeEVandKelly(mp.fairPct, mp.odd, APP_CONFIG.defaultBankroll).kellyPct || 0).toFixed(2),
           tenthAlert: council?.tenthMan?.alertLevel || 'GREEN',
         });
       }
@@ -105,8 +105,9 @@ export function computeMispricedOpportunities(matches = [], slidersKey = '') {
     const offeredOdd = Number(m.analysis.estOdds || 0);
     const trueProbPct = council?.consensusPct ?? m.analysis.probPct;
     if (offeredOdd >= 1.15 && offeredOdd <= 4.5 && trueProbPct >= 52) {
-      const ev = computeEVandKelly(trueProbPct / 100, offeredOdd, APP_CONFIG.defaultBankroll);
-      if (ev.evPct >= 0.8 && council?.tenthMan?.alertLevel !== 'RED') {
+      // NOTE: computeEVandKelly expects probPct in 0–100 scale (e.g. 64.5, NOT 0.645)!
+      const ev = computeEVandKelly(trueProbPct, offeredOdd, APP_CONFIG.defaultBankroll);
+      if (ev.evPct >= 1.0 && council?.tenthMan?.alertLevel !== 'RED') {
         evList.push({
           match: m,
           source: 'Mercado vs SportIQ',
@@ -126,7 +127,7 @@ export function computeMispricedOpportunities(matches = [], slidersKey = '') {
     const st = m.analysis.smartTotal;
     if (st && st.probPct >= 56 && council?.tenthMan?.alertLevel !== 'RED') {
       const stdOdd = 1.91;
-      const stEv = computeEVandKelly(st.probPct / 100, stdOdd, APP_CONFIG.defaultBankroll);
+      const stEv = computeEVandKelly(st.probPct, stdOdd, APP_CONFIG.defaultBankroll);
       if (stEv.evPct >= 2.0) {
         evList.push({
           match: m,
@@ -166,9 +167,14 @@ export function matchPassesProSystem(m, systemId, slidersKey = '') {
     const pcEv = m.analysis.pinnacleConsensus?.mispriced?.[0]?.evPct ?? m.analysis.pinnacleConsensus?.pinEvPct;
     if (typeof pcEv === 'number' && pcEv >= 1.5) return true;
     const offeredOdd = Number(m.analysis.estOdds || 0);
-    if (offeredOdd >= 1.18) {
-      const ev = computeEVandKelly(consPct / 100, offeredOdd, APP_CONFIG.defaultBankroll);
-      return ev.evPct >= 2.5 && tmAlert !== 'RED';
+    if (offeredOdd >= 1.15) {
+      const ev = computeEVandKelly(consPct, offeredOdd, APP_CONFIG.defaultBankroll);
+      if (ev.evPct >= 1.0 && tmAlert !== 'RED') return true;
+    }
+    const st = m.analysis.smartTotal;
+    if (st && st.probPct >= 56 && tmAlert !== 'RED') {
+      const stEv = computeEVandKelly(st.probPct, 1.91, APP_CONFIG.defaultBankroll);
+      if (stEv.evPct >= 2.0) return true;
     }
     return false;
   }

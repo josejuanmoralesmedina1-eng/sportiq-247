@@ -187,6 +187,7 @@ const EXTRA_SOCCER_LABELS = {
   'wal.1': 'Cymru Premier (Gales)',
   'isr.1': 'Liga Premier Israel',
   'caf.nations': 'Copa Africana (AFCON)',
+  'crc.1': 'Primera Costa Rica',
 };
 
 export function resolveSoccerLeagueMeta(slug) {
