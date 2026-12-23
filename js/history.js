@@ -1045,6 +1045,109 @@ export class HistoryManager {
       .sort((a, b) => b.total - a.total || b.totalMatches - a.totalMatches);
   }
 
+  // V23 APEX: Cumulative P/L Curve + ROI by System + ROI by League + ROI by Odds Range
+  getDetailedRoiAnalytics(onlyRecommended = false, dayFilter = 'all') {
+    const settled = this.filterEntriesByDay(dayFilter)
+      .filter((e) => e.actual?.settled && (!onlyRecommended || e.prediction?.recommended))
+      .slice()
+      .sort((a, b) => new Date(a.kickoffISO || a.lockedAtISO || 0) - new Date(b.kickoffISO || b.lockedAtISO || 0));
+
+    const FLAT = 100;
+    const getOdds = (e) => {
+      const p = e.prediction || {};
+      const raw = Number(p.estOdds || p.fairOdds || 0);
+      if (raw >= 1.02 && raw <= 15) return raw;
+      return p.probPct > 0 ? Math.max(1.03, Math.min(4.5, +(95 / Math.max(15, p.probPct)).toFixed(2))) : 0;
+    };
+
+    const pnlSeries = [];
+    let cumMxn = 0;
+
+    const leagueMap = new Map();
+    const sysDefs = [
+      { id: 'all', label: '🌐 Todos los Sellados', fn: () => true },
+      { id: 'alta_ef', label: '🏆 Alta Efectividad (NBA/NCAAB/NFL/NHL ≥70%)', fn: (e, p) => ['nba', 'ncaab', 'nfl', 'nhl'].includes(e.sport) && (p.probPct || 0) >= 70 },
+      { id: 'rec75', label: '⭐ Recomendados (≥75%)', fn: (_e, p) => (p.probPct || 0) >= 75 },
+      { id: 'no_micro', label: '💎 Sin Micro-Cuotas (≥1.20x y ≥65%)', fn: (_e, p, od) => od >= 1.2 && (p.probPct || 0) >= 65 },
+      { id: 'ev_val', label: '📈 Cuotas de Valor (1.25x–2.20x)', fn: (_e, _p, od) => od >= 1.25 && od <= 2.2 },
+    ];
+    const sysAcc = sysDefs.map((d) => ({ ...d, hits: 0, total: 0, staked: 0, ret: 0, oddsSum: 0 }));
+
+    const bands = [
+      { label: '1.01x – 1.20x (Micro)', min: 1.0, max: 1.2, hits: 0, total: 0, staked: 0, ret: 0 },
+      { label: '1.21x – 1.50x (Sólido)', min: 1.2001, max: 1.5, hits: 0, total: 0, staked: 0, ret: 0 },
+      { label: '1.51x – 2.10x (Valor)', min: 1.5001, max: 2.1, hits: 0, total: 0, staked: 0, ret: 0 },
+      { label: '2.11x+ (Underdog)', min: 2.1001, max: 99, hits: 0, total: 0, staked: 0, ret: 0 },
+    ];
+
+    for (const e of settled) {
+      const wChk = (e.actual?.checks || []).find((c) => c.key === 'winner');
+      if (!wChk) continue;
+      const odds = getOdds(e);
+      if (odds < 1.02) continue;
+      const hit = Boolean(wChk.hit);
+      const delta = hit ? FLAT * (odds - 1) : -FLAT;
+      cumMxn += delta;
+      pnlSeries.push({ cumMxn: Math.round(cumMxn), hit, label: `${e.homeName} vs ${e.awayName}` });
+
+      // League accumulator
+      const lgKey = e.leagueLabel || e.sport?.toUpperCase() || 'Liga';
+      if (!leagueMap.has(lgKey)) {
+        leagueMap.set(lgKey, { league: lgKey, emoji: e.emoji || '🏟️', hits: 0, total: 0, staked: 0, ret: 0, oddsSum: 0 });
+      }
+      const lg = leagueMap.get(lgKey);
+      lg.total++;
+      lg.staked += FLAT;
+      lg.oddsSum += odds;
+      if (hit) {
+        lg.hits++;
+        lg.ret += FLAT * odds;
+      }
+
+      // System accumulators
+      const p = e.prediction || {};
+      for (const s of sysAcc) {
+        if (s.fn(e, p, odds)) {
+          s.total++;
+          s.staked += FLAT;
+          s.oddsSum += odds;
+          if (hit) {
+            s.hits++;
+            s.ret += FLAT * odds;
+          }
+        }
+      }
+
+      // Odds bands
+      const b = bands.find((x) => odds >= x.min && odds <= x.max);
+      if (b) {
+        b.total++;
+        b.staked += FLAT;
+        if (hit) {
+          b.hits++;
+          b.ret += FLAT * odds;
+        }
+      }
+    }
+
+    const finalize = (row) => ({
+      ...row,
+      winPct: row.total ? +((row.hits / row.total) * 100).toFixed(1) : 0,
+      roiPct: row.staked ? +(((row.ret - row.staked) / row.staked) * 100).toFixed(1) : 0,
+      netMxn: Math.round(row.ret - row.staked),
+      avgOdds: row.total && row.oddsSum ? +(row.oddsSum / row.total).toFixed(2) : null,
+    });
+
+    const bySystem = sysAcc.filter((s) => s.total > 0).map(finalize);
+    const byLeague = Array.from(leagueMap.values())
+      .filter((l) => l.total >= 2)
+      .map(finalize)
+      .sort((a, b) => b.roiPct - a.roiPct || b.total - a.total);
+    const byOddsRange = bands.filter((b) => b.total > 0).map(finalize);
+
+    return { pnlSeries, bySystem, byLeague, byOddsRange };
+  }
+
   // V11 Dedicated Accuracy Scoreboard BY STAT / MARKET TYPE (now supports Day-by-Day filtering!)
   getMarketScoreboards(onlyRecommended = false, dayFilter = 'all') {
     const MARKET_DEFS = [

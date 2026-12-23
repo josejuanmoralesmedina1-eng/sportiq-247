@@ -1327,6 +1327,7 @@ export async function runFullMatchInvestigation(match) {
     refinedVerdict,
     liveIntel: match.analysis?.liveIntel || null,
     liveBoxStats,
+    rawSummary: summary || null,
   };
 
   deepResultCache.set(cacheKey, result);

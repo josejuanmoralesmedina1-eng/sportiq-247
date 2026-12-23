@@ -3,7 +3,8 @@
 import { powerVigFreeProbs } from './math.js';
 
 export const APP_CONFIG = {
-  refreshIntervalSec: 180, // Real-time auto-refresh every 3 minutes by default (user can switch 1m / 3m / 5m)
+  refreshIntervalSec: 60, // Refresco rápido automático (ajustable: 15s / 30s / 1m / 3m / 5m)
+  liveFastPollSec: 15,    // Refresco ultrarrápido de marcadores cuando hay partidos EN VIVO
   defaultBankroll: 40,
   timezone: 'America/Mexico_City',
   proxyBase: '/api/proxy?url=',
@@ -39,18 +40,24 @@ export const LEAGUES = [
   { id: 'eng.2', sport: 'soccer', label: 'Championship (ING)', emoji: '⚽', path: 'soccer/eng.2', priority: 2 },
   { id: 'eng.3', sport: 'soccer', label: 'League One (ING)', emoji: '⚽', path: 'soccer/eng.3', priority: 2 },
   { id: 'eng.4', sport: 'soccer', label: 'League Two (ING)', emoji: '⚽', path: 'soccer/eng.4', priority: 3 },
+  { id: 'eng.5', sport: 'soccer', label: 'National League (ING)', emoji: '⚽', path: 'soccer/eng.5', priority: 3 },
   { id: 'eng.w.1', sport: 'soccer', label: 'WSL Femenil (ING)', emoji: '⚽', path: 'soccer/eng.w.1', priority: 2 },
   { id: 'esp.1', sport: 'soccer', label: 'LaLiga', emoji: '⚽', path: 'soccer/esp.1', priority: 1 },
   { id: 'esp.2', sport: 'soccer', label: 'LaLiga 2 (ESP)', emoji: '⚽', path: 'soccer/esp.2', priority: 2 },
+  { id: 'esp.w.1', sport: 'soccer', label: 'Liga F Femenil (ESP)', emoji: '⚽', path: 'soccer/esp.w.1', priority: 2 },
   { id: 'ita.1', sport: 'soccer', label: 'Serie A', emoji: '⚽', path: 'soccer/ita.1', priority: 1 },
   { id: 'ita.2', sport: 'soccer', label: 'Serie B (ITA)', emoji: '⚽', path: 'soccer/ita.2', priority: 2 },
   { id: 'ger.1', sport: 'soccer', label: 'Bundesliga', emoji: '⚽', path: 'soccer/ger.1', priority: 1 },
   { id: 'ger.2', sport: 'soccer', label: '2. Bundesliga', emoji: '⚽', path: 'soccer/ger.2', priority: 2 },
+  { id: 'ger.w.1', sport: 'soccer', label: 'Frauen-Bundesliga', emoji: '⚽', path: 'soccer/ger.w.1', priority: 2 },
   { id: 'fra.1', sport: 'soccer', label: 'Ligue 1', emoji: '⚽', path: 'soccer/fra.1', priority: 1 },
   { id: 'fra.2', sport: 'soccer', label: 'Ligue 2 (FRA)', emoji: '⚽', path: 'soccer/fra.2', priority: 2 },
   { id: 'fra.w.1', sport: 'soccer', label: 'Ligue 1 Femenil', emoji: '⚽', path: 'soccer/fra.w.1', priority: 2 },
   { id: 'ned.1', sport: 'soccer', label: 'Eredivisie', emoji: '⚽', path: 'soccer/ned.1', priority: 2 },
+  { id: 'ned.2', sport: 'soccer', label: 'Eerste Divisie (HOL)', emoji: '⚽', path: 'soccer/ned.2', priority: 3 },
   { id: 'por.1', sport: 'soccer', label: 'Liga Portugal', emoji: '⚽', path: 'soccer/por.1', priority: 2 },
+  { id: 'bra.2', sport: 'soccer', label: 'Série B Brasil', emoji: '⚽', path: 'soccer/bra.2', priority: 3 },
+  { id: 'usa.nwsl', sport: 'soccer', label: 'NWSL Femenil (USA)', emoji: '⚽', path: 'soccer/usa.nwsl', priority: 2 },
   { id: 'bel.1', sport: 'soccer', label: 'Liga de Bélgica', emoji: '⚽', path: 'soccer/bel.1', priority: 2 },
   { id: 'sco.1', sport: 'soccer', label: 'Scottish Premiership', emoji: '⚽', path: 'soccer/sco.1', priority: 2 },
   { id: 'tur.1', sport: 'soccer', label: 'Süper Lig Turquía', emoji: '⚽', path: 'soccer/tur.1', priority: 2 },
@@ -87,8 +94,9 @@ export const LEAGUES = [
   { id: 'nor.1', sport: 'soccer', label: 'Eliteserien Noruega', emoji: '⚽', path: 'soccer/nor.1', priority: 2 },
   { id: 'fifa.cwc', sport: 'soccer', label: 'Copas FIFA', emoji: '⚽', path: 'soccer/fifa.cwc', priority: 1 },
 
-  // BASKETBALL (Full Division I Men & Women via groups=50 + NBA)
+  // BASKETBALL (Full Division I Men & Women via groups=50 + NBA + WNBA)
   { id: 'nba', sport: 'nba', label: 'NBA', emoji: '🏀', path: 'basketball/nba', priority: 1 },
+  { id: 'wnba', sport: 'nba', label: 'WNBA Femenil', emoji: '🏀', path: 'basketball/wnba', priority: 2 },
   { id: 'ncaab', sport: 'ncaab', label: 'NCAAB Universitario (D1)', emoji: '🎓', path: 'basketball/mens-college-basketball', priority: 1 },
   { id: 'ncaaw', sport: 'ncaaw', label: 'NCAAW Femenil (D1)', emoji: '🏀', path: 'basketball/womens-college-basketball', priority: 2 },
 

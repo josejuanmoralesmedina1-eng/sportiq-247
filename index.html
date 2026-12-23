@@ -6,6 +6,12 @@
   <meta name="robots" content="noindex, nofollow, noai, noimageai" />
   <meta name="googlebot" content="noindex, nofollow" />
   <meta name="theme-color" content="#07090f" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="SportIQ" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="apple-touch-icon" href="./icon.svg" />
   <title>SportIQ 24/7 — Pronósticos y Estadísticas Deportivas en Vivo</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -57,8 +63,10 @@
         <div class="scan-timer">
           Auto: <strong id="countdownDisplay">03:00</strong>
           <select id="refreshRateSelect" class="mini-select" title="Frecuencia de auto-escaneo en tiempo real" aria-label="Frecuencia de escaneo">
-            <option value="60">1m</option>
-            <option value="180" selected>3m</option>
+            <option value="15">15s</option>
+            <option value="30">30s</option>
+            <option value="60" selected>1m</option>
+            <option value="180">3m</option>
             <option value="300">5m</option>
           </select>
         </div>
@@ -213,11 +221,26 @@
           <button class="pill" data-prosys="soccer_antidraw" type="button" title="Fútbol Doble Oportunidad 1X/X2 o +1.5 goles evitando empates">🛡️ Fútbol Doble Opción</button>
           <button class="pill" data-prosys="sharp_rlm" type="button" title="Movimiento fuerte de cuotas en el mercado">📈 Movimiento de Línea</button>
           <button class="pill" data-prosys="no_red_tenth" type="button" title="Oculta partidos con alerta alta de riesgo">🟢 Solo Aprobados</button>
+          <button class="pill" data-prosys="favorites" type="button" title="Filtra solo tus equipos favoritos guardados con ⭐">⭐ Mis Equipos</button>
         </div>
-        <div class="v21-pro-actions">
+        <div class="v21-pro-actions v23-pro-actions">
+          <button class="btn btn-primary btn-sm" id="btnToggleApexHub" type="button">🔥 Props y Rachas</button>
           <button class="btn btn-violet btn-sm" id="btnToggleRithmmSliders" type="button">🎛️ Ajustar Análisis</button>
-          <button class="btn btn-emerald btn-sm" id="btnToggleMispricedEv" type="button">💎 Escáner de Valor (+EV)</button>
+          <button class="btn btn-emerald btn-sm" id="btnToggleMispricedEv" type="button">💎 Escáner (+EV)</button>
         </div>
+      </div>
+
+      <!-- PANEL PLEGABLE V23: CHEAT SHEET TOP PROPS + RACHAS RÁPIDAS + CALCULADORA ALT-LINES -->
+      <div class="v21-drawer hidden" id="apexHubPanel">
+        <div class="v21-drawer-head">
+          <div class="apex-tabs-row" id="apexHubTabs">
+            <button class="pill active" data-apextab="props" type="button">🌟 Top Props del Día</button>
+            <button class="pill" data-apextab="streaks" type="button">🔥 Rachas y Cuotas Bajando</button>
+            <button class="pill" data-apextab="altcalc" type="button">⚖️ Calc. Líneas Alt</button>
+          </div>
+          <button class="btn btn-ghost btn-sm" id="btnCloseApexHub" type="button">✕</button>
+        </div>
+        <div id="apexHubBody" style="margin-top:10px"></div>
       </div>
 
       <!-- PANEL PLEGABLE: AJUSTE DE PESOS DE ANÁLISIS -->
@@ -250,6 +273,15 @@
             <span>🛡️ Filtro de Riesgo: <strong id="slValTenth">100%</strong></span>
             <input type="range" id="slTenth" min="0" max="200" step="10" value="100" />
           </label>
+        </div>
+        <div class="model-profiles-bar">
+          <div class="mp-chips" id="modelProfileChips"></div>
+          <div class="mp-save-row">
+            <input type="text" id="modelProfileNameInp" class="search-input" style="max-width:190px;padding:5px 9px;font-size:11.5px" placeholder="Nombre de perfil (ej. NBA Pro)" />
+            <button class="btn btn-primary btn-sm" id="btnSaveModelProfile" type="button">💾 Guardar</button>
+            <button class="btn btn-emerald btn-sm" id="btnBacktestProfile" type="button">🧪 Probar Backtest</button>
+          </div>
+          <div id="profileBacktestOut" class="mp-bt-out hidden"></div>
         </div>
       </div>
 
@@ -297,7 +329,7 @@
         <div class="parlay-box">
           <div class="parlay-header">
             <div>
-              <h3>🎟️ Simulador de Ticket Draftea</h3>
+              <h3>🎟️ Simulador de Ticket</h3>
               <span class="parlay-grade" id="parlayGrade">Vacío</span>
             </div>
             <div style="display:flex;gap:6px;align-items:center">
@@ -305,6 +337,18 @@
               <button class="btn-icon mobile-only-close" id="btnCloseMobileTicket" type="button" title="Cerrar simulador">✕</button>
             </div>
           </div>
+
+          <div class="parlay-mode-tabs" id="parlayModeTabs">
+            <button class="pmt-btn active" data-pmt="build" type="button">🎟️ Armar Ticket</button>
+            <button class="pmt-btn" data-pmt="tracked" type="button">📡 Mis Tickets <span class="pmt-cnt" id="trackedTicketsCnt">0</span></button>
+          </div>
+
+          <div id="parlayTrackedPane" class="hidden">
+            <div class="vt-balance-bar" id="virtualBalanceBar"></div>
+            <div id="trackedTicketsList" class="tracked-tickets-list"></div>
+          </div>
+
+          <div id="parlayBuildPane">
 
           <!-- V15 CUSTOM MULTI-SPORT SAFE TICKET BUILDER (2–25 PATAS, 100% → ABAJO) -->
           <div class="auto-ticket-box">
@@ -425,13 +469,19 @@
 
           <div class="parlay-footer">
             <button class="btn btn-primary btn-full" id="btnCopyParlay">📋 Copiar Resumen para Draftea</button>
-            <button class="btn btn-emerald btn-full" id="btnSaveParlayToBankroll" type="button" style="margin-top:6px">
-              💰 Guardar Ticket en Mi Banca (ROI)
-            </button>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px">
+              <button class="btn btn-violet btn-sm" id="btnSaveVirtualTicket" type="button" style="justify-content:center;padding:9px 6px">
+                🎮 Práctica ($1k)
+              </button>
+              <button class="btn btn-emerald btn-sm" id="btnSaveParlayToBankroll" type="button" style="justify-content:center;padding:9px 6px">
+                💵 Guardar Real
+              </button>
+            </div>
             <a class="btn btn-ghost btn-full" href="https://www.draftea.mx" target="_blank" rel="noopener noreferrer" style="margin-top:6px;text-decoration:none">
               🔗 Abrir Draftea Oficial (draftea.mx)
             </a>
           </div>
+          </div><!-- /parlayBuildPane -->
         </div>
 
         <!-- QUICK GUIDE CARD -->
@@ -548,6 +598,11 @@
           <div style="font-size:12px;color:#94a3b8">Calculando comparativa histórica...</div>
         </div>
       </div>
+
+      <!-- V23: CURVA P/L ACUMULADA + ROI POR SISTEMA, LIGA Y RANGO DE CUOTA + MI BANCA / PRÁCTICA -->
+      <div class="hist-pnl-block" id="histPnlChartWrap"></div>
+      <div class="calibration-grid" id="histRoiTablesWrap" style="margin-top:10px"></div>
+      <div class="hist-boards-block" id="histPikkitWrap" style="margin-top:10px"></div>
 
       <!-- V11 DEDICATED ACCURACY SCOREBOARDS: BY SPORT & BY STAT/MARKET -->
       <div class="hist-boards-block">

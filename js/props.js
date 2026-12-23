@@ -149,12 +149,13 @@ async function fetchAthleteLast10(leaguePath, athleteId, sport) {
       if (colIdx < 0) continue;
 
       const paired = last20Rows
-        .map((r) => ({ v: parseStatVal(r.stats[colIdx], t.key), h: r.isHomeGame }))
+        .map((r) => ({ v: parseStatVal(r.stats[colIdx], t.key), h: r.isHomeGame, eid: String(r.eventId || '') }))
         .filter((p) => p.v !== null);
       if (paired.length < 3) continue;
 
       const vals20 = paired.map((p) => p.v);
       const homeFlags20 = paired.map((p) => p.h);
+      const eventIds20 = paired.map((p) => p.eid);
       const vals = vals20.slice(0, Math.min(10, vals20.length));
 
       const avg = vals.reduce((a, b) => a + b, 0) / vals.length;
@@ -179,6 +180,7 @@ async function fetchAthleteLast10(leaguePath, athleteId, sport) {
         vals,
         vals20,
         homeFlags20,
+        eventIds20,
         avg: +avg.toFixed(1),
         avg5: +avg5.toFixed(1),
         avg20: +avg20.toFixed(1),
@@ -189,9 +191,10 @@ async function fetchAthleteLast10(leaguePath, athleteId, sport) {
       });
     }
 
-    // V18/V21: Game-by-game derived Draftea Combos & Specials (up to L20!)
+    // V18/V21/V23: Game-by-game derived Combos & Specials (up to L20 with real event IDs!)
     const byKey = new Map(series.map((s) => [s.key, s]));
     const baseHomeFlags = series[0]?.homeFlags20 || [];
+    const baseEventIds = series[0]?.eventIds20 || [];
     const makeDerived = (key, label, cat, vals20) => {
       if (!vals20 || vals20.length < 3) return;
       const vals = vals20.slice(0, Math.min(10, vals20.length));
@@ -206,7 +209,9 @@ async function fetchAthleteLast10(leaguePath, athleteId, sport) {
       const last5 = vals.slice(0, Math.min(5, vals.length));
       const avg5 = last5.reduce((a, b) => a + b, 0) / last5.length;
       series.push({
-        key, label, cat, n: vals.length, n20: vals20.length, vals, vals20, homeFlags20: baseHomeFlags.slice(0, vals20.length),
+        key, label, cat, n: vals.length, n20: vals20.length, vals, vals20,
+        homeFlags20: baseHomeFlags.slice(0, vals20.length),
+        eventIds20: baseEventIds.slice(0, vals20.length),
         avg: +avg.toFixed(1), avg5: +avg5.toFixed(1), avg20: +avg20.toFixed(1), median: +median.toFixed(1),
         stdDev: +stdDev.toFixed(2), min: sorted[0], max: sorted[sorted.length - 1],
       });
@@ -787,18 +792,26 @@ export function buildDrafteaPlayerCategories(players, match, { whatIfOutPlayers 
   const buckets = new Map(CAT_DEFS.map((c) => [c.key, { ...c, cards: [] }]));
   const matchTag = `${match.home.abbr || match.home.name.slice(0, 3).toUpperCase()} vs ${match.away.abbr || match.away.name.slice(0, 3).toUpperCase()}`;
 
+  const playerById = new Map((players || []).map((p) => [String(p.id), p]));
+
   for (const pl of players || []) {
     if (outIdSet.has(String(pl.id))) continue; // Apagado en Simulador What-If!
 
-    // V21 Usage Bump: redistribuye volumen real de estrellas apagadas en What-If a sus compañeros!
+    // V21/V23: Real Season "Con vs Sin Compañero Lesionado" split from gamelog eventIds + Usage Bump fallback!
     const teamOuts = outByTeam[pl.teamSide] || [];
+    const outEventSets = teamOuts.map((op) => {
+      const fullOp = playerById.get(String(op.id));
+      const eids = fullOp?.props?.[0]?.eventIds20 || [];
+      return { name: op.name, isTopStar: op.isTopStar, eids: new Set(eids.filter(Boolean)) };
+    });
+
     let usageBumpMult = 1.0;
     let usageBumpNote = '';
     if (teamOuts.length) {
       let bump = 0;
       for (const op of teamOuts) bump += op.isTopStar ? 0.13 : 0.07;
       usageBumpMult = +Math.min(1.28, 1 + bump).toFixed(3);
-      usageBumpNote = `⚡ +${Math.round((usageBumpMult - 1) * 100)}% Usage Bump sin ${teamOuts.map((x) => x.name).join(', ')}`;
+      usageBumpNote = `⚡ +${Math.round((usageBumpMult - 1) * 100)}% volumen est. sin ${teamOuts.map((x) => x.name).join(', ')}`;
     }
 
     const projectedBox = computeProjectedBoxScore(pl, match, usageBumpMult);
@@ -808,8 +821,36 @@ export function buildDrafteaPlayerCategories(players, match, { whatIfOutPlayers 
       const catKey = pr.cat || pr.key;
       if (!buckets.has(catKey)) continue;
 
+      // Compute TRUE season Boxscore Split "SIN compañero" when real eventIds overlap!
+      let statUsageBumpMult = usageBumpMult;
+      let statBumpNote = usageBumpNote;
+      if (outEventSets.length && Array.isArray(pr.eventIds20) && pr.eventIds20.length >= 4 && Array.isArray(pr.vals20)) {
+        const primaryOut = outEventSets[0];
+        if (primaryOut.eids.size >= 3) {
+          const withVals = [];
+          const withoutVals = [];
+          for (let i = 0; i < Math.min(pr.vals20.length, pr.eventIds20.length); i++) {
+            const eid = pr.eventIds20[i];
+            if (!eid) continue;
+            if (primaryOut.eids.has(eid)) withVals.push(pr.vals20[i]);
+            else withoutVals.push(pr.vals20[i]);
+          }
+          if (withoutVals.length >= 2 && withVals.length >= 2) {
+            const avgW = withVals.reduce((a, b) => a + b, 0) / withVals.length;
+            const avgWo = withoutVals.reduce((a, b) => a + b, 0) / withoutVals.length;
+            if (avgW > 0.2) {
+              const realRatio = Math.max(0.75, Math.min(1.42, avgWo / avgW));
+              statUsageBumpMult = +(realRatio * 0.7 + usageBumpMult * 0.3).toFixed(3);
+              const diffPct = Math.round(((avgWo - avgW) / avgW) * 100);
+              const sign = diffPct >= 0 ? '+' : '';
+              statBumpNote = `📊 REAL SIN ${primaryOut.name}: ${avgWo.toFixed(1)} (${withoutVals.length} PJ) vs ${avgW.toFixed(1)} CON él (${sign}${diffPct}%)`;
+            }
+          }
+        }
+      }
+
       const dvp = computeOpponentDvP(match, pl.teamSide, pl.pos, pr.key);
-      const totalMult = +((pr.usageMult || 1) * dvp.mult * usageBumpMult).toFixed(3);
+      const totalMult = +((pr.usageMult || 1) * dvp.mult * statUsageBumpMult).toFixed(3);
       const options = [];
       let mainLineForHits = pr.safeLine;
       let mainDirForHits = 'over';
@@ -909,17 +950,17 @@ export function buildDrafteaPlayerCategories(players, match, { whatIfOutPlayers 
         matchTag,
         statKey: pr.key,
         statLabel: pr.label,
-        avg: +(pr.avg * dvp.mult * usageBumpMult).toFixed(1),
+        avg: +(pr.avg * dvp.mult * statUsageBumpMult).toFixed(1),
         rawAvg: pr.avg,
         avg5: pr.avg5,
         avg20: pr.avg20 ?? pr.avg,
         gamesSampled: pr.n20 || pl.gamesSampled || 0,
-        sourceTag: pl.sourceTag || (pl.gamesSampled ? `Últimos ${pr.n20 || pl.gamesSampled} PJ ESPN` : 'ESPN'),
+        sourceTag: pl.sourceTag || (pl.gamesSampled ? `Últimos ${pr.n20 || pl.gamesSampled} PJ` : 'Oficial'),
         hotTrend: pr.hotTrend || '',
         dvp,
         hitRates,
         projectedBox,
-        usageBumpNote,
+        usageBumpNote: statBumpNote,
         bestProbPct: bestOpt?.probPct || 50,
         recNote: bestOpt ? `${bestOpt.btnTop} (${bestOpt.probPct}%)` : '',
         options,

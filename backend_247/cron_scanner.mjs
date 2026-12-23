@@ -13,17 +13,28 @@ const DRY_RUN = !SUPABASE_URL || !SUPABASE_SERVICE_KEY;
 const FEEDS = [
   { sport: 'nba', label: 'NBA', path: 'basketball/nba' },
   { sport: 'ncaab', label: 'NCAAB', path: 'basketball/mens-college-basketball' },
+  { sport: 'ncaaw', label: 'NCAAW', path: 'basketball/womens-college-basketball' },
   { sport: 'nfl', label: 'NFL', path: 'football/nfl' },
   { sport: 'ncaaf', label: 'NCAAF', path: 'football/college-football' },
   { sport: 'nhl', label: 'NHL', path: 'hockey/nhl' },
+  { sport: 'mlb', label: 'MLB', path: 'baseball/mlb' },
   { sport: 'soccer', label: 'Premier League', path: 'soccer/eng.1' },
+  { sport: 'soccer', label: 'Championship', path: 'soccer/eng.2' },
   { sport: 'soccer', label: 'LaLiga', path: 'soccer/esp.1' },
   { sport: 'soccer', label: 'Liga MX', path: 'soccer/mex.1' },
+  { sport: 'soccer', label: 'Liga MX Femenil', path: 'soccer/mex.w' },
   { sport: 'soccer', label: 'Serie A', path: 'soccer/ita.1' },
   { sport: 'soccer', label: 'Bundesliga', path: 'soccer/ger.1' },
+  { sport: 'soccer', label: 'Ligue 1', path: 'soccer/fra.1' },
   { sport: 'soccer', label: 'Champions League', path: 'soccer/uefa.champions' },
+  { sport: 'soccer', label: 'Europa League', path: 'soccer/uefa.europa' },
+  { sport: 'soccer', label: 'Eredivisie', path: 'soccer/ned.1' },
   { sport: 'soccer', label: 'Liga Portugal', path: 'soccer/por.1' },
   { sport: 'soccer', label: 'Liga Bélgica', path: 'soccer/bel.1' },
+  { sport: 'soccer', label: 'Scottish Prem', path: 'soccer/sco.1' },
+  { sport: 'soccer', label: 'Brasileirão', path: 'soccer/bra.1' },
+  { sport: 'soccer', label: 'Liga Argentina', path: 'soccer/arg.1' },
+  { sport: 'soccer', label: 'Saudi Pro League', path: 'soccer/ksa.1' },
 ];
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -87,6 +98,7 @@ async function sbFetch(path, opts = {}) {
 async function scanAndSeal() {
   const nowMs = Date.now();
   const sealedNew = [];
+  const oddsSnapshots = [];
   const finishedMap = new Map();
 
   for (const feed of FEEDS) {
@@ -147,15 +159,27 @@ async function scanAndSeal() {
         const tenthAlert = finalPct >= 78 && Math.abs(hRec.wr - aRec.wr) < 0.12 ? 'YELLOW' : 'GREEN';
 
         const lockedAtISO = new Date().toISOString();
+        const estFavOdds = +(Math.max(1.03, (100 / Math.max(12, finalPct)) * 0.95)).toFixed(2);
         const prediction = {
           favSide,
           favName,
           probPct: finalPct,
+          estOdds: estFavOdds,
           mc10kPct,
           overUnder: typeof odds0.overUnder === 'number' ? odds0.overUnder : null,
           tenthManAlert: tenthAlert,
           source: 'github-actions-247',
         };
+        oddsSnapshots.push({
+          uid,
+          sport: feed.sport,
+          recorded_at: lockedAtISO,
+          fav_side: favSide,
+          fav_odds: estFavOdds,
+          fav_prob_pct: finalPct,
+          over_under: typeof odds0.overUnder === 'number' ? odds0.overUnder : null,
+          spread: typeof odds0.spread === 'number' ? odds0.spread : null,
+        });
         const canonical = `v6|${uid}|${kickoffISO}|${lockedAtISO}|${JSON.stringify(prediction)}`;
         const sealHash = sha256(canonical);
 
@@ -204,6 +228,20 @@ async function scanAndSeal() {
       body: JSON.stringify(sealedNew),
     });
     console.log(`Inserted/verified ${sealedNew.length} pre-match SHA-256 records in Supabase.`);
+  }
+
+  // 1B) Record 30-min Dropping Odds snapshots (graceful skip if table not yet created)
+  if (oddsSnapshots.length) {
+    try {
+      await sbFetch('odds_snapshots', {
+        method: 'POST',
+        headers: { Prefer: 'return=minimal' },
+        body: JSON.stringify(oddsSnapshots),
+      });
+      console.log(`Saved ${oddsSnapshots.length} Dropping Odds snapshots to Supabase.`);
+    } catch (err) {
+      console.log(`Skipping odds_snapshots (${err.message.slice(0, 80)}).`);
+    }
   }
 
   // 2) Settle pending verified entries whose ESPN match finished

@@ -39,6 +39,29 @@ import {
   fetchWhalesForMarket,
   formatUsdCompact,
 } from './moneyflow.js';
+import {
+  getFavoriteTeams,
+  toggleFavoriteTeam,
+  matchHasFavoriteTeam,
+  recordLocalOddsSnapshots,
+  renderDroppingOddsSvg,
+  buildGlobalPropsCheatSheet,
+  buildQuickStreaksBoard,
+  calculateAltLineProbability,
+  getSavedModelProfiles,
+  saveCustomModelProfile,
+  deleteCustomModelProfile,
+  backtestProfileOnHistory,
+  loadTrackedTickets,
+  addTrackedTicket,
+  deleteTrackedTicket,
+  evaluateTrackedTicketsLive,
+  computeVirtualAndPikkitStats,
+  renderHistoryPnlSvg,
+  renderSoccerPitchFormationSvg,
+  renderGoalMinutesChartHtml,
+  buildNaturalEditorialSummary,
+} from './apex_features.js';
 // Local-only private lab guard (NEVER imports private_lab.js on Vercel/Netlify/public hosts!)
 const isPrivateLabHost = () =>
   location.protocol !== 'file:' &&
@@ -484,6 +507,11 @@ async function runScan(isAuto = false) {
       showToast(`🔔 ${firedAlerts[0].title}: ${firedAlerts[0].body}`);
     }
 
+    // Record local Dropping Odds snapshots & live-grade user's saved/practice tickets!
+    recordLocalOddsSnapshots(matches);
+    evaluateTrackedTicketsLive(matches, history.entries);
+    if (typeof window.__siqRenderTrackedTickets === 'function') window.__siqRenderTrackedTickets();
+
     renderSportDropdownMenu();
     updateKPIs();
     renderMatches();
@@ -692,7 +720,11 @@ function getFilteredMatches() {
     if (state.tier === '70plus' && p < 69.5) return false;
     if (state.tier === 'evplus' && !m.analysis.ev?.isPositiveEV) return false;
     if (state.tier === 'trap' && p >= 69.5) return false;
-    if (state.proSystem && state.proSystem !== 'all' && !matchPassesProSystem(m, state.proSystem, state.slidersKey)) return false;
+    if (state.proSystem === 'favorites') {
+      if (!matchHasFavoriteTeam(m)) return false;
+    } else if (state.proSystem && state.proSystem !== 'all' && !matchPassesProSystem(m, state.proSystem, state.slidersKey)) {
+      return false;
+    }
 
     if (tokens.length) {
       const hay = m.analysis.searchIndex || '';
@@ -1365,6 +1397,112 @@ function renderHistoryView() {
         </div>
       `;
     }
+  }
+
+  // V23 APEX: Gráfica P/L Acumulada + ROI por Sistema, Liga y Rango de Cuota + Mi Banca / Práctica (Pikkit)
+  const roiDeep = history.getDetailedRoiAnalytics(onlyRec, dayFilter);
+  const pnlWrap = document.getElementById('histPnlChartWrap');
+  if (pnlWrap) {
+    pnlWrap.innerHTML = renderHistoryPnlSvg(roiDeep.pnlSeries);
+  }
+
+  const roiTablesWrap = document.getElementById('histRoiTablesWrap');
+  if (roiTablesWrap) {
+    const sysHtml = roiDeep.bySystem.length
+      ? `<table class="markets-table">
+           <thead><tr><th>Sistema / Filtro</th><th>Acierto</th><th>Momio</th><th>ROI / MXN</th></tr></thead>
+           <tbody>
+             ${roiDeep.bySystem
+               .map(
+                 (s) => `
+               <tr>
+                 <td><strong>${escapeHtml(s.label)}</strong></td>
+                 <td>${s.winPct}% (${s.hits}/${s.total})</td>
+                 <td>${s.avgOdds ? s.avgOdds + 'x' : '—'}</td>
+                 <td style="font-weight:900;color:${s.roiPct >= 0 ? '#34d399' : '#f87171'}">${s.roiPct >= 0 ? '+' : ''}${s.roiPct}% <small>(${s.netMxn >= 0 ? '+' : '-'}$${Math.abs(s.netMxn)})</small></td>
+               </tr>`
+               )
+               .join('')}
+           </tbody>
+         </table>`
+      : `<p style="font-size:12px;color:#64748b">Esperando partidos cerrados para evaluar sistemas.</p>`;
+
+    const lgHtml = roiDeep.byLeague.length
+      ? `<table class="markets-table">
+           <thead><tr><th>Liga</th><th>Ganador</th><th>Momio</th><th>ROI Real</th></tr></thead>
+           <tbody>
+             ${roiDeep.byLeague
+               .slice(0, 10)
+               .map(
+                 (l) => `
+               <tr>
+                 <td>${l.emoji} <strong>${escapeHtml(l.league)}</strong></td>
+                 <td>${l.winPct}% (${l.hits}/${l.total})</td>
+                 <td>${l.avgOdds ? l.avgOdds + 'x' : '—'}</td>
+                 <td style="font-weight:900;color:${l.roiPct >= 0 ? '#34d399' : '#f87171'}">${l.roiPct >= 0 ? '+' : ''}${l.roiPct}%</td>
+               </tr>`
+               )
+               .join('')}
+           </tbody>
+         </table>`
+      : `<p style="font-size:12px;color:#64748b">Se requieren ≥2 partidos cerrados por liga.</p>`;
+
+    roiTablesWrap.innerHTML = `
+      <div class="deep-card">
+        <h4>🏆 ROI Real por Sistema y Rango de Cuota ($100/pick)</h4>
+        <div class="mt-table-scroll">${sysHtml}</div>
+        ${
+          roiDeep.byOddsRange.length
+            ? `<div class="odds-bands-strip">
+                 ${roiDeep.byOddsRange
+                   .map(
+                     (b) => `<span class="ob-chip ${b.roiPct >= 0 ? 'pos' : 'neg'}">${escapeHtml(b.label)}: <strong>${b.roiPct >= 0 ? '+' : ''}${b.roiPct}%</strong> (${b.hits}/${b.total})</span>`
+                   )
+                   .join('')}
+               </div>`
+            : ''
+        }
+      </div>
+      <div class="deep-card">
+        <h4>🌍 ROI Real por Liga Exacta (Dónde Gana y Dónde Pierde)</h4>
+        <div class="mt-table-scroll">${lgHtml}</div>
+      </div>
+    `;
+  }
+
+  const pikkitWrap = document.getElementById('histPikkitWrap');
+  if (pikkitWrap) {
+    const tks = evaluateTrackedTicketsLive(state.matches, history.entries);
+    const pk = computeVirtualAndPikkitStats(tks);
+    pikkitWrap.innerHTML = `
+      <div class="hb-head">
+        <h4>💰 Mi Banca Personal &amp; Práctica Virtual ($1,000 fichas) <span class="hb-hint">Guarda tus boletos desde el Simulador de Ticket para rastrearlos en vivo</span></h4>
+      </div>
+      <div class="pikkit-kpi-row">
+        <div class="hk-card">
+          <div class="hk-label">🎮 Saldo Práctica Virtual</div>
+          <div class="hk-val" style="color:${pk.virtual.balance >= 1000 ? '#34d399' : '#fbbf24'}">$${pk.virtual.balance.toLocaleString('es-MX')}</div>
+          <div class="hk-sub">${pk.virtual.wins}G · ${pk.virtual.losses}P · ${pk.virtual.pending} en juego (ROI ${pk.virtual.roiPct >= 0 ? '+' : ''}${pk.virtual.roiPct}%)</div>
+        </div>
+        <div class="hk-card">
+          <div class="hk-label">💵 Ganancia Neta Real</div>
+          <div class="hk-val" style="color:${pk.real.net >= 0 ? '#34d399' : '#f87171'}">${pk.real.net >= 0 ? '+' : '-'}$${Math.abs(pk.real.net).toLocaleString('es-MX')}</div>
+          <div class="hk-sub">${pk.real.wins}G · ${pk.real.losses}P · ${pk.real.pending} en juego (ROI ${pk.real.roiPct >= 0 ? '+' : ''}${pk.real.roiPct}%)</div>
+        </div>
+      </div>
+      ${
+        pk.bySport.length || pk.byOddsBand.length
+          ? `<div class="odds-bands-strip" style="margin-top:8px">
+               ${pk.bySport
+                 .map((r) => `<span class="ob-chip ${r.roiPct >= 0 ? 'pos' : 'neg'}">${escapeHtml(r.sport.toUpperCase())}: <strong>${r.roiPct >= 0 ? '+' : ''}${r.roiPct}%</strong> (${r.wins}/${r.total})</span>`)
+                 .join('')}
+               ${pk.byOddsBand
+                 .map((b) => `<span class="ob-chip ${b.roiPct >= 0 ? 'pos' : 'neg'}">${escapeHtml(b.label)}: <strong>${b.roiPct >= 0 ? '+' : ''}${b.roiPct}%</strong></span>`)
+                 .join('')}
+             </div>`
+          : ''
+      }
+    `;
   }
 
   // V11 Dedicated Accuracy Scoreboards BY SPORT (strictly scoped to selected day!)
@@ -2633,11 +2771,22 @@ async function openDeepModal(m, activeTab = 'overview') {
     isTopStar: idx < 4,
   }));
 
+  const editorialTxt = buildNaturalEditorialSummary(m, deep);
+  const favTeamsNow = getFavoriteTeams();
+  const isHomeFav = favTeamsNow.some((f) => f.toLowerCase() === m.home.name.toLowerCase());
+  const isAwayFav = favTeamsNow.some((f) => f.toLowerCase() === m.away.name.toLowerCase());
+  const pitchHtml = m.sport === 'soccer' ? renderSoccerPitchFormationSvg(m, deep.rawSummary || null) : '';
+  const goalMinHtml = m.sport === 'soccer' ? renderGoalMinutesChartHtml(m) : '';
+
   const tabEasyFlow = `
     <div class="easy-detail-flow">
-      <!-- PASO 1: TODA LA INFO CLAVE (FAVORITO, CLIMA/LLUVIA, BAJAS, ÁRBITRO, WHAT-IF) -->
+      <!-- PASO 1: TODA LA INFO CLAVE (FAVORITO, RESUMEN, DROPPING ODDS, CLIMA/LLUVIA, BAJAS, CANCHA, WHAT-IF) -->
       <div class="deep-card full">
         <div class="easy-section-head">🌤️ 1. Información Clave del Partido</div>
+        ${editorialTxt ? `<div class="editorial-preview-box">📝 ${escapeHtml(editorialTxt)}</div>` : ''}
+        <div id="modalDroppingOddsMount" style="margin-bottom:10px">${renderDroppingOddsSvg(m.droppingOdds?.points || [], analysis.favName)}</div>
+        ${pitchHtml}
+        ${goalMinHtml}
         <div class="easy-info-grid">
           <div class="easy-info-box">
             <strong class="eib-title">🏆 Favorito &amp; Probabilidad Real</strong>
@@ -2757,9 +2906,17 @@ async function openDeepModal(m, activeTab = 'overview') {
             ${deep.predictor?.homePct ? ` · ESPN: <strong>${m.home.name} ${deep.predictor.homePct}% / ${m.away.name} ${deep.predictor.awayPct}%</strong>` : ''}
           </div>
         </div>
-        <button class="btn ${parlay.has(m.uid) ? 'btn-emerald' : 'btn-primary'}" id="btnModalAddLeg">
-          ${parlay.has(m.uid) ? '✅ En tu Ticket (Quitar)' : '➕ Agregar al Ticket'}
-        </button>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+          <button class="btn btn-ghost btn-sm" id="btnFavHomeTeam" type="button" title="Seguir a ${escapeHtml(m.home.name)}">
+            ${isHomeFav ? '⭐' : '☆'} ${escapeHtml(m.home.name)}
+          </button>
+          <button class="btn btn-ghost btn-sm" id="btnFavAwayTeam" type="button" title="Seguir a ${escapeHtml(m.away.name)}">
+            ${isAwayFav ? '⭐' : '☆'} ${escapeHtml(m.away.name)}
+          </button>
+          <button class="btn ${parlay.has(m.uid) ? 'btn-emerald' : 'btn-primary'}" id="btnModalAddLeg">
+            ${parlay.has(m.uid) ? '✅ En tu Ticket (Quitar)' : '➕ Agregar al Ticket'}
+          </button>
+        </div>
       </div>
     </div>
 
@@ -3325,6 +3482,32 @@ async function openDeepModal(m, activeTab = 'overview') {
     const currentTab = el.modalBody.querySelector('#deepTabsBar .deep-tab-btn.active')?.dataset.tab || 'overview';
     openDeepModal(m, currentTab);
   });
+
+  // Favorite Team star toggles inside Modal
+  const bindFavBtn = (btnId, teamName) => {
+    document.getElementById(btnId)?.addEventListener('click', (e) => {
+      const next = toggleFavoriteTeam(teamName);
+      const isNow = next.some((f) => f.toLowerCase() === teamName.toLowerCase());
+      e.currentTarget.textContent = `${isNow ? '⭐' : '☆'} ${teamName}`;
+      showToast(isNow ? `⭐ ${teamName} agregado a Mis Equipos` : `Quitado ${teamName} de Mis Equipos`);
+      if (state.proSystem === 'favorites') renderMatches();
+    });
+  };
+  bindFavBtn('btnFavHomeTeam', m.home.name);
+  bindFavBtn('btnFavAwayTeam', m.away.name);
+
+  // Enrich Dropping Odds sparkline with 24/7 Supabase snapshots on Vercel
+  if (location.protocol === 'https:' && location.hostname !== '127.0.0.1' && location.hostname !== 'localhost') {
+    fetch(`/api/odds?mode=history&uid=${encodeURIComponent(m.uid)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d?.ok && Array.isArray(d.points) && d.points.length >= 2) {
+          const mount = document.getElementById('modalDroppingOddsMount');
+          if (mount) mount.innerHTML = renderDroppingOddsSvg(d.points, analysis.favName);
+        }
+      })
+      .catch(() => {});
+  }
 
   // Live Interactive Custom Draftea Line Evaluator inside 🌟 Súper Jugador Props Tab!
   el.modalBody.querySelectorAll('.prop-line-input').forEach((inp) => {
@@ -4714,12 +4897,13 @@ function bindEvents() {
     showToast('🗑️ Escáner limpio');
   });
 
-  // Real-time refresh rate selector
+  // Real-time refresh rate selector (15s / 30s / 1m / 3m / 5m)
   el.refreshRateSelect.addEventListener('change', (e) => {
-    const sec = Number(e.target.value) || 180;
+    const sec = Number(e.target.value) || 60;
     state.refreshIntervalSec = sec;
     state.countdown = sec;
-    showToast(`⏱️ Auto-escaneo en tiempo real ajustado a cada ${Math.round(sec / 60)} minuto(s)`);
+    const lbl = sec < 60 ? `${sec} segundos` : `${Math.round(sec / 60)} minuto(s)`;
+    showToast(`⏱️ Auto-escaneo en tiempo real ajustado a cada ${lbl}`);
   });
 
   // Draftea Booster +EV Calculator live inputs
@@ -5096,6 +5280,262 @@ function bindEvents() {
     showToast('↺ Pesos del análisis restaurados al 100%');
   });
 
+  // V23: Multiple Saved Model Profiles + Live Historical Backtest (Rithmm style)
+  const renderModelProfilesUI = () => {
+    const wrap = document.getElementById('modelProfileChips');
+    if (!wrap) return;
+    const profiles = getSavedModelProfiles();
+    wrap.innerHTML = profiles
+      .map(
+        (pr) => `
+        <span class="mp-chip-wrap">
+          <button type="button" class="pill" data-apply-profile="${escapeHtml(pr.id)}">${escapeHtml(pr.name)}</button>
+          ${!pr.builtin ? `<button type="button" class="mp-del-btn" data-del-profile="${escapeHtml(pr.id)}" title="Borrar perfil">×</button>` : ''}
+        </span>`
+      )
+      .join('');
+    wrap.querySelectorAll('[data-apply-profile]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const target = getSavedModelProfiles().find((x) => x.id === b.dataset.applyProfile);
+        if (!target) return;
+        const saved = saveUserModelSliders(target.sliders);
+        syncSlidersUI(saved);
+        state.slidersKey = JSON.stringify(saved);
+        renderMatches();
+        showToast(`🎛️ Perfil "${target.name}" aplicado`);
+      });
+    });
+    wrap.querySelectorAll('[data-del-profile]').forEach((b) => {
+      b.addEventListener('click', () => {
+        deleteCustomModelProfile(b.dataset.delProfile);
+        renderModelProfilesUI();
+      });
+    });
+  };
+  renderModelProfilesUI();
+
+  document.getElementById('btnSaveModelProfile')?.addEventListener('click', () => {
+    const inp = document.getElementById('modelProfileNameInp');
+    const name = inp?.value.trim();
+    if (!name) {
+      showToast('⚠️ Escribe un nombre para tu perfil (ej. Mi NBA Pro)');
+      return;
+    }
+    saveCustomModelProfile(name, getUserModelSliders());
+    if (inp) inp.value = '';
+    renderModelProfilesUI();
+    showToast(`💾 Perfil "${name}" guardado`);
+  });
+
+  document.getElementById('btnBacktestProfile')?.addEventListener('click', () => {
+    const out = document.getElementById('profileBacktestOut');
+    if (!out) return;
+    const bt = backtestProfileOnHistory(getUserModelSliders(), history.entries);
+    out.classList.remove('hidden');
+    if (!bt.ready || bt.n === 0) {
+      out.innerHTML = `⚠️ No hay suficientes partidos cerrados con este filtro (mínimo ${bt.minProbCutoff}%).`;
+      return;
+    }
+    out.innerHTML = `🧪 <strong>Resultado histórico de este perfil (${bt.n} partidos):</strong> Acierto <strong style="color:#34d399">${bt.winPct}%</strong> (${bt.hits}/${bt.n}) · ROI ($100/pick): <strong style="color:${bt.roiPct >= 0 ? '#34d399' : '#f87171'}">${bt.roiPct >= 0 ? '+' : ''}${bt.roiPct}%</strong> (${bt.netMxn >= 0 ? '+' : '-'}$${Math.abs(bt.netMxn)} MXN)`;
+  });
+
+  // V23: APEX HUB DRAWER (Top Props Cheat Sheet + Quick Streaks + Alt-Lines Calculator)
+  const apexPanel = document.getElementById('apexHubPanel');
+  const apexBody = document.getElementById('apexHubBody');
+  let apexTab = 'props';
+  let propsWindow = 'L10';
+  let propsWeakOnly = false;
+  let apexPropsCache = [];
+
+  const renderApexHub = async (forceProps = false) => {
+    if (!apexBody) return;
+    document.querySelectorAll('#apexHubTabs .pill').forEach((b) => {
+      b.classList.toggle('active', b.dataset.apextab === apexTab);
+    });
+
+    if (apexTab === 'props') {
+      if (forceProps || !apexPropsCache.length) {
+        apexBody.innerHTML = `<div style="font-size:12px;color:#7dd3fc;padding:10px 0">⏳ Escaneando los mejores Player Props del día en los partidos activos...</div>`;
+        apexPropsCache = await buildGlobalPropsCheatSheet(state.matches, {
+          forceRefresh: forceProps,
+          onProgress: (d, tot) => {
+            if (apexTab === 'props' && apexBody) {
+              apexBody.innerHTML = `<div style="font-size:12px;color:#7dd3fc;padding:10px 0">⏳ Analizando historiales de jugadores (${d}/${tot} partidos)...</div>`;
+            }
+          },
+        });
+      }
+      const list = apexPropsCache.filter((r) => {
+        if (propsWeakOnly && r.dvp?.tone !== 'good') return false;
+        return true;
+      });
+      apexBody.innerHTML = `
+        <div class="apex-subbar">
+          <div style="display:flex;gap:5px;flex-wrap:wrap">
+            <button type="button" class="pill ${propsWindow === 'L5' ? 'active' : ''}" data-pwin="L5">Últ. 5</button>
+            <button type="button" class="pill ${propsWindow === 'L10' ? 'active' : ''}" data-pwin="L10">Últ. 10</button>
+            <button type="button" class="pill ${propsWindow === 'L20' ? 'active' : ''}" data-pwin="L20">Últ. 20</button>
+            <button type="button" class="pill ${propsWeakOnly ? 'active' : ''}" id="btnPropsWeakToggle">🎯 Solo Rival Débil</button>
+          </div>
+          <button type="button" class="btn btn-ghost btn-sm" id="btnRefreshCheatSheet">🔄 Actualizar</button>
+        </div>
+        ${
+          list.length
+            ? `<div class="mt-table-scroll">
+                 <table class="mt-table">
+                   <thead><tr><th>Nota</th><th>Jugador / Partido</th><th>Prop Recomendado</th><th>Racha (${propsWindow})</th><th>Prob.</th><th>Rival</th><th style="text-align:right">Ver</th></tr></thead>
+                   <tbody>
+                     ${list
+                       .slice(0, 25)
+                       .map((r) => {
+                         const hrObj = propsWindow === 'L5' ? r.l5 : propsWindow === 'L20' ? r.l20 : r.l10;
+                         const hrTxt = hrObj ? `${hrObj.hits}/${hrObj.n} (${hrObj.pct}%)` : `Prom ${r.avg}`;
+                         const gCls = r.grade === 'A+' ? 'p-hi' : r.grade === 'A' ? 'p-mid' : 'p-warn';
+                         return `
+                           <tr>
+                             <td><span class="mt-prob-badge ${gCls}">${r.grade}</span></td>
+                             <td><strong>${escapeHtml(r.playerName)}</strong>${r.pos ? ` <small style="color:#a78bfa">${escapeHtml(r.pos)}</small>` : ''}<div style="font-size:10.5px;color:#94a3b8">${r.emoji} ${escapeHtml(r.matchLabel)}</div></td>
+                             <td class="mt-pick-strong">${escapeHtml(r.lineBtn)} ${escapeHtml(r.statLabel)}</td>
+                             <td style="font-family:'JetBrains Mono',monospace;color:#6ee7b7">${escapeHtml(hrTxt)}</td>
+                             <td><span class="mt-prob-badge ${r.probPct >= 75 ? 'p-hi' : 'p-mid'}">${r.probPct}%</span></td>
+                             <td style="font-size:11px;color:${r.dvp?.tone === 'good' ? '#34d399' : r.dvp?.tone === 'hard' ? '#fca5a5' : '#94a3b8'}">${escapeHtml(r.dvp?.label || 'Normal')}</td>
+                             <td style="text-align:right"><button type="button" class="mt-add-btn" data-apex-open="${escapeHtml(r.matchUid)}">🔍</button></td>
+                           </tr>`;
+                       })
+                       .join('')}
+                   </tbody>
+                 </table>
+               </div>`
+            : `<p style="font-size:12px;color:#94a3b8">No hay props de jugadores con ese filtro en este momento (prueba desactivar "Solo Rival Débil").</p>`
+        }
+      `;
+      apexBody.querySelectorAll('[data-pwin]').forEach((b) => {
+        b.addEventListener('click', () => {
+          propsWindow = b.dataset.pwin;
+          renderApexHub(false);
+        });
+      });
+      apexBody.querySelector('#btnPropsWeakToggle')?.addEventListener('click', () => {
+        propsWeakOnly = !propsWeakOnly;
+        renderApexHub(false);
+      });
+      apexBody.querySelector('#btnRefreshCheatSheet')?.addEventListener('click', () => renderApexHub(true));
+    } else if (apexTab === 'streaks') {
+      const sb = buildQuickStreaksBoard(state.matches);
+      apexBody.innerHTML = `
+        <div class="streaks-grid">
+          <div class="streak-col">
+            <div class="streak-title">🔥 Equipos en Racha Ganadora</div>
+            ${
+              sb.winStreaks.length
+                ? sb.winStreaks
+                    .map(
+                      (x) => `<div class="streak-row" data-apex-open="${escapeHtml(x.uid)}"><div><strong>${x.emoji} ${escapeHtml(x.team)}</strong> <small style="color:#94a3b8">vs ${escapeHtml(x.rival)}</small><div style="font-size:10.5px;color:#6ee7b7">${escapeHtml(x.streakLabel)} (${escapeHtml(x.form)})</div></div><span class="mt-prob-badge ${x.probPct >= 70 ? 'p-hi' : 'p-mid'}">${x.probPct}%</span></div>`
+                    )
+                    .join('')
+                : `<div style="font-size:11.5px;color:#64748b">Sin rachas de 3+ victorias en los juegos actuales.</div>`
+            }
+          </div>
+          <div class="streak-col">
+            <div class="streak-title">⚽🎯 Tendencias Fuertes de Goles y Puntos</div>
+            ${
+              sb.goalTrends.length
+                ? sb.goalTrends
+                    .map(
+                      (x) => `<div class="streak-row" data-apex-open="${escapeHtml(x.uid)}"><div><strong>${x.emoji} ${escapeHtml(x.matchLabel)}</strong><div style="font-size:10.5px;color:#7dd3fc">${escapeHtml(x.trend)} · ${escapeHtml(x.sub)}</div></div><span class="mt-prob-badge ${x.pct >= 72 ? 'p-hi' : 'p-mid'}">${x.pct}%</span></div>`
+                    )
+                    .join('')
+                : `<div style="font-size:11.5px;color:#64748b">Sin tendencias fuertes de totales ahora mismo.</div>`
+            }
+          </div>
+          <div class="streak-col">
+            <div class="streak-title">📉 Cuotas Bajando (Dropping Odds / Steam)</div>
+            ${
+              sb.droppingBoard.length
+                ? sb.droppingBoard
+                    .map(
+                      (x) => `<div class="streak-row" data-apex-open="${escapeHtml(x.uid)}"><div><strong>${x.emoji} ${escapeHtml(x.matchLabel)}</strong><div style="font-size:10.5px;color:#fbbf24">${escapeHtml(x.pick)} · ${escapeHtml(x.moveLabel)}</div></div><span class="mt-prob-badge p-mid">${x.probPct}%</span></div>`
+                    )
+                    .join('')
+                : `<div style="font-size:11.5px;color:#64748b">Monitoreando movimientos de cuotas en tiempo real...</div>`
+            }
+          </div>
+        </div>
+      `;
+    } else if (apexTab === 'altcalc') {
+      apexBody.innerHTML = `
+        <div class="altcalc-grid">
+          <label class="calc-field"><span>Deporte</span>
+            <select id="acSport" class="select-input">
+              <option value="nba" selected>🏀 NBA</option>
+              <option value="ncaab">🎓 NCAAB</option>
+              <option value="nfl">🏈 NFL</option>
+              <option value="nhl">🏒 NHL</option>
+              <option value="soccer">⚽ Fútbol</option>
+            </select>
+          </label>
+          <label class="calc-field"><span>Mercado</span>
+            <select id="acType" class="select-input">
+              <option value="total" selected>Totales (Puntos / Goles)</option>
+              <option value="spread">Hándicap / Spread</option>
+            </select>
+          </label>
+          <label class="calc-field"><span>Proyección SportIQ</span><input type="number" id="acProj" value="224" step="0.5" /></label>
+          <label class="calc-field"><span>Línea Alternativa</span><input type="number" id="acLine" value="218.5" step="0.5" /></label>
+          <label class="calc-field"><span>Cuota Ofrecida (x)</span><input type="number" id="acOdds" value="1.65" step="0.01" /></label>
+        </div>
+        <div id="acOutBox" class="calc-result-box" style="margin-top:8px"></div>
+      `;
+      const runAltCalc = () => {
+        const res = calculateAltLineProbability({
+          sport: document.getElementById('acSport')?.value || 'nba',
+          marketType: document.getElementById('acType')?.value || 'total',
+          projectedVal: document.getElementById('acProj')?.value,
+          lineVal: document.getElementById('acLine')?.value,
+          offeredOdds: document.getElementById('acOdds')?.value,
+        });
+        const out = document.getElementById('acOutBox');
+        if (!out || !res) return;
+        out.innerHTML = `
+          <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;align-items:center">
+            <div>
+              <strong>🎯 Mejor lado: ${escapeHtml(res.bestSide)} (${res.bestPct}%)</strong>
+              <div style="font-size:12px;color:#cbd5e1;margin-top:3px">
+                MÁS / Cubre: <strong style="color:#34d399">${res.overPct}%</strong> (justa ${res.fairOver}x${res.evOverPct !== null ? ` · EV ${res.evOverPct >= 0 ? '+' : ''}${res.evOverPct}%` : ''})
+                &nbsp;|&nbsp;
+                MENOS / Rival: <strong style="color:#38bdf8">${res.underPct}%</strong> (justa ${res.fairUnder}x${res.evUnderPct !== null ? ` · EV ${res.evUnderPct >= 0 ? '+' : ''}${res.evUnderPct}%` : ''})
+              </div>
+            </div>
+          </div>
+        `;
+      };
+      ['acSport', 'acType', 'acProj', 'acLine', 'acOdds'].forEach((id) => {
+        document.getElementById(id)?.addEventListener('input', runAltCalc);
+        document.getElementById(id)?.addEventListener('change', runAltCalc);
+      });
+      runAltCalc();
+    }
+
+    apexBody.querySelectorAll('[data-apex-open]').forEach((node) => {
+      node.addEventListener('click', () => {
+        const target = state.matches.find((x) => x.uid === node.dataset.apexOpen);
+        if (target) openDeepModal(target);
+      });
+    });
+  };
+
+  document.getElementById('btnToggleApexHub')?.addEventListener('click', () => {
+    apexPanel?.classList.toggle('hidden');
+    if (!apexPanel?.classList.contains('hidden')) renderApexHub(false);
+  });
+  document.getElementById('btnCloseApexHub')?.addEventListener('click', () => apexPanel?.classList.add('hidden'));
+  document.querySelectorAll('#apexHubTabs .pill').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      apexTab = btn.dataset.apextab;
+      renderApexHub(false);
+    });
+  });
+
   const evPanel = document.getElementById('mispricedEvPanel');
   const evBody = document.getElementById('mispricedEvBody');
   const odds50Inp = document.getElementById('odds50ApiKeyInp');
@@ -5324,24 +5764,131 @@ function bindEvents() {
     }
   });
 
-  document.getElementById('btnSaveParlayToBankroll')?.addEventListener('click', async () => {
+  // V23: Live Ticket Tracker + Virtual Practice Mode ($1,000) inside Parlay Box!
+  const renderTrackedTicketsUI = () => {
+    const tks = evaluateTrackedTicketsLive(state.matches, history.entries);
+    const cntEl = document.getElementById('trackedTicketsCnt');
+    if (cntEl) cntEl.textContent = String(tks.length);
+    const balEl = document.getElementById('virtualBalanceBar');
+    const listEl = document.getElementById('trackedTicketsList');
+    if (!balEl || !listEl) return;
+    const stats = computeVirtualAndPikkitStats(tks);
+    balEl.innerHTML = `
+      <span>🎮 Virtual: <strong style="color:${stats.virtual.balance >= 1000 ? '#34d399' : '#fbbf24'}">$${stats.virtual.balance.toLocaleString('es-MX')}</strong></span>
+      <span>💵 Real: <strong style="color:${stats.real.net >= 0 ? '#34d399' : '#f87171'}">${stats.real.net >= 0 ? '+' : '-'}$${Math.abs(stats.real.net).toLocaleString('es-MX')}</strong></span>
+    `;
+    if (!tks.length) {
+      listEl.innerHTML = `<div class="parlay-empty">Aún no has guardado tickets. Arma uno y toca <strong>🎮 Práctica ($1k)</strong> o <strong>💵 Guardar Real</strong> para seguir tus patas en vivo aquí.</div>`;
+      return;
+    }
+    const legIcon = (st) =>
+      st === 'won' ? '✅' : st === 'lost' ? '❌' : st === 'live_winning' ? '🟢' : st === 'live_losing' ? '🔴' : '⏳';
+    const tkBadge = (st) =>
+      st === 'won'
+        ? '<span class="tk-st won">✅ GANADO</span>'
+        : st === 'lost'
+        ? '<span class="tk-st lost">❌ PERDIDO</span>'
+        : st === 'live'
+        ? '<span class="tk-st live">🔴 EN VIVO</span>'
+        : '<span class="tk-st pend">⏳ ACTIVO</span>';
+
+    listEl.innerHTML = tks
+      .slice(0, 25)
+      .map(
+        (tk) => `
+        <div class="tracked-tk-card">
+          <div class="ttk-head">
+            <div>
+              <span class="ttk-mode">${tk.mode === 'virtual' ? '🎮 Virtual' : '💵 Real'}</span>
+              <strong>${escapeHtml(tk.title)}</strong>
+            </div>
+            <div style="display:flex;align-items:center;gap:6px">
+              ${tkBadge(tk.status)}
+              <button type="button" class="mp-del-btn" data-del-tk="${escapeHtml(tk.id)}" title="Eliminar">×</button>
+            </div>
+          </div>
+          <div class="ttk-meta">$${tk.stake} × ${tk.totalOdds}x → <strong style="color:#34d399">$${tk.potentialPayout}</strong></div>
+          <div class="ttk-legs">
+            ${tk.legs
+              .map(
+                (lg) => `<div class="ttk-leg"><span>${legIcon(lg.status)} ${escapeHtml(lg.pickLabel)}</span><small>${escapeHtml(lg.liveScore || lg.matchLabel)}</small></div>`
+              )
+              .join('')}
+          </div>
+        </div>`
+      )
+      .join('');
+
+    listEl.querySelectorAll('[data-del-tk]').forEach((b) => {
+      b.addEventListener('click', () => {
+        deleteTrackedTicket(b.dataset.delTk);
+        renderTrackedTicketsUI();
+      });
+    });
+  };
+  window.__siqRenderTrackedTickets = renderTrackedTicketsUI;
+  renderTrackedTicketsUI();
+
+  document.querySelectorAll('#parlayModeTabs .pmt-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const isTracked = btn.dataset.pmt === 'tracked';
+      document.querySelectorAll('#parlayModeTabs .pmt-btn').forEach((b) => b.classList.toggle('active', b === btn));
+      document.getElementById('parlayBuildPane')?.classList.toggle('hidden', isTracked);
+      document.getElementById('parlayTrackedPane')?.classList.toggle('hidden', !isTracked);
+      if (isTracked) renderTrackedTicketsUI();
+    });
+  });
+
+  const saveCurrentParlayAsTracked = async (mode) => {
     if (!parlay.legs.length) {
-      showToast('⚠️ Agrega al menos 1 pata al ticket antes de guardarlo en tu banca');
+      showToast('⚠️ Agrega al menos 1 pata al ticket primero');
       return;
     }
     const m = parlay.getMetrics();
-    const sports = Array.from(new Set(parlay.legs.map((l) => l.sport)));
-    await bankroll.addBet({
-      title: `${m.lastAutoLabel || 'Ticket Draftea'} (${m.count} patas)`,
-      sport: sports.length === 1 ? sports[0] : 'mixto',
-      stake: parlay.stake,
-      odds: m.totalOdds,
-      legsCount: m.count,
-      notes: `Prob: ${m.jointProbPct}% · EV: ${m.ticketEvPct}%`,
+    const mappedLegs = parlay.legs.map((l) => {
+      const refM = state.matches.find((x) => x.uid === (l.matchUid || l.uid));
+      return {
+        matchUid: l.matchUid || l.uid,
+        sport: l.sport,
+        matchLabel: l.matchup,
+        pickLabel: l.pick,
+        favSide: refM?.analysis?.favSide || null,
+        statKey: l.statKey || 'winner',
+        line: l.line ?? null,
+        dir: l.dir || null,
+        estOdds: l.odds,
+        probPct: l.probPct,
+      };
     });
-    renderBankrollView();
-    showToast(`💰 Ticket ($${parlay.stake} a ${formatOddsDisplay(m.totalOdds)}) guardado en Mi Banca ROI`);
-  });
+    addTrackedTicket({
+      title: `${m.lastAutoLabel || 'Ticket'} (${m.count} patas)`,
+      mode,
+      stake: parlay.stake,
+      totalOdds: m.totalOdds,
+      legs: mappedLegs,
+    });
+    if (mode === 'real') {
+      const sports = Array.from(new Set(parlay.legs.map((l) => l.sport)));
+      await bankroll.addBet({
+        title: `${m.lastAutoLabel || 'Ticket'} (${m.count} patas)`,
+        sport: sports.length === 1 ? sports[0] : 'mixto',
+        stake: parlay.stake,
+        odds: m.totalOdds,
+        legsCount: m.count,
+        notes: `Prob: ${m.jointProbPct}% · EV: ${m.ticketEvPct}%`,
+      });
+      renderBankrollView();
+    }
+    renderTrackedTicketsUI();
+    showToast(
+      mode === 'virtual'
+        ? `🎮 Ticket de práctica ($${parlay.stake} virtuales a ${formatOddsDisplay(m.totalOdds)}) guardado en Mis Tickets`
+        : `💵 Ticket real ($${parlay.stake} a ${formatOddsDisplay(m.totalOdds)}) guardado en Mis Tickets`
+    );
+  };
+
+  document.getElementById('btnSaveVirtualTicket')?.addEventListener('click', () => saveCurrentParlayAsTracked('virtual'));
+  document.getElementById('btnSaveParlayToBankroll')?.addEventListener('click', () => saveCurrentParlayAsTracked('real'));
 
   // 5-Minute Multi-Region Pre-Match Lineup Monitor button
   document.getElementById('btnCheckLineupsNow')?.addEventListener('click', () => runLineupMonitor(true));
@@ -5454,6 +6001,9 @@ async function bootstrap() {
   }
   bindEvents();
   pingAnonymousVisitOnce();
+  if ('serviceWorker' in navigator && location.protocol === 'https:') {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  }
   syncAlertsButtonUI();
   renderParlay();
   updateDrafteaCalculator();

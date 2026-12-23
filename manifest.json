@@ -1,0 +1,20 @@
+{
+  "name": "SportIQ 24/7 — Pronósticos y Estadísticas",
+  "short_name": "SportIQ",
+  "description": "Pronósticos deportivos en tiempo real, estadísticas por jugador, gráficas e historial verificado.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#07090f",
+  "theme_color": "#07090f",
+  "lang": "es-MX",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
