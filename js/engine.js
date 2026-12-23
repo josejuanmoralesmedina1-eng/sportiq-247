@@ -106,6 +106,12 @@ async function runPool(items, concurrency, workerFn) {
   return results;
 }
 
+const isVercelPublicHost = () =>
+  location.protocol === 'https:' &&
+  location.hostname !== '127.0.0.1' &&
+  location.hostname !== 'localhost' &&
+  !location.hostname.endsWith('netlify.app');
+
 async function fetchJSON(url, timeoutMs = 14000, retries = 1) {
   for (let attempt = 0; attempt <= retries; attempt++) {
     const controller = new AbortController();
@@ -120,6 +126,13 @@ async function fetchJSON(url, timeoutMs = 14000, retries = 1) {
       if (hasLocalProxy && !url.startsWith('/api/')) {
         try {
           const res2 = await fetch(APP_CONFIG.proxyBase + encodeURIComponent(url));
+          if (res2.ok) return await res2.json();
+        } catch {
+          // Fall through to retry
+        }
+      } else if (isVercelPublicHost() && /^https:\/\/site(\.web)?\.api\.espn\.com\//.test(url)) {
+        try {
+          const res2 = await fetch(`/api/espn?url=${encodeURIComponent(url)}`);
           if (res2.ok) return await res2.json();
         } catch {
           // Fall through to retry
@@ -2433,8 +2446,8 @@ export async function loadAllMatches(onProgress = () => {}, selfCalModel = null)
     }
   };
 
-  // WAVE 1: Controlled 10-worker pool across ALL 14 sports (NBA, Euroliga, NFL, NHL, NCAAB/W, NCAAF, Tenis, Béisbol/LMP, MMA, Rugby, Voleibol, Lacrosse + Top 23 Fútbol)
-  await runPool(directLeagues, 10, async (league) => {
+  // WAVE 1: Controlled 6-worker pool across ALL 14 sports (gentle concurrency prevents ESPN CDN burst throttling!)
+  await runPool(directLeagues, 6, async (league) => {
     const injMap = injBySport[league.sport] || new Map();
 
     if (league.sport === 'euroleague') {

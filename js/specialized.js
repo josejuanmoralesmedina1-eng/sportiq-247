@@ -41,8 +41,8 @@ async function fetchJsonDirectOrProxy(url, preferProxy = false, timeoutMs = 8500
     if (isLocalServer()) {
       return await tryFetch(APP_CONFIG.proxyBase + encodeURIComponent(url));
     }
-    if (location.protocol !== 'file:') {
-      return await tryFetch(`https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`);
+    if (location.protocol === 'https:' && /^https:\/\/site(\.web)?\.api\.espn\.com\//.test(url) && !location.hostname.endsWith('netlify.app')) {
+      return await tryFetch(`/api/espn?url=${encodeURIComponent(url)}`);
     }
     throw new Error('fetch_failed');
   }

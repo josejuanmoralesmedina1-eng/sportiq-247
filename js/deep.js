@@ -60,6 +60,9 @@ async function fetchJsonSmart(url, useProxyFirst = false, timeoutMs = 11000) {
     if (isLocalServer()) {
       return await tryUrl(proxied);
     }
+    if (location.protocol === 'https:' && /^https:\/\/site(\.web)?\.api\.espn\.com\//.test(url) && !location.hostname.endsWith('netlify.app')) {
+      return await tryUrl(`/api/espn?url=${encodeURIComponent(url)}`);
+    }
     throw err;
   }
 }

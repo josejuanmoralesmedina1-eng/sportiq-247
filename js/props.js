@@ -34,6 +34,9 @@ async function fetchGamelogJson(url, timeoutMs = 8000) {
     if (isLocalServer()) {
       return await tryFetch(APP_CONFIG.proxyBase + encodeURIComponent(url));
     }
+    if (location.protocol === 'https:' && /^https:\/\/site(\.web)?\.api\.espn\.com\//.test(url) && !location.hostname.endsWith('netlify.app')) {
+      return await tryFetch(`/api/espn?url=${encodeURIComponent(url)}`);
+    }
     throw new Error('gamelog_unavailable');
   }
 }
