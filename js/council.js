@@ -16,8 +16,8 @@ import { clampProb, normalCDF, probToLogit, logitToProb, studentTCDF } from './m
 export const QUANT_PRO_CONFIG = {
   paywallEnabled: false, // Futuro: cambiar a true para activar muro de pago PRO
   proTierActive: true,
-  planName: 'SportIQ Quant Council PRO',
-  version: 'v20-quantum-council',
+  planName: 'SportIQ Análisis Avanzado',
+  version: 'v22-core',
 };
 
 const WEIGHTS_STORAGE_KEY = 'sportiq247_council_weights_v1';
@@ -71,124 +71,124 @@ export function resetUserModelSliders() {
 // =========================================================================
 export const SPORT_COUNCIL_ROSTER = {
   soccer: [
-    { id: 'bayes_market', name: 'Fútbol-IA 1: Mercado 1X2 & Shin', icon: '📡', role: 'De-Vig 3 vías + KL/JSD + Riesgo Empate' },
-    { id: 'ratings', name: 'Fútbol-IA 2: Glicko-2 & Pi-Rating', icon: '🏆', role: 'Fuerza Local/Visita Asimétrica + RD' },
-    { id: 'scoring', name: 'Fútbol-IA 3: Dixon-Coles & Skellam', icon: '⚽', role: 'Bessel Skellam + COM-Poisson + ZIP 0-0 + NHPP' },
-    { id: 'timeseries', name: 'Fútbol-IA 4: Kalman & Rachas 10J', icon: '📈', role: 'Filtro Kalman xGD + CUSUM + Volatilidad GARCH' },
-    { id: 'montecarlo', name: 'Fútbol-IA 5: Sim 10k Goles & 1T/2T', icon: '🎲', role: '10,000 escenarios Antithetic + Remontada 2T' },
-    { id: 'context_phys', name: 'Fútbol-IA 6: Árbitro, Clima & Altitud', icon: '🌧️', role: 'Perfil Árbitro (Tarjetas) + Lluvia/Viento + Bajas' },
-    { id: 'nlp_forums', name: 'Fútbol-IA 7: Prensa, XI & Vestidor', icon: '📰', role: 'Foros r/soccer + ESPN News + Rotación' },
-    { id: 'sharp_anom', name: 'Fútbol-IA 8: Ballenas & Steam 90\'', icon: '🐋', role: 'Polymarket Ballenas + RLM + Pinnacle' },
-    { id: 'memory_auto', name: 'Fútbol-IA 9: Memoria Empates & Upsets', icon: '🧬', role: 'Autopsias históricas por liga de fútbol' },
-    { id: 'tenth_man', name: 'Fútbol-IA 10: EL DÉCIMO HOMBRE', icon: '🔴', role: 'Detector Obligatorio de Empate / Trampa 0-0' },
+    { id: 'bayes_market', name: '1. Lectura de Mercado', icon: '📡', role: 'Probabilidad implícita y riesgo de empate' },
+    { id: 'ratings', name: '2. Nivel Local / Visita', icon: '🏆', role: 'Fuerza relativa y margen de incertidumbre' },
+    { id: 'scoring', name: '3. Proyección de Goles', icon: '⚽', role: 'Distribución de goles y peligro por tramo' },
+    { id: 'timeseries', name: '4. Forma Reciente (10J)', icon: '📈', role: 'Tendencia de resultados y estabilidad' },
+    { id: 'montecarlo', name: '5. Escenarios de Partido', icon: '🎲', role: 'Probabilidad de victoria y remontada' },
+    { id: 'context_phys', name: '6. Árbitro, Clima y Sede', icon: '🌧️', role: 'Condiciones de cancha, tarjetas y bajas' },
+    { id: 'nlp_forums', name: '7. Noticias y Alineación', icon: '📰', role: 'Reportes de prensa y rotaciones' },
+    { id: 'sharp_anom', name: '8. Flujo de Mercado', icon: '📈', role: 'Movimientos relevantes de línea' },
+    { id: 'memory_auto', name: '9. Historial de Liga', icon: '📊', role: 'Patrones recientes de la competición' },
+    { id: 'tenth_man', name: '10. Control de Riesgo', icon: '🛡️', role: 'Detector de empate y trampas ocultas' },
   ],
   nba: [
-    { id: 'bayes_market', name: 'NBA-IA 1: Sharp Spread & De-Vig', icon: '📡', role: 'Pinnacle/Mercado NBA + Divergencia KL' },
-    { id: 'ratings', name: 'NBA-IA 2: Glicko-2 & TrueSkill NBA', icon: '🏆', role: 'Net Rating + Incertidumbre RD por conferencia' },
-    { id: 'scoring', name: 'NBA-IA 3: Pace & Four Factors', icon: '🏀', role: 'eFG%, TOV%, ORB%, FTr + Student-t (df=7)' },
-    { id: 'timeseries', name: 'NBA-IA 4: Kalman Forma & GARCH', icon: '📈', role: 'Tendencia Holt-Winters + Rachas CUSUM' },
-    { id: 'montecarlo', name: 'NBA-IA 5: Sim 10k Posesiones & PA', icon: '🎲', role: '10,000 escenarios + Blowout / Garbage Time' },
-    { id: 'context_phys', name: 'NBA-IA 6: Fatiga B2B, Viaje & Árbitros', icon: '✈️', role: 'Back-to-Back + Altitud Denver/Utah + Bajas Estrellas' },
-    { id: 'nlp_forums', name: 'NBA-IA 7: Insiders & Foros r/nba', icon: '📰', role: 'Load Management, Dudas GTD y Vestidor' },
-    { id: 'sharp_anom', name: 'NBA-IA 8: Dinero Profesional NBA', icon: '🐋', role: 'Ballenas Polymarket + RLM + Steam NBA' },
-    { id: 'memory_auto', name: 'NBA-IA 9: Memoria Upsets Favoritos', icon: '🧬', role: 'Autopsias históricas NBA (Backtest 71.2%)' },
-    { id: 'tenth_man', name: 'NBA-IA 10: EL DÉCIMO HOMBRE', icon: '🔴', role: 'Detector de Trampa B2B / Descanso / Cold 3PT' },
+    { id: 'bayes_market', name: '1. Lectura de Mercado', icon: '📡', role: 'Consenso de cuotas y margen esperado' },
+    { id: 'ratings', name: '2. Nivel Competitivo', icon: '🏆', role: 'Eficiencia neta y solidez de récord' },
+    { id: 'scoring', name: '3. Ritmo y Eficiencia', icon: '🏀', role: 'Volumen ofensivo, tiros y rebotes' },
+    { id: 'timeseries', name: '4. Forma y Estabilidad', icon: '📈', role: 'Tendencia reciente y consistencia' },
+    { id: 'montecarlo', name: '5. Escenarios de Partido', icon: '🎲', role: 'Proyección de cierre y margen' },
+    { id: 'context_phys', name: '6. Fatiga, Viaje y Bajas', icon: '✈️', role: 'Back-to-Back, altitud y lesiones clave' },
+    { id: 'nlp_forums', name: '7. Reportes de Vestidor', icon: '📰', role: 'Disponibilidad, descansos y noticias' },
+    { id: 'sharp_anom', name: '8. Flujo de Mercado', icon: '📈', role: 'Movimientos fuertes de línea' },
+    { id: 'memory_auto', name: '9. Historial NBA', icon: '📊', role: 'Rendimiento histórico de favoritos' },
+    { id: 'tenth_man', name: '10. Control de Riesgo', icon: '🛡️', role: 'Detector de trampa B2B y sorpresas' },
   ],
   ncaab: [
-    { id: 'bayes_market', name: 'NCAAB-IA 1: Línea Mercado Colegial', icon: '📡', role: 'De-Vig Shin + Divergencia KL Colegial' },
-    { id: 'ratings', name: 'NCAAB-IA 2: Eficiencia KenPom/Glicko', icon: '🎓', role: 'Fuerza calendario (SOS) + TrueSkill D1' },
-    { id: 'scoring', name: 'NCAAB-IA 3: Ritmo Tempo & Triples', icon: '🏀', role: 'Dependencia 3PA + Student-t 40 min' },
-    { id: 'timeseries', name: 'NCAAB-IA 4: Kalman & Racha Conferencia', icon: '📈', role: 'Holt-Winters + Desplome CUSUM' },
-    { id: 'montecarlo', name: 'NCAAB-IA 5: Sim 10k + Localía Campus', icon: '🎲', role: '10,000 escenarios + Ventaja Campus (+3.5 pts)' },
-    { id: 'context_phys', name: 'NCAAB-IA 6: Viaje, Altitud & Rotación', icon: '✈️', role: 'Cancha hostil + Rotación corta + Lesiones' },
-    { id: 'nlp_forums', name: 'NCAAB-IA 7: Foros r/CollegeBasketball', icon: '📰', role: 'Noticias locales de campus y suspensiones' },
-    { id: 'sharp_anom', name: 'NCAAB-IA 8: Steam & Sharp Colegial', icon: '🐋', role: 'Movimientos bruscos de línea en D1' },
-    { id: 'memory_auto', name: 'NCAAB-IA 9: Memoria Backtest (82%)', icon: '🧬', role: 'Historial colegial y regresiones a la media' },
-    { id: 'tenth_man', name: 'NCAAB-IA 10: EL DÉCIMO HOMBRE', icon: '🔴', role: 'Detector de Cinderellas / Trampa Visitante' },
+    { id: 'bayes_market', name: '1. Lectura de Mercado', icon: '📡', role: 'Consenso colegial y margen esperado' },
+    { id: 'ratings', name: '2. Nivel y Calendario', icon: '🎓', role: 'Fuerza de rivales y consistencia D1' },
+    { id: 'scoring', name: '3. Ritmo y Triples', icon: '🏀', role: 'Eficiencia anotadora en 40 minutos' },
+    { id: 'timeseries', name: '4. Racha de Conferencia', icon: '📈', role: 'Tendencia reciente y altibajos' },
+    { id: 'montecarlo', name: '5. Escenarios y Localía', icon: '🎲', role: 'Impacto de cancha local universitaria' },
+    { id: 'context_phys', name: '6. Viaje y Rotación', icon: '✈️', role: 'Cancha hostil, viajes y bajas' },
+    { id: 'nlp_forums', name: '7. Noticias de Campus', icon: '📰', role: 'Suspensiones y lesiones de último minuto' },
+    { id: 'sharp_anom', name: '8. Flujo de Mercado', icon: '📈', role: 'Movimientos bruscos de cuota' },
+    { id: 'memory_auto', name: '9. Historial NCAAB', icon: '📊', role: 'Comportamiento histórico colegial' },
+    { id: 'tenth_man', name: '10. Control de Riesgo', icon: '🛡️', role: 'Detector de sorpresas universitarias' },
   ],
   ncaaw: [
-    { id: 'bayes_market', name: 'NCAAW-IA 1: Mercado Femenil D1', icon: '📡', role: 'De-Vig Shin + Consenso NCAAW' },
-    { id: 'ratings', name: 'NCAAW-IA 2: Glicko-2 & Brecha Talento', icon: '🏆', role: 'TrueSkill + Brecha Top-25 vs Media' },
-    { id: 'scoring', name: 'NCAAW-IA 3: Eficiencia & Ritmo 4Q', icon: '🏀', role: 'Student-t + Margen ofensivo/defensivo' },
-    { id: 'timeseries', name: 'NCAAW-IA 4: Kalman & Estabilidad', icon: '📈', role: 'Filtro Kalman + Volatilidad GARCH' },
-    { id: 'montecarlo', name: 'NCAAW-IA 5: Sim 10k Antithetic', icon: '🎲', role: '10,000 escenarios + CVaR 95%' },
-    { id: 'context_phys', name: 'NCAAW-IA 6: Localía & Fatiga Viaje', icon: '🏟️', role: 'Ventaja local fuerte + Bajas clave' },
-    { id: 'nlp_forums', name: 'NCAAW-IA 7: Prensa & r/NCAAW', icon: '📰', role: 'Reportes de disponibilidad y lesiones' },
-    { id: 'sharp_anom', name: 'NCAAW-IA 8: Anomalías de Línea', icon: '🐋', role: 'RLM + Discrepancias de cuota' },
-    { id: 'memory_auto', name: 'NCAAW-IA 9: Memoria Histórica NCAAW', icon: '🧬', role: 'Autopsias de partidos femeniles D1' },
-    { id: 'tenth_man', name: 'NCAAW-IA 10: EL DÉCIMO HOMBRE', icon: '🔴', role: 'Auditor Obligatorio de Sorpresas Femenil' },
+    { id: 'bayes_market', name: '1. Lectura de Mercado', icon: '📡', role: 'Consenso de cuotas femenil D1' },
+    { id: 'ratings', name: '2. Brecha de Nivel', icon: '🏆', role: 'Diferencia de talento y consistencia' },
+    { id: 'scoring', name: '3. Eficiencia Anotadora', icon: '🏀', role: 'Margen ofensivo y defensivo' },
+    { id: 'timeseries', name: '4. Estabilidad Reciente', icon: '📈', role: 'Tendencia y variabilidad de marcadores' },
+    { id: 'montecarlo', name: '5. Escenarios de Partido', icon: '🎲', role: 'Proyección de cierre y margen' },
+    { id: 'context_phys', name: '6. Localía y Bajas', icon: '🏟️', role: 'Ventaja local y disponibilidad clave' },
+    { id: 'nlp_forums', name: '7. Reportes de Equipo', icon: '📰', role: 'Noticias de lesiones y rotación' },
+    { id: 'sharp_anom', name: '8. Flujo de Mercado', icon: '📈', role: 'Cambios relevantes en la línea' },
+    { id: 'memory_auto', name: '9. Historial NCAAW', icon: '📊', role: 'Tendencia histórica de la liga' },
+    { id: 'tenth_man', name: '10. Control de Riesgo', icon: '🛡️', role: 'Auditor de riesgo de sorpresa' },
   ],
   nfl: [
-    { id: 'bayes_market', name: 'NFL-IA 1: Sharp Line & Números Clave', icon: '📡', role: 'De-Vig Pinnacle + Números clave (3, 7)' },
-    { id: 'ratings', name: 'NFL-IA 2: Glicko-2 & TrueSkill NFL', icon: '🏆', role: 'Fuerza de Roster + RD incertidumbre' },
-    { id: 'scoring', name: 'NFL-IA 3: EPA, DVOA & Zona Roja', icon: '🏈', role: 'Eficiencia pase/carrera + Student-t NFL' },
-    { id: 'timeseries', name: 'NFL-IA 4: Kalman Semanal & CUSUM', icon: '📈', role: 'Forma reciente + Desplomes de ofensiva' },
-    { id: 'montecarlo', name: 'NFL-IA 5: Sim 10k Drives & Remontada', icon: '🎲', role: '10,000 escenarios + Turnovers + CVaR' },
-    { id: 'context_phys', name: 'NFL-IA 6: Viento, Domo, QB & Árbitros', icon: '💨', role: 'Viento ≥24km/h + Domo + Bajas QB/OL' },
-    { id: 'nlp_forums', name: 'NFL-IA 7: Insiders & r/nfl', icon: '📰', role: 'Reportes de prácticas (DNP/Limited) y prensa' },
-    { id: 'sharp_anom', name: 'NFL-IA 8: Ballenas & RLM Dominical', icon: '🐋', role: 'Polymarket Ballenas + Dinero Sharp NFL' },
-    { id: 'memory_auto', name: 'NFL-IA 9: Memoria Backtest (84.2%)', icon: '🧬', role: 'Historial NFL y duelos divisionales' },
-    { id: 'tenth_man', name: 'NFL-IA 10: EL DÉCIMO HOMBRE', icon: '🔴', role: 'Detector de Trampa Divisional / Clima / Turnovers' },
+    { id: 'bayes_market', name: '1. Lectura de Mercado', icon: '📡', role: 'Líneas clave y consenso de cuotas' },
+    { id: 'ratings', name: '2. Fuerza de Roster', icon: '🏆', role: 'Nivel real y margen de incertidumbre' },
+    { id: 'scoring', name: '3. Eficiencia Ofensiva', icon: '🏈', role: 'Producción por serie y zona roja' },
+    { id: 'timeseries', name: '4. Forma Semanal', icon: '📈', role: 'Evolución reciente semana a semana' },
+    { id: 'montecarlo', name: '5. Escenarios de Partido', icon: '🎲', role: 'Proyección de cierre y remontadas' },
+    { id: 'context_phys', name: '6. Clima, Viento y QB', icon: '💨', role: 'Viento, domo y bajas clave' },
+    { id: 'nlp_forums', name: '7. Reporte de Prácticas', icon: '📰', role: 'Estado físico de titulares' },
+    { id: 'sharp_anom', name: '8. Flujo de Mercado', icon: '📈', role: 'Movimiento fuerte de línea' },
+    { id: 'memory_auto', name: '9. Historial NFL', icon: '📊', role: 'Rendimiento en duelos previos' },
+    { id: 'tenth_man', name: '10. Control de Riesgo', icon: '🛡️', role: 'Detector de trampa divisional y clima' },
   ],
   ncaaf: [
-    { id: 'bayes_market', name: 'NCAAF-IA 1: Mercado Bowls & CFP', icon: '📡', role: 'De-Vig Shin + Movimiento Sharp' },
-    { id: 'ratings', name: 'NCAAF-IA 2: SP+ / Glicko-2 Colegial', icon: '🏆', role: 'Brecha de conferencias + TrueSkill' },
-    { id: 'scoring', name: 'NCAAF-IA 3: Explosividad & Drives', icon: '🏈', role: 'Student-t alta varianza (SD 15.2)' },
-    { id: 'timeseries', name: 'NCAAF-IA 4: Kalman & Rachas', icon: '📈', role: 'Tendencia ofensiva + CUSUM' },
-    { id: 'montecarlo', name: 'NCAAF-IA 5: Sim 10k Antithetic', icon: '🎲', role: '10,000 escenarios + Blowout/Upset' },
-    { id: 'context_phys', name: 'NCAAF-IA 6: Opt-Outs, Portal & Clima', icon: '🌪️', role: 'Bajas por Draft/Portal + Clima sede' },
-    { id: 'nlp_forums', name: 'NCAAF-IA 7: Foros r/CFB & Prensa', icon: '📰', role: 'Rumor de titulares ausentes en Bowls' },
-    { id: 'sharp_anom', name: 'NCAAF-IA 8: Steam & Dinero Fuerte', icon: '🐋', role: 'RLM fuerte por noticias de opt-outs' },
-    { id: 'memory_auto', name: 'NCAAF-IA 9: Memoria Colegial FB', icon: '🧬', role: 'Autopsias históricas de Bowls/CFP' },
-    { id: 'tenth_man', name: 'NCAAF-IA 10: EL DÉCIMO HOMBRE', icon: '🔴', role: 'Detector de Motivación Baja / Opt-Outs' },
+    { id: 'bayes_market', name: '1. Lectura de Mercado', icon: '📡', role: 'Consenso de cuotas colegial' },
+    { id: 'ratings', name: '2. Fuerza de Conferencia', icon: '🏆', role: 'Brecha de nivel entre programas' },
+    { id: 'scoring', name: '3. Explosividad Ofensiva', icon: '🏈', role: 'Producción anotadora y varianza' },
+    { id: 'timeseries', name: '4. Tendencia Reciente', icon: '📈', role: 'Ritmo de cierre de temporada' },
+    { id: 'montecarlo', name: '5. Escenarios de Partido', icon: '🎲', role: 'Proyección de margen y sorpresas' },
+    { id: 'context_phys', name: '6. Bajas y Clima', icon: '🌪️', role: 'Ausencias importantes y clima de sede' },
+    { id: 'nlp_forums', name: '7. Noticias de Programa', icon: '📰', role: 'Reportes de titulares ausentes' },
+    { id: 'sharp_anom', name: '8. Flujo de Mercado', icon: '📈', role: 'Ajustes de línea por noticias' },
+    { id: 'memory_auto', name: '9. Historial NCAAF', icon: '📊', role: 'Resultados previos en partidos similares' },
+    { id: 'tenth_man', name: '10. Control de Riesgo', icon: '🛡️', role: 'Detector de bajas y motivación' },
   ],
   nhl: [
-    { id: 'bayes_market', name: 'NHL-IA 1: Mercado 60\' vs OT/SO', icon: '📡', role: 'De-Vig Shin + Consenso Hockey' },
-    { id: 'ratings', name: 'NHL-IA 2: Glicko-2 & TrueSkill Hielo', icon: '🏆', role: 'Fuerza real ajustada + RD' },
-    { id: 'scoring', name: 'NHL-IA 3: xG Hockey, Corsi & Skellam', icon: '🏒', role: 'Poisson/Skellam Goles + Riesgo OT' },
-    { id: 'timeseries', name: 'NHL-IA 4: Kalman & Rachas Portería', icon: '📈', role: 'Filtro Kalman + Volatilidad GARCH' },
-    { id: 'montecarlo', name: 'NHL-IA 5: Sim 10k 3 Periodos + OT', icon: '🎲', role: '10,000 escenarios + Prob. Tiempo Extra' },
-    { id: 'context_phys', name: 'NHL-IA 6: Portero Titular & Fatiga B2B', icon: '🥅', role: 'Goalie confirmado vs Backup + Viaje' },
-    { id: 'nlp_forums', name: 'NHL-IA 7: Foros r/hockey & Prensa', icon: '📰', role: 'Confirmación matutina de portero y líneas' },
-    { id: 'sharp_anom', name: 'NHL-IA 8: Ballenas & Steam NHL', icon: '🐋', role: 'Polymarket Ballenas + RLM Hockey' },
-    { id: 'memory_auto', name: 'NHL-IA 9: Memoria Backtest (69.3%)', icon: '🧬', role: 'Autopsias NHL (alta varianza de hielo)' },
-    { id: 'tenth_man', name: 'NHL-IA 10: EL DÉCIMO HOMBRE', icon: '🔴', role: 'Detector de Backup Goalie / Trampa OT' },
+    { id: 'bayes_market', name: '1. Lectura de Mercado', icon: '📡', role: 'Consenso 60 min y tiempo extra' },
+    { id: 'ratings', name: '2. Nivel en Hielo', icon: '🏆', role: 'Fuerza ajustada y consistencia' },
+    { id: 'scoring', name: '3. Proyección de Goles', icon: '🏒', role: 'Volumen de tiros y riesgo de prórroga' },
+    { id: 'timeseries', name: '4. Racha Reciente', icon: '📈', role: 'Tendencia ofensiva y de portería' },
+    { id: 'montecarlo', name: '5. Escenarios 3P + OT', icon: '🎲', role: 'Distribución de cierre y prórroga' },
+    { id: 'context_phys', name: '6. Portero y Fatiga B2B', icon: '🥅', role: 'Portero titular y carga de viaje' },
+    { id: 'nlp_forums', name: '7. Noticias de Alineación', icon: '📰', role: 'Confirmación de portero y bajas' },
+    { id: 'sharp_anom', name: '8. Flujo de Mercado', icon: '📈', role: 'Movimientos relevantes de cuota' },
+    { id: 'memory_auto', name: '9. Historial NHL', icon: '📊', role: 'Varianza histórica en hockey' },
+    { id: 'tenth_man', name: '10. Control de Riesgo', icon: '🛡️', role: 'Detector de portero suplente y OT' },
   ],
   tennis: [
-    { id: 'bayes_market', name: 'Tenis-IA 1: Mercado Sharp ATP/WTA', icon: '📡', role: 'De-Vig Shin + Divergencia KL' },
-    { id: 'ratings', name: 'Tenis-IA 2: Elo Superficie & Glicko-2', icon: '🎾', role: 'Rating Dura/Arcilla/Hierba + RD' },
-    { id: 'scoring', name: 'Tenis-IA 3: Markov Hold/Break & Sets', icon: '🎯', role: 'Cadena Markov Punto→Juego→Set→Partido' },
-    { id: 'timeseries', name: 'Tenis-IA 4: Kalman Forma Torneo', icon: '📈', role: 'Tendencia reciente + Desconexión CUSUM' },
-    { id: 'montecarlo', name: 'Tenis-IA 5: Sim 10k Sets & Tie-Break', icon: '🎲', role: '10,000 escenarios 2-0 vs 3 sets' },
-    { id: 'context_phys', name: 'Tenis-IA 6: Superficie, Altitud & Fatiga', icon: '☀️', role: 'CPI Pista, Calor/Viento, Minutos jugados, MTO' },
-    { id: 'nlp_forums', name: 'Tenis-IA 7: Foros r/tennis & Prensa', icon: '📰', role: 'Molestias físicas, retiros y motivación' },
-    { id: 'sharp_anom', name: 'Tenis-IA 8: Dinero Fuerte Tenis', icon: '🐋', role: 'Steam en mercados de tenis y ballenas' },
-    { id: 'memory_auto', name: 'Tenis-IA 9: Memoria H2H & Sorpresas', icon: '🧬', role: 'Autopsias históricas ATP/WTA' },
-    { id: 'tenth_man', name: 'Tenis-IA 10: EL DÉCIMO HOMBRE', icon: '🔴', role: 'Detector de Resaca de Título / Tanking / Lesión' },
+    { id: 'bayes_market', name: '1. Lectura de Mercado', icon: '📡', role: 'Consenso de cuotas del circuito' },
+    { id: 'ratings', name: '2. Nivel en Superficie', icon: '🎾', role: 'Rendimiento en dura, arcilla o hierba' },
+    { id: 'scoring', name: '3. Saque y Devolución', icon: '🎯', role: 'Proyección de quiebres y sets' },
+    { id: 'timeseries', name: '4. Forma en Torneo', icon: '📈', role: 'Tendencia y solidez reciente' },
+    { id: 'montecarlo', name: '5. Escenarios de Sets', icon: '🎲', role: 'Probabilidad en 2 vs 3 sets y tie-break' },
+    { id: 'context_phys', name: '6. Pista, Clima y Carga', icon: '☀️', role: 'Altitud, viento, calor y desgaste' },
+    { id: 'nlp_forums', name: '7. Reportes Físicos', icon: '📰', role: 'Molestias, retiros y motivación' },
+    { id: 'sharp_anom', name: '8. Flujo de Mercado', icon: '📈', role: 'Movimiento de línea pre-partido' },
+    { id: 'memory_auto', name: '9. Historial Tenis', icon: '📊', role: 'Patrones históricos y cruces' },
+    { id: 'tenth_man', name: '10. Control de Riesgo', icon: '🛡️', role: 'Detector de desgaste y desconexiones' },
   ],
   mlb: [
-    { id: 'bayes_market', name: 'MLB-IA 1: Mercado Moneyline & RL', icon: '📡', role: 'De-Vig Shin + Consenso Béisbol' },
-    { id: 'ratings', name: 'MLB-IA 2: Pythagorean & Glicko-2', icon: '⚾', role: 'Expectativa Pitagórica + TrueSkill' },
-    { id: 'scoring', name: 'MLB-IA 3: Pitcher (FIP/WHIP) & wOBA', icon: '🎯', role: 'Matchup Pitcher vs Bateo + Poisson Carreras' },
-    { id: 'timeseries', name: 'MLB-IA 4: Kalman Ofensiva & Rachas', icon: '📈', role: 'Tendencia últimos 10 juegos + CUSUM' },
-    { id: 'montecarlo', name: 'MLB-IA 5: Sim 10k 9 Innings', icon: '🎲', role: '10,000 escenarios + Run Line ±1.5' },
-    { id: 'context_phys', name: 'MLB-IA 6: Viento Estadio & Bullpen', icon: '💨', role: 'Dirección viento, altitud Coors y fatiga bullpen' },
-    { id: 'nlp_forums', name: 'MLB-IA 7: Foros r/baseball & Lineups', icon: '📰', role: 'Alineaciones oficiales y descanso de bateadores' },
-    { id: 'sharp_anom', name: 'MLB-IA 8: Sharp Money MLB', icon: '🐋', role: 'RLM en béisbol y ballenas Polymarket' },
-    { id: 'memory_auto', name: 'MLB-IA 9: Memoria Upsets Béisbol', icon: '🧬', role: 'Autopsias históricas de favoritos MLB' },
-    { id: 'tenth_man', name: 'MLB-IA 10: EL DÉCIMO HOMBRE', icon: '🔴', role: 'Detector de Bullpen Quemado / Trampa Pitcher' },
+    { id: 'bayes_market', name: '1. Lectura de Mercado', icon: '📡', role: 'Consenso de cuotas de béisbol' },
+    { id: 'ratings', name: '2. Nivel de Equipo', icon: '⚾', role: 'Fuerza de récord y diferencial' },
+    { id: 'scoring', name: '3. Pitcheo y Bateo', icon: '🎯', role: 'Proyección de carreras y abridores' },
+    { id: 'timeseries', name: '4. Forma Ofensiva', icon: '📈', role: 'Tendencia de los últimos 10 juegos' },
+    { id: 'montecarlo', name: '5. Escenarios 9 Entradas', icon: '🎲', role: 'Proyección de marcador y margen' },
+    { id: 'context_phys', name: '6. Estadio, Viento y Bullpen', icon: '💨', role: 'Viento, altitud y fatiga de relevo' },
+    { id: 'nlp_forums', name: '7. Alineaciones del Día', icon: '📰', role: 'Confirmación de abridores y descansos' },
+    { id: 'sharp_anom', name: '8. Flujo de Mercado', icon: '📈', role: 'Movimientos de cuota relevantes' },
+    { id: 'memory_auto', name: '9. Historial MLB', icon: '📊', role: 'Varianza histórica en béisbol' },
+    { id: 'tenth_man', name: '10. Control de Riesgo', icon: '🛡️', role: 'Detector de bullpen desgastado' },
   ],
   ufc: [
-    { id: 'bayes_market', name: 'UFC-IA 1: Mercado Sharp Combate', icon: '📡', role: 'De-Vig Shin + Movimiento de Cierre' },
-    { id: 'ratings', name: 'UFC-IA 2: Elo Fighter & Glicko-2', icon: '🥊', role: 'Nivel de oposición + RD inactividad' },
-    { id: 'scoring', name: 'UFC-IA 3: Supervivencia KO/Sub/Dec', icon: '🎯', role: 'Hazard de finalización round por round' },
-    { id: 'timeseries', name: 'UFC-IA 4: Curva Edad & Declive', icon: '📈', role: 'Tendencia peleas recientes + CUSUM' },
-    { id: 'montecarlo', name: 'UFC-IA 5: Sim 10k Rounds', icon: '🎲', role: '10,000 escenarios KO / Sumisión / Jueces' },
-    { id: 'context_phys', name: 'UFC-IA 6: Alcance, Estilo & Corte Peso', icon: '⚖️', role: 'Striker vs Grappler + Pesaje + Altitud' },
-    { id: 'nlp_forums', name: 'UFC-IA 7: Foros r/MMA & Pesaje', icon: '📰', role: 'Rumores de campamento, lesiones y corte malo' },
-    { id: 'sharp_anom', name: 'UFC-IA 8: Dinero Profesional Fight', icon: '🐋', role: 'Steam tardío tras pesaje y ballenas' },
-    { id: 'memory_auto', name: 'UFC-IA 9: Memoria Sorpresas UFC', icon: '🧬', role: 'Autopsias de favoritos caídos por KO' },
-    { id: 'tenth_man', name: 'UFC-IA 10: EL DÉCIMO HOMBRE', icon: '🔴', role: 'Detector de Quijada Frágil / Lucky Punch / Robo' },
+    { id: 'bayes_market', name: '1. Lectura de Mercado', icon: '📡', role: 'Consenso de cuotas del combate' },
+    { id: 'ratings', name: '2. Nivel de Oposición', icon: '🥊', role: 'Calidad de rivales y actividad' },
+    { id: 'scoring', name: '3. Vía de Victoria', icon: '🎯', role: 'Proyección de finalización o decisión' },
+    { id: 'timeseries', name: '4. Momento Reciente', icon: '📈', role: 'Rachas y trayectoria actual' },
+    { id: 'montecarlo', name: '5. Escenarios por Round', icon: '🎲', role: 'Distribución de resultado final' },
+    { id: 'context_phys', name: '6. Estilo y Pesaje', icon: '⚖️', role: 'Alcance, estilo y corte de peso' },
+    { id: 'nlp_forums', name: '7. Noticias de Campamento', icon: '📰', role: 'Reportes previos al combate' },
+    { id: 'sharp_anom', name: '8. Flujo de Mercado', icon: '📈', role: 'Movimiento tardío tras pesaje' },
+    { id: 'memory_auto', name: '9. Historial Combates', icon: '📊', role: 'Comportamiento de favoritos en MMA' },
+    { id: 'tenth_man', name: '10. Control de Riesgo', icon: '🛡️', role: 'Detector de riesgo de sorpresa' },
   ],
 };
 
@@ -725,7 +725,7 @@ export function evaluateTenthManCouncil(match, { buzzIntel = null, moneyFlowInte
     id: 'bayes_market',
     probPct: +(p1 * 100).toFixed(1),
     vote: p1 >= 0.58 ? 'SÍ' : p1 >= 0.52 ? 'CAUTELA' : 'NO',
-    reason: `Mercado libre de vig ${(mktFavProb * 100).toFixed(1)}% · Divergencia KL=${info.klBits} bits · JSD=${info.jsdDist}`,
+    reason: `Cuota justa de mercado ${(mktFavProb * 100).toFixed(1)}% · Brecha modelo vs mercado: ${(Math.abs(baseFavProb - mktFavProb) * 100).toFixed(1)}%`,
   };
 
   // 2) IA-2: Glicko-2 + TrueSkill + Bradley-Terry
@@ -737,7 +737,7 @@ export function evaluateTenthManCouncil(match, { buzzIntel = null, moneyFlowInte
     id: 'ratings',
     probPct: +(p2 * 100).toFixed(1),
     vote: p2 >= 0.58 ? 'SÍ' : p2 >= 0.52 ? 'CAUTELA' : 'NO',
-    reason: `Glicko-2 ${( (favIsHome ? rts.glicko2ProbHome : 1 - rts.glicko2ProbHome) * 100 ).toFixed(1)}% · TrueSkill ${( (favIsHome ? rts.trueSkillProbHome : 1 - rts.trueSkillProbHome) * 100 ).toFixed(1)}% · RD ${rts.rdHome}/${rts.rdAway}`,
+    reason: `Rating estimado ${((favIsHome ? rts.fusedHomeProb : 1 - rts.fusedHomeProb) * 100).toFixed(1)}% · Incertidumbre de muestra: ${rts.ratingUncertainty >= 0.35 ? 'alta' : 'controlada'}`,
   };
 
   // 3) IA-3: Skellam + COM-Poisson + ZIP + NHPP (Fútbol/NHL) ó Student-t/Four Factors/EPA (NBA/NFL/NCAA)
@@ -752,13 +752,13 @@ export function evaluateTenthManCouncil(match, { buzzIntel = null, moneyFlowInte
     const comOv25 = comPoissonOverProb(a.poisson.expectedTotal, 2.5, 0.94);
     const skFav = favIsHome ? skellamData.homeWin : skellamData.awayWin;
     p3 = clampProb(skFav * 0.55 + baseFavProb * 0.45, 0.1, 0.94);
-    ia3Reason = `Skellam exacto ${(skFav * 100).toFixed(1)}% (Δ=${skellamData.expectedDiff}) · COM-Poisson +2.5: ${(comOv25 * 100).toFixed(1)}% · ZIP 0-0: ${(zip0 * 100).toFixed(1)}%`;
+    ia3Reason = `Proyección de victoria ${(skFav * 100).toFixed(1)}% (dif. goles ${skellamData.expectedDiff}) · +2.5 goles: ${(comOv25 * 100).toFixed(1)}% · Riesgo 0-0: ${(zip0 * 100).toFixed(1)}%`;
   } else {
     const spread = typeof match.odds?.spread === 'number' ? Math.abs(match.odds.spread) : null;
     const sdSp = sport === 'nba' ? 12.1 : sport === 'nfl' ? 13.6 : sport === 'nhl' ? 1.9 : 11.4;
     const stP = spread ? clampProb(1 - studentTCDF(-spread / sdSp, 7), 0.15, 0.95) : baseFavProb;
     p3 = clampProb(stP * 0.5 + baseFavProb * 0.5, 0.1, 0.95);
-    ia3Reason = `Student-t (df=7) ${(stP * 100).toFixed(1)}% · Pace/Eficiencia proyectada ${a.smartTotal?.projected ?? 'N/D'}`;
+    ia3Reason = `Proyección por margen ${(stP * 100).toFixed(1)}% · Total proyectado ${a.smartTotal?.projected ?? 'N/D'}`;
   }
   const ia3 = {
     id: 'scoring',
@@ -782,8 +782,8 @@ export function evaluateTenthManCouncil(match, { buzzIntel = null, moneyFlowInte
     probPct: +(p4 * 100).toFixed(1),
     vote: p4 >= 0.58 ? 'SÍ' : p4 >= 0.52 ? 'CAUTELA' : 'NO',
     reason: favTs.hasData
-      ? `Kalman=${favTs.kalmanLevel} · Holt-Winters tend=${favTs.hwTrend >= 0 ? '+' : ''}${favTs.hwTrend} · GARCH vol=${favTs.garchVol}x · ${favTs.regimeAlert}`
-      : `Sin serie larga de márgenes aún · Volatilidad base 1.0x`,
+      ? `Nivel reciente ${favTs.kalmanLevel} · Tendencia ${favTs.hwTrend >= 0 ? '+' : ''}${favTs.hwTrend} · Estabilidad ${favTs.garchVol >= 1.2 ? 'volátil' : 'estable'}`
+      : `Sin serie larga de márgenes aún · Estabilidad normal`,
   };
 
   // 5) IA-5: Monte Carlo 10,000 con Antithetic Variates + CVaR 95%
@@ -794,7 +794,7 @@ export function evaluateTenthManCouncil(match, { buzzIntel = null, moneyFlowInte
     id: 'montecarlo',
     probPct: mc10k.favWinPct,
     vote: p5 >= 0.58 ? 'SÍ' : p5 >= 0.52 ? 'CAUTELA' : 'NO',
-    reason: `10,000 sim Antithetic: gana ${mc10k.favWinPct}% · Sorpresa ${mc10k.upsetPct}% · Remonta si cae al descanso: ${mc10k.comebackIfDownAtHalfPct}% · CVaR95=${mc10k.cvar95Margin}`,
+    reason: `Escenario favorable ${mc10k.favWinPct}% · Riesgo de sorpresa ${mc10k.upsetPct}% · Remontada si cae al descanso: ${mc10k.comebackIfDownAtHalfPct}%`,
   };
 
   // 6) IA-6: Física, Clima, Altitud, Fatiga B2B y Lesiones
@@ -849,10 +849,10 @@ export function evaluateTenthManCouncil(match, { buzzIntel = null, moneyFlowInte
   if (moneyFlowIntel && moneyFlowIntel.matched) {
     if (moneyFlowIntel.whalesAgreeFav === false) {
       sharpAdj -= 0.06;
-      sharpNotes.push(`🐋 Ballenas Polymarket en contra ($${moneyFlowIntel.whaleUsd?.toLocaleString() || 'N/D'})`);
+      sharpNotes.push(`🐋 Dinero fuerte en contra ($${moneyFlowIntel.whaleUsd?.toLocaleString() || 'N/D'})`);
     } else if (moneyFlowIntel.whalesAgreeFav === true) {
       sharpAdj += 0.035;
-      sharpNotes.push(`🐋 Ballenas Polymarket respaldan ($${moneyFlowIntel.whaleUsd?.toLocaleString() || 'N/D'})`);
+      sharpNotes.push(`🐋 Dinero fuerte respalda ($${moneyFlowIntel.whaleUsd?.toLocaleString() || 'N/D'})`);
     }
   }
   if (info.klBits >= 0.08 && baseFavProb > mktFavProb + 0.07) {
@@ -906,17 +906,17 @@ export function evaluateTenthManCouncil(match, { buzzIntel = null, moneyFlowInte
   if (favTs.hasData && favTs.cusumNeg >= 1.6) {
     collapseScore += 12;
     riskTags.push('cusum_desplome');
-    riskFactors.push(`Desplome reciente CUSUM (${favTs.cusumNeg}) — la tendencia oculta del favorito va a la baja.`);
+    riskFactors.push(`Bajada reciente de rendimiento — la tendencia del favorito viene a la baja.`);
   }
   if (favTs.hasData && favTs.garchVol >= 1.2) {
     collapseScore += 9;
     riskTags.push('alta_volatilidad_garch');
-    riskFactors.push(`Volatilidad GARCH alta (${favTs.garchVol}x) — equipo impredecible capaz de perder contra cualquiera.`);
+    riskFactors.push(`Alta irregularidad reciente — equipo impredecible capaz de tropezar ante rivales menores.`);
   }
   if (rts.ratingUncertainty >= 0.35) {
     collapseScore += 7;
     riskTags.push('incertidumbre_glicko_rd');
-    riskFactors.push(`Alta incertidumbre Glicko-2 (RD ${rts.rdHome}/${rts.rdAway}) — muestra corta, rating poco confiable.`);
+    riskFactors.push(`Muestra corta de partidos — menor certeza sobre el nivel real de ambos equipos.`);
   }
   if (favInj >= 2) {
     collapseScore += 8;
@@ -926,34 +926,34 @@ export function evaluateTenthManCouncil(match, { buzzIntel = null, moneyFlowInte
   if (a.scheduleIntel?.isBackToBackFav) {
     collapseScore += 10;
     riskTags.push('fatiga_b2b');
-    riskFactors.push('Fatiga Back-to-Back — el rendimiento cae en el cierre del partido.');
+    riskFactors.push('Fatiga Back-to-Back — el rendimiento suele caer en el cierre del partido.');
   }
   if (info.klBits >= 0.06 && baseFavProb > mktFavProb + 0.05) {
     collapseScore += 11;
     riskTags.push('trampa_divergencia_kl');
-    riskFactors.push(`Posible trampa: la IA infla al favorito +${((baseFavProb - mktFavProb) * 100).toFixed(1)}% por encima del mercado real (KL=${info.klBits}).`);
+    riskFactors.push(`Diferencia notable frente al mercado (+${((baseFavProb - mktFavProb) * 100).toFixed(1)}%) — revisar bajas o rotaciones de último minuto.`);
   }
   if (a.lineMove?.isReverseLineMove || moneyFlowIntel?.whalesAgreeFav === false) {
     collapseScore += 14;
     riskTags.push('dinero_inteligente_en_contra');
-    riskFactors.push('Dinero profesional / Ballenas en contra del favorito (señal RLM).');
+    riskFactors.push('Movimiento contrario en el flujo de mercado profesional.');
   }
   if (buzzIntel?.negativeFlags?.length) {
     collapseScore += 10;
     riskTags.push('alerta_prensa_foros');
-    riskFactors.push(`Ruido negativo en prensa/foros: ${buzzIntel.negativeFlags.slice(0, 2).join('; ')}`);
+    riskFactors.push(`Alertas detectadas en prensa y reportes previos: ${buzzIntel.negativeFlags.slice(0, 2).join('; ')}`);
   }
   if (sport === 'soccer' && skellamData && skellamData.draw >= 0.26) {
     collapseScore += 8;
     riskTags.push('riesgo_empate_skellam');
-    riskFactors.push(`Riesgo real de empate Skellam (${(skellamData.draw * 100).toFixed(1)}%) rompe un Money Line directo.`);
+    riskFactors.push(`Riesgo real de empate (${(skellamData.draw * 100).toFixed(1)}%) — considera Doble Oportunidad en vez de ganador directo.`);
   }
   if (mc10k.upsetPct >= 22) {
     riskTags.push('cola_upset_10k');
-    riskFactors.push(`En 10,000 simulaciones el favorito perdió ${mc10k.upsetPct}% de las veces (CVaR95 = ${mc10k.cvar95Margin}).`);
+    riskFactors.push(`Margen de sorpresa del ${mc10k.upsetPct}% en escenarios adversos de ejecución.`);
   }
   if (!riskFactors.length) {
-    riskFactors.push(`Aunque el consenso marca ${avg9.toFixed(1)}%, existe un ${mc10k.upsetPct}% de probabilidad de colapso por varianza natural y mala noche de ejecución.`);
+    riskFactors.push(`Aunque el panorama favorece al pick (${avg9.toFixed(1)}%), existe un ${mc10k.upsetPct}% de riesgo por varianza normal del juego.`);
   }
 
   collapseScore = Math.max(8, Math.min(72, +collapseScore.toFixed(1)));
@@ -1031,15 +1031,15 @@ export function evaluateTenthManCouncil(match, { buzzIntel = null, moneyFlowInte
 
   const verdictLabel =
     alertLevel === 'RED'
-      ? '🔴 ALERTA 10º HOMBRE — Riesgo alto de trampa/sorpresa'
+      ? '🔴 ALERTA ALTA — Riesgo elevado de sorpresa (evitar en parlay seguro)'
       : alertLevel === 'YELLOW'
-      ? '🟡 DEBATE ABIERTO — 10º Hombre detectó grietas (probabilidad ajustada)'
-      : '🟢 CONSENSO VALIDADO — 10º Hombre refutado tras estrés de 10k sims';
+      ? '🟡 PRECAUCIÓN — Factores de riesgo detectados (probabilidad ajustada)'
+      : '🟢 APROBADO — Escenario validado sin alertas críticas';
 
   return {
     proConfig: QUANT_PRO_CONFIG,
     totalSpecializedAIs: TOTAL_SPECIALIZED_AIS,
-    sportCouncilLabel: `Consejo ${sport.toUpperCase()} (10 de ${TOTAL_SPECIALIZED_AIS} IAs Especializadas)`,
+    sportCouncilLabel: `Panel de Consenso y Riesgo · ${sport.toUpperCase()}`,
     activeSliders: sliders,
     consensusPct,
     basePct: +(baseFavProb * 100).toFixed(1),

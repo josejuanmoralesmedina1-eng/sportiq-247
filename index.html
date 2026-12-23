@@ -2,8 +2,11 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SportIQ 24/7 v12 QUANT MASTER — Shin+Power, Student-t, NegBinom, Stats Reales, Auto-Calibración &amp; Cópula SGP</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="robots" content="noindex, nofollow, noai, noimageai" />
+  <meta name="googlebot" content="noindex, nofollow" />
+  <meta name="theme-color" content="#07090f" />
+  <title>SportIQ 24/7 — Pronósticos y Estadísticas Deportivas en Vivo</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
@@ -16,8 +19,8 @@
       <div class="brand">
         <div class="brand-logo">⚡</div>
         <div>
-          <div class="brand-title">SportIQ <span class="badge-247">v12 QUANT MASTER · SHA-256</span></div>
-          <div class="brand-sub">Shin+Power · Student-t · NegBinom · Stats Reales ESPN · Auto-Calibración · Cópula SGP · Sync Cel↔PC</div>
+          <div class="brand-title">SportIQ <span class="badge-247">24/7 EN VIVO</span></div>
+          <div class="brand-sub">Pronósticos · Estadísticas en Tiempo Real · Historial Verificado</div>
         </div>
       </div>
 
@@ -91,7 +94,7 @@
   <div class="scan-banner" id="scanBanner">
     <div class="scan-banner-inner">
       <div class="spinner" id="scanSpinner"></div>
-      <span id="scanMessage">Iniciando escaneo global v7 ULTRA (Fútbol Mundial, NBA, NCAAB/W D1, NFL/NCAAF, Tenis, NHL, MLB y UFC)...</span>
+      <span id="scanMessage">Actualizando partidos, cuotas y estadísticas en tiempo real...</span>
       <span class="scan-meta" id="scanMeta"></span>
     </div>
   </div>
@@ -201,65 +204,65 @@
         </div>
       </div>
 
-      <!-- V21: PRO SYSTEMS (ACTION NETWORK) + SLIDERS PERSONALIZADOS (RITHMM) + ESCÁNER +EV 50 CASAS (ODDSJAM/UNABATED) -->
+      <!-- FILTROS INTELIGENTES + PERSONALIZACIÓN + ESCÁNER DE VALOR -->
       <div class="v21-pro-bar">
         <div class="filter-group" id="proSystemsBar">
           <button class="pill active" data-prosys="all" type="button">🌐 Todos</button>
-          <button class="pill" data-prosys="backtest_green" type="button" title="NBA/NCAAB/NFL/NHL ≥70% + 10º Hombre Verde (85%–100% en Backtest)">🏆 Sistema Backtest Verde</button>
-          <button class="pill" data-prosys="mispriced_ev" type="button" title="Partidos con cuota mal pagada (+EV ≥ 2.5%)">💎 Cuotas Mal Pagadas (+EV)</button>
-          <button class="pill" data-prosys="soccer_antidraw" type="button" title="Fútbol 1X/X2 ≥75% o +1.5 goles ≥78% evitando empates">🛡️ Fútbol Anti-Empate</button>
-          <button class="pill" data-prosys="sharp_rlm" type="button" title="Movimiento profesional / Steam / Pinnacle">🐋 Sharp / Steam</button>
-          <button class="pill" data-prosys="no_red_tenth" type="button" title="Oculta partidos con alarma roja del 10º Hombre">🟢 Sin Alertas 🔴 10º Hombre</button>
+          <button class="pill" data-prosys="backtest_green" type="button" title="Ligas con mayor efectividad histórica reciente y riesgo aprobado">🏆 Alta Efectividad</button>
+          <button class="pill" data-prosys="mispriced_ev" type="button" title="Partidos con cuota por encima del valor estimado (+EV)">💎 Cuotas con Valor (+EV)</button>
+          <button class="pill" data-prosys="soccer_antidraw" type="button" title="Fútbol Doble Oportunidad 1X/X2 o +1.5 goles evitando empates">🛡️ Fútbol Doble Opción</button>
+          <button class="pill" data-prosys="sharp_rlm" type="button" title="Movimiento fuerte de cuotas en el mercado">📈 Movimiento de Línea</button>
+          <button class="pill" data-prosys="no_red_tenth" type="button" title="Oculta partidos con alerta alta de riesgo">🟢 Solo Aprobados</button>
         </div>
-        <div style="display:flex;gap:6px;flex-wrap:wrap">
-          <button class="btn btn-violet btn-sm" id="btnToggleRithmmSliders" type="button">🎛️ Mi Modelo (Sliders 100-IA)</button>
-          <button class="btn btn-emerald btn-sm" id="btnToggleMispricedEv" type="button">💎 Escáner +EV &amp; Arbitraje (50 Casas)</button>
+        <div class="v21-pro-actions">
+          <button class="btn btn-violet btn-sm" id="btnToggleRithmmSliders" type="button">🎛️ Ajustar Análisis</button>
+          <button class="btn btn-emerald btn-sm" id="btnToggleMispricedEv" type="button">💎 Escáner de Valor (+EV)</button>
         </div>
       </div>
 
-      <!-- PANEL PLEGABLE: SLIDERS DE MODELO PERSONALIZADO (ESTILO RITHMM) -->
+      <!-- PANEL PLEGABLE: AJUSTE DE PESOS DE ANÁLISIS -->
       <div class="v21-drawer hidden" id="rithmmSlidersPanel">
         <div class="v21-drawer-head">
           <div>
-            <strong>🎛️ Personaliza tu Modelo de 100 IAs (Estilo Rithmm)</strong>
-            <span style="font-size:11.5px;color:#94a3b8;margin-left:8px">Mueve el peso (0%–200%) de cada bloque matemático y recalcula el Consejo al instante</span>
+            <strong>🎛️ Personalizar Pesos del Análisis</strong>
+            <span style="font-size:11.5px;color:#94a3b8;margin-left:8px">Ajusta la importancia (0%–200%) de cada factor y recalcula al instante</span>
           </div>
           <button class="btn btn-ghost btn-sm" id="btnResetSliders" type="button">↺ Restaurar 100%</button>
         </div>
         <div class="rithmm-sliders-grid">
           <label class="r-slider-item">
-            <span>📡 Mercado Sharp / De-Vig: <strong id="slValMarket">100%</strong></span>
+            <span>📡 Cuotas de Mercado: <strong id="slValMarket">100%</strong></span>
             <input type="range" id="slMarket" min="0" max="200" step="10" value="100" />
           </label>
           <label class="r-slider-item">
-            <span>🏆 Glicko-2 + Kalman + CUSUM: <strong id="slValForm">100%</strong></span>
+            <span>🏆 Nivel y Forma Reciente: <strong id="slValForm">100%</strong></span>
             <input type="range" id="slForm" min="0" max="200" step="10" value="100" />
           </label>
           <label class="r-slider-item">
-            <span>🎲 Monte Carlo 10k + Skellam: <strong id="slValScoring">100%</strong></span>
+            <span>📊 Rendimiento y Marcador: <strong id="slValScoring">100%</strong></span>
             <input type="range" id="slScoring" min="0" max="200" step="10" value="100" />
           </label>
           <label class="r-slider-item">
-            <span>🌪️ Clima, Fatiga, Árbitro &amp; NLP: <strong id="slValContext">100%</strong></span>
+            <span>🌪️ Clima, Fatiga y Bajas: <strong id="slValContext">100%</strong></span>
             <input type="range" id="slContext" min="0" max="200" step="10" value="100" />
           </label>
           <label class="r-slider-item">
-            <span>🔴 Freno del 10º Hombre: <strong id="slValTenth">100%</strong></span>
+            <span>🛡️ Filtro de Riesgo: <strong id="slValTenth">100%</strong></span>
             <input type="range" id="slTenth" min="0" max="200" step="10" value="100" />
           </label>
         </div>
       </div>
 
-      <!-- PANEL PLEGABLE: ESCÁNER MULTI-CASA +EV & ARBITRAJE (HASTA 50+ CASAS) -->
+      <!-- PANEL PLEGABLE: ESCÁNER DE VALOR (+EV) Y COMPARADOR DE CUOTAS -->
       <div class="v21-drawer hidden" id="mispricedEvPanel">
         <div class="v21-drawer-head">
           <div>
-            <strong>💎 Radar de Cuotas Mal Pagadas (+EV) y Arbitrajes — Hasta 50+ Casas Globales</strong>
-            <span style="font-size:11.5px;color:#94a3b8;display:block">Funciona gratis ($0) cruzando Mercado ESPN vs Consejo 100-IA, o conecta tu llave gratis de The Odds API para comparar 40–55+ casas (Pinnacle, Bet365, Betfair, DraftKings, FanDuel...).</span>
+            <strong>💎 Radar de Cuotas con Valor (+EV) y Comparador Multi-Casa</strong>
+            <span style="font-size:11.5px;color:#94a3b8;display:block">Detecta cuotas por encima de la probabilidad estimada en tiempo real. Opcionalmente puedes conectar una llave externa para ampliar casas comparadas.</span>
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
-            <input type="password" id="odds50ApiKeyInp" class="search-input" style="max-width:210px;padding:5px 9px;font-size:11.5px" placeholder="API Key The Odds API (opcional)" />
-            <button class="btn btn-emerald btn-sm" id="btnScan50BooksNow" type="button">🌍 Escanear 50+ Casas</button>
+            <input type="password" id="odds50ApiKeyInp" class="search-input" style="max-width:210px;padding:5px 9px;font-size:11.5px" placeholder="API Key externa (opcional)" />
+            <button class="btn btn-emerald btn-sm" id="btnScan50BooksNow" type="button">🌍 Actualizar Cuotas</button>
             <button class="btn btn-ghost btn-sm" id="btnCloseMispricedEv" type="button">✕</button>
           </div>
         </div>
@@ -284,20 +287,23 @@
         <div id="matchesContainer" class="matches-container">
           <div class="empty-state">
             <div class="spinner large"></div>
-            <p>Escaneando todas las ligas mundiales, telemetría en vivo, Power/Shin de-vig, Poisson Dixon-Coles, eFG%, lesiones y clima...</p>
+            <p>Cargando partidos en vivo, estadísticas recientes, lesiones, clima y pronósticos...</p>
           </div>
         </div>
       </section>
 
       <!-- RIGHT STICKY PARLAY SIMULATOR (DRAFTEA STYLE + BOOSTERS + AUTO GENERATORS) -->
-      <aside class="parlay-column">
+      <aside class="parlay-column" id="parlayColumnDrawer">
         <div class="parlay-box">
           <div class="parlay-header">
             <div>
               <h3>🎟️ Simulador de Ticket Draftea</h3>
               <span class="parlay-grade" id="parlayGrade">Vacío</span>
             </div>
-            <button class="btn-icon" id="btnClearParlay" title="Vaciar ticket">🗑️</button>
+            <div style="display:flex;gap:6px;align-items:center">
+              <button class="btn-icon" id="btnClearParlay" title="Vaciar ticket">🗑️</button>
+              <button class="btn-icon mobile-only-close" id="btnCloseMobileTicket" type="button" title="Cerrar simulador">✕</button>
+            </div>
           </div>
 
           <!-- V15 CUSTOM MULTI-SPORT SAFE TICKET BUILDER (2–25 PATAS, 100% → ABAJO) -->
@@ -428,13 +434,13 @@
           </div>
         </div>
 
-        <!-- QUANT GOLDEN RULES CARD -->
+        <!-- QUICK GUIDE CARD -->
         <div class="rules-box">
-          <h4>🧠 Motor Cuantitativo v4 Activo</h4>
+          <h4>⚡ Guía Rápida SportIQ</h4>
           <ul>
-            <li><strong>De-Vig Power/Shin + Log-Odds Bayesiano:</strong> Elimina el sesgo de la casa y fusiona mercado + estadística + lesiones + clima sin distorsiones.</li>
-            <li><strong>Poisson Dixon-Coles (Fútbol) + Markov (Tenis):</strong> Calcula marcadores exactos, Doble Oportunidad 1X/X2, ↑1.5 goles y sets/juegos reales.</li>
-            <li><strong>Momio editable por pata (✎):</strong> Escribe el momio exacto de tu app Draftea y ve al instante si tiene <strong>+EV</strong> o si el <strong>Booster</strong> te da ventaja matemática.</li>
+            <li><strong>Probabilidad + Filtro de Riesgo:</strong> Revisa que el partido esté en estado <strong>🟢 Aprobado</strong> antes de armar un parlay conservador.</li>
+            <li><strong>Mercados completos:</strong> Toca cualquier partido para ver bajas, clima, mercados por periodo, jugadores y gráficas.</li>
+            <li><strong>Momio editable por pata (✎):</strong> Escribe el momio exacto de tu app Draftea para calcular al instante el valor real y tus Boosters.</li>
           </ul>
         </div>
       </aside>
@@ -504,11 +510,16 @@
         </div>
       </div>
 
-      <div class="history-kpi-grid">
+      <div class="history-kpi-grid history-kpi-grid-5">
         <div class="hk-card">
-          <div class="hk-label">🏆 Ganadores / 1X·X2</div>
+          <div class="hk-label">🏆 Ganador Puro (1/partido)</div>
           <div class="hk-val text-emerald" id="histBreakWin">—</div>
-          <div class="hk-sub" id="histBreakWinSub">0 de 0 verificados</div>
+          <div class="hk-sub" id="histBreakWinSub">0 de 0 partidos</div>
+        </div>
+        <div class="hk-card">
+          <div class="hk-label">💰 ROI Real ($100/pick)</div>
+          <div class="hk-val text-emerald" id="histBreakRoi">—</div>
+          <div class="hk-sub" id="histBreakRoiSub">Esperando cierres</div>
         </div>
         <div class="hk-card">
           <div class="hk-label">⚽/🏀/🎾 Goles · Puntos · Juegos</div>
@@ -516,14 +527,25 @@
           <div class="hk-sub" id="histBreakTotalsSub">0 de 0 verificados</div>
         </div>
         <div class="hk-card">
-          <div class="hk-label">📊 Props (Córn · Tarj · Tiros · Reb · Ast · 3PM · Pases)</div>
+          <div class="hk-label">📊 Otros Mercados / Props</div>
           <div class="hk-val text-amber" id="histBreakProps">—</div>
           <div class="hk-sub" id="histBreakPropsSub">0 de 0 verificados</div>
         </div>
         <div class="hk-card">
-          <div class="hk-label">🔒 Sellados Pre-Partido (3 meses)</div>
+          <div class="hk-label">🔒 Sellados Pre-Partido</div>
           <div class="hk-val text-violet" id="histBreakSealed">0</div>
           <div class="hk-sub" id="histBreakSealedSub">0 finalizados · 0 esperando</div>
+        </div>
+      </div>
+
+      <!-- COMPARATIVA DE EVOLUCIÓN: ANTES VS HOY -->
+      <div class="evolution-card" id="histEvolutionCard">
+        <div class="evo-head">
+          <strong>📈 Evolución del Rendimiento: Etapa Anterior vs. Reciente</strong>
+          <span class="evo-sub" id="histEvoSubtitle">Comparando precisión real y ROI entre el inicio y los últimos días</span>
+        </div>
+        <div class="evo-grid" id="histEvoGrid">
+          <div style="font-size:12px;color:#94a3b8">Calculando comparativa histórica...</div>
         </div>
       </div>
 
@@ -544,53 +566,53 @@
         <div class="sb-board-grid" id="histByMarketBoards"></div>
       </div>
 
-      <!-- V6 CRYPTOGRAPHIC ANTI-TAMPERING BAR + BRIER / LOG-LOSS / ECE + EXPORT -->
+      <!-- VERIFICATION INTEGRITY BAR + EXPORT -->
       <div class="crypto-audit-bar" id="cryptoAuditBar">
-        <div class="crypto-status" id="cryptoStatusText">🛡️ Verificando sellos SHA-256 e integridad temporal...</div>
+        <div class="crypto-status" id="cryptoStatusText">🛡️ Verificando registros sellados pre-partido...</div>
         <div class="crypto-actions">
-          <span class="brier-pill" id="brierScorePill">📐 Brier: — · Log-Loss: —</span>
+          <span class="brier-pill" id="brierScorePill">📐 Calibración: esperando cierres</span>
           <button class="btn btn-ghost btn-sm" id="btnExportCSV" type="button" title="Descargar tabla real verificable en Excel/CSV">📥 Exportar CSV</button>
-          <button class="btn btn-ghost btn-sm" id="btnExportJSON" type="button" title="Descargar auditoría completa con firmas SHA-256">📥 JSON SHA-256</button>
+          <button class="btn btn-ghost btn-sm" id="btnExportJSON" type="button" title="Descargar historial completo en JSON">📥 Exportar JSON</button>
         </div>
       </div>
 
-      <!-- V12 SELF-CALIBRATION ENGINE LIVE STATUS (EMPIRICAL BAYES TEMPERATURE SCALING) -->
+      <!-- MODEL CALIBRATION STATUS -->
       <div class="selfcal-bar" id="selfCalStatusBar">
-        🧠 <strong>Auto-Calibración Matemática (Platt / Temperature Scaling):</strong> Evaluando sesgos reales de los últimos 7 días...
+        🎯 <strong>Monitoreo de Precisión:</strong> Evaluando rendimiento real por deporte...
       </div>
 
-      <!-- V12 FULL SYNC / BACKUP BETWEEN PHONE AND PC (HISTORY + BANKROLL + STEAM + TICKET) -->
+      <!-- SYNC / BACKUP BETWEEN PHONE AND PC -->
       <div class="sync-backup-box" id="syncBackupBar">
         <div class="sync-head">
           <div>
-            <strong>🔄 Sincronizar Celular ↔ Compu (Respaldo Completo: Historial SHA-256 + Mi Banca ROI + Steam)</strong>
-            <div class="sync-sub">Fusiona tus datos entre celular y PC sin borrar resultados ni romper sellos SHA-256. Envíate el archivo o el código rápido por WhatsApp/Telegram.</div>
+            <strong>🔄 Sincronizar Celular ↔ Compu (Respaldo de Historial y Banca)</strong>
+            <div class="sync-sub">Tu historial se sincroniza en la nube 24/7. También puedes respaldar o pasar tu banca entre celular y PC en 1 clic.</div>
           </div>
           <div class="sync-actions">
-            <button class="btn btn-emerald btn-sm" id="btnToggleCloudSync" type="button">☁️ Nube Global 24/7 (Supabase)</button>
+            <button class="btn btn-emerald btn-sm" id="btnToggleCloudSync" type="button">☁️ Sincronizar Nube</button>
             <button class="btn btn-emerald btn-sm" id="btnDownloadFullBackup" type="button">📥 Descargar Respaldo (.json)</button>
             <button class="btn btn-primary btn-sm" id="btnUploadFullBackup" type="button">📤 Cargar Respaldo (.json)</button>
             <input type="file" id="inputUploadBackup" accept=".json,application/json" style="display:none" />
-            <button class="btn btn-violet btn-sm" id="btnCopySyncCode" type="button">📋 Copiar Código Sync</button>
-            <button class="btn btn-ghost btn-sm" id="btnTogglePasteSync" type="button">📲 Pegar Código Sync</button>
+            <button class="btn btn-violet btn-sm" id="btnCopySyncCode" type="button">📋 Copiar Código</button>
+            <button class="btn btn-ghost btn-sm" id="btnTogglePasteSync" type="button">📲 Pegar Código</button>
           </div>
         </div>
         <div class="sync-code-box hidden" id="cloudSyncConfigBox">
-          <div style="font-size:12px;color:#7dd3fc;font-weight:800;margin-bottom:6px">☁️ Base de Datos Global 24/7 (Supabase Gratis) — Mismo historial en Celular y Laptop</div>
+          <div style="font-size:12px;color:#7dd3fc;font-weight:800;margin-bottom:6px">☁️ Sincronización Global 24/7 — Mismo historial en Celular y Laptop</div>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:6px">
-            <input type="url" id="cloudSbUrl" class="search-input" placeholder="Supabase URL (ej. https://xxxx.supabase.co)" />
-            <input type="password" id="cloudSbKey" class="search-input" placeholder="Supabase Anon Public Key (eyJ...)" />
+            <input type="url" id="cloudSbUrl" class="search-input" placeholder="URL del servidor de historial" />
+            <input type="password" id="cloudSbKey" class="search-input" placeholder="Llave pública de sincronización" />
           </div>
           <div style="display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap">
-            <span id="cloudSyncStatusTxt" style="font-size:11.5px;color:#94a3b8">Ejecuta <code>supabase/schema.sql</code> y pega tus claves gratis de Supabase.</span>
+            <span id="cloudSyncStatusTxt" style="font-size:11.5px;color:#94a3b8">Sincronización global activa en la nube.</span>
             <div style="display:flex;gap:8px">
               <button class="btn btn-ghost btn-sm" id="btnCancelCloudSync" type="button">Cerrar</button>
-              <button class="btn btn-emerald btn-sm" id="btnSaveCloudSync" type="button">☁️ Conectar y Sincronizar Global</button>
+              <button class="btn btn-emerald btn-sm" id="btnSaveCloudSync" type="button">☁️ Sincronizar Ahora</button>
             </div>
           </div>
         </div>
         <div class="sync-code-box hidden" id="syncCodePasteBox">
-          <textarea id="syncCodeTextarea" rows="2" placeholder="Pega aquí el código SPORTIQ_SYNC_V12:... copiado desde tu celular o PC"></textarea>
+          <textarea id="syncCodeTextarea" rows="2" placeholder="Pega aquí el código de respaldo copiado desde tu celular o PC"></textarea>
           <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:6px">
             <button class="btn btn-ghost btn-sm" id="btnCancelSyncPaste" type="button">Cancelar</button>
             <button class="btn btn-emerald btn-sm" id="btnApplySyncCode" type="button">✅ Fusionar Datos Ahora</button>
@@ -598,20 +620,20 @@
         </div>
       </div>
 
-      <!-- V6 REAL CALIBRATION CURVE (PROOF OF HONESTY) + SELF-CALIBRATION BY SPORT/MARKET -->
+      <!-- CALIBRATION CURVE + PERFORMANCE BY SPORT/MARKET -->
       <div class="calibration-grid">
         <div class="deep-card">
-          <h4>🎯 Curva de Calibración Real (Prueba Anti-Invención)</h4>
+          <h4>🎯 Precisión Prometida vs. Acierto Real</h4>
           <p style="font-size:11.5px;color:#94a3b8;margin-bottom:8px">
-            Compara lo que prometió la página antes de cada partido contra lo que realmente acertó (nadie puede falsificar una curva calibrada):
+            Compara el rango de probabilidad estimado antes de cada partido contra lo que realmente se cumplió:
           </p>
           <div id="calibrationTableWrap"></div>
         </div>
 
         <div class="deep-card">
-          <h4>📡 Auto-Calibración Real por Deporte y Mercado (Últimos 7 Días)</h4>
+          <h4>📊 Rendimiento Real por Deporte y Mercado</h4>
           <p style="font-size:11.5px;color:#94a3b8;margin-bottom:8px">
-            El optimizador de boletos usa automáticamente estos resultados reales para priorizar los mercados más rentables:
+            Efectividad acumulada en partidos ya cerrados por cada deporte y tipo de mercado:
           </p>
           <div id="marketPerfWrap"></div>
         </div>
@@ -762,11 +784,11 @@
           <div id="bankrollBetsList" class="bankroll-bets-list"></div>
         </div>
 
-        <!-- V9 CARD 2: TENNIS SURFACE MARKOV LAB (ATP / WTA / CHALLENGER / ITF!) -->
+        <!-- TENNIS LAB -->
         <div class="deep-card full">
-          <h4>🎾 Analizador Markov de Tenis (ATP / WTA / Challenger / ITF — Cualquier Partido de Draftea)</h4>
+          <h4>🎾 Calculadora de Tenis (ATP / WTA / Challenger / ITF)</h4>
           <p style="font-size:12px;color:#94a3b8;margin-bottom:10px">
-            Aunque un torneo Challenger o ITF no salga en ESPN, mete aquí los 2 jugadores, superficie, cuotas Draftea o ranking y calcula sets, tie-break y líneas exactas de juegos (18.5 a 24.5):
+            Ingresa los 2 jugadores, superficie, cuotas o ranking para estimar sets, tie-break y líneas de juegos (18.5 a 24.5):
           </p>
           <div class="tennis-lab-grid">
             <label class="calc-field"><span>Jugador A</span><input type="text" id="tlPlayerA" value="Jugador A" /></label>
@@ -824,14 +846,14 @@
           <div id="calcResultBox" class="calc-result-box"></div>
         </div>
 
-        <!-- V9 CARD 4: OPTIONAL PINNACLE MULTI-BOOK CONSENSUS + DRAFTEA NEWS -->
+        <!-- MULTI-BOOK CONSENSUS + DRAFTEA NEWS -->
         <div class="deep-card">
-          <h4>💹 Consenso Multi-Casa Opcional (Pinnacle vs Bet365 / DraftKings)</h4>
+          <h4>💹 Comparador Multi-Casa Opcional</h4>
           <p style="font-size:12px;color:#94a3b8;margin-bottom:8px">
-            <strong>100% Opcional:</strong> Si sacas tu llave gratis (500 consultas/mes) en <a href="https://the-odds-api.com/" target="_blank" rel="noopener noreferrer" style="color:#7dd3fc">the-odds-api.com</a> y la pegas aquí, SportIQ cruza tus partidos contra <strong>Pinnacle</strong> (la casa más afilada del mundo) para cazar +EV real:
+            <strong>Opcional:</strong> Conecta una llave de cuotas externas si deseas cruzar líneas adicionales contra referencias internacionales:
           </p>
           <div class="scanner-link-row" style="margin-bottom:8px">
-            <input type="password" id="oddsApiKeyInput" class="search-input" style="width:100%" placeholder="Pega tu API Key gratis de The Odds API (opcional)..." />
+            <input type="password" id="oddsApiKeyInput" class="search-input" style="width:100%" placeholder="Pega tu API Key de cuotas (opcional)..." />
             <button class="btn btn-primary btn-sm" id="btnSyncPinnacle" type="button">🔄 Sincronizar</button>
           </div>
           <div id="pinnacleStatusBox" class="link-feedback hidden" style="margin-bottom:10px"></div>
@@ -857,7 +879,7 @@
     <div class="history-hero">
       <div class="history-hero-top">
         <div>
-          <div class="history-eyebrow">📸 ESCÁNER MULTI-FOTO HD DE BOLETOS DRAFTEA · OCR OSCURO + MONTE CARLO 5,000 + INTELIGENCIA OMNIDEPORTE</div>
+          <div class="history-eyebrow">📸 ESCÁNER MULTI-FOTO DE BOLETOS DRAFTEA · AUDITORÍA PATA POR PATA</div>
           <h2>Escáner de Tickets: Sube 1 o Varias Fotos y Audita Cada Pata</h2>
         </div>
         <div class="history-hero-actions">
@@ -1011,7 +1033,7 @@
   </section>
 
   <!-- =================================================================== -->
-  <!-- VIEW 6 (V17): REAL MONEY FLOW & WHALE BIG-GAIN BETTORS (POLYMARKET) -->
+  <!-- VIEW 6: REAL MONEY FLOW & LARGE POSITIONS -->
   <!-- =================================================================== -->
   <section id="moneyView" class="history-view hidden" aria-label="Flujo real de dinero apostado y grandes jugadas">
     <div class="history-hero">
@@ -1027,7 +1049,7 @@
       </div>
 
       <div class="isolation-notice" style="background:rgba(16,185,129,0.09);border-color:rgba(16,185,129,0.38)">
-        ℹ️ <strong>Transparencia 100% real:</strong> Las casas privadas como Draftea o Caliente <strong>no publican</strong> cuánto dinero ni cuántos usuarios metieron en sus cuentas privadas (por eso jamás inventamos cifras de Draftea). Esta sección consulta el <strong>libro público en tiempo real de Polymarket</strong> (mercado abierto en dólares USD donde SÍ es público el <strong>dinero total apostado</strong>, las <strong>grandes sumas de dinero / ballenas</strong> y <strong>cuántos usuarios tienen apuestas de ganancias fuertes</strong>) y lo cruza con SportIQ IA.
+        ℹ️ <strong>Transparencia real:</strong> Las casas privadas no publican sus montos internos; esta sección muestra el <strong>volumen abierto real en dólares (USD)</strong> de mercados públicos en tiempo real, las <strong>jugadas fuertes</strong> y el cruce contra los pronósticos de SportIQ.
       </div>
 
       <div class="history-toolbar" style="margin-top:8px">
@@ -1079,11 +1101,51 @@
       <div class="modal-body" id="modalBody">
         <div class="empty-state">
           <div class="spinner large"></div>
-          <p>Ejecutando motor cuantitativo v4, prensa oficial, comentaristas y últimos 10 partidos...</p>
+          <p>Analizando partido, estadísticas recientes, bajas, clima y mercados disponibles...</p>
         </div>
       </div>
     </div>
   </div>
+
+  <!-- MOBILE FLOATING TICKET FAB + BOTTOM APP BAR (HIDDEN ON DESKTOP) -->
+  <button class="mobile-ticket-fab" id="btnMobileTicketFab" type="button" aria-label="Abrir Simulador de Ticket">
+    <span class="mtf-icon">🎟️</span>
+    <span class="mtf-label">Ticket</span>
+    <span class="mtf-badge" id="mobileTicketCount">0</span>
+    <span class="mtf-odds" id="mobileTicketOdds">0.00x</span>
+  </button>
+
+  <nav class="mobile-bottom-nav" id="mobileBottomNav" aria-label="Navegación móvil">
+    <button class="mbn-item" data-mview="live" type="button">
+      <span class="mbn-ic">🔴</span>
+      <span class="mbn-tx">Vivo</span>
+      <span class="mbn-dot hidden" id="mbnLiveDot">0</span>
+    </button>
+    <button class="mbn-item active" data-mview="matches" type="button">
+      <span class="mbn-ic">📅</span>
+      <span class="mbn-tx">Partidos</span>
+    </button>
+    <button class="mbn-item" data-mview="charts" type="button">
+      <span class="mbn-ic">📊</span>
+      <span class="mbn-tx">Gráficos</span>
+    </button>
+    <button class="mbn-item" data-mview="scanner" type="button">
+      <span class="mbn-ic">📸</span>
+      <span class="mbn-tx">Escáner</span>
+    </button>
+    <button class="mbn-item" data-mview="history" type="button">
+      <span class="mbn-ic">📜</span>
+      <span class="mbn-tx">Historial</span>
+    </button>
+    <button class="mbn-item" data-mview="money" type="button">
+      <span class="mbn-ic">💰</span>
+      <span class="mbn-tx">Dinero</span>
+    </button>
+    <button class="mbn-item" data-mview="draftea" type="button">
+      <span class="mbn-ic">⚡</span>
+      <span class="mbn-tx">Boost</span>
+    </button>
+  </nav>
 
   <!-- TOAST NOTIFICATION -->
   <div class="toast" id="toast"></div>

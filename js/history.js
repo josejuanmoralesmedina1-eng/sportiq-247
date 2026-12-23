@@ -851,13 +851,31 @@ export class HistoryManager {
     let totalsCount = 0, totalsHits = 0;
     let propsCount = 0, propsHits = 0;
 
+    // Real flat-stake ROI ($100 MXN per settled match at pre-match locked odds — never inflated)
+    const FLAT_STAKE = 100;
+    let roiCount = 0;
+    let totalStaked = 0;
+    let totalReturn = 0;
+    let oddsSum = 0;
+
     for (const e of settled) {
+      const p = e.prediction || {};
+      const rawOdds = Number(p.estOdds || p.fairOdds || 0);
+      const fallbackOdds = p.probPct > 0 ? Math.max(1.03, Math.min(4.5, +(95 / Math.max(15, p.probPct)).toFixed(2))) : 0;
+      const lockedOdds = rawOdds >= 1.02 && rawOdds <= 15 ? rawOdds : fallbackOdds;
+
       for (const ch of e.actual.checks || []) {
         totalChecks++;
         if (ch.hit) totalHits++;
         if (ch.key === 'winner') {
           winTotal++;
           if (ch.hit) winHits++;
+          if (lockedOdds >= 1.02) {
+            roiCount++;
+            totalStaked += FLAT_STAKE;
+            oddsSum += lockedOdds;
+            if (ch.hit) totalReturn += FLAT_STAKE * lockedOdds;
+          }
         } else if (ch.key === 'goals' || ch.key === 'games' || ch.key === 'points') {
           totalsCount++;
           if (ch.hit) totalsHits++;
@@ -871,6 +889,9 @@ export class HistoryManager {
     const totalMisses = totalChecks - totalHits;
     const hitPct = totalChecks ? +((totalHits / totalChecks) * 100).toFixed(1) : 0;
     const missPct = totalChecks ? +(100 - hitPct).toFixed(1) : 0;
+    const netProfit = Math.round(totalReturn - totalStaked);
+    const roiPct = totalStaked > 0 ? +(((totalReturn - totalStaked) / totalStaked) * 100).toFixed(1) : null;
+    const avgOdds = roiCount > 0 ? +(oddsSum / roiCount).toFixed(2) : null;
 
     return {
       totalEntries: this.entries.length,
@@ -890,6 +911,80 @@ export class HistoryManager {
       propsPct: propsCount ? +((propsHits / propsCount) * 100).toFixed(1) : 0,
       propsHits,
       propsCount,
+      roiPct,
+      netProfit,
+      totalStaked,
+      avgOdds,
+      roiCount,
+    };
+  }
+
+  // Comparativa real "Antes vs Reciente" para medir si la precisión y el ROI mejoraron con el tiempo
+  getBeforeVsRecentComparison(onlyRecommended = false) {
+    const settled = this.entries
+      .filter((e) => e.actual?.settled && (!onlyRecommended || e.prediction?.recommended))
+      .slice()
+      .sort((a, b) => new Date(a.kickoffISO || a.lockedAtISO || 0) - new Date(b.kickoffISO || b.lockedAtISO || 0));
+
+    if (settled.length < 6) {
+      return { ready: false, totalSettled: settled.length };
+    }
+
+    // Try splitting by last 48h vs earlier; if one side has < 5 matches, split cleanly 50/50 chronologically
+    const cutoff48h = Date.now() - 48 * 3600 * 1000;
+    let beforeArr = settled.filter((e) => new Date(e.kickoffISO || e.lockedAtISO || 0).getTime() < cutoff48h);
+    let recentArr = settled.filter((e) => new Date(e.kickoffISO || e.lockedAtISO || 0).getTime() >= cutoff48h);
+    let modeLabel = 'Días Anteriores vs. Últimas 48h';
+
+    if (beforeArr.length < 5 || recentArr.length < 5) {
+      const mid = Math.floor(settled.length / 2);
+      beforeArr = settled.slice(0, mid);
+      recentArr = settled.slice(mid);
+      modeLabel = 'Primera Mitad (Inicio) vs. Mitad Reciente';
+    }
+
+    const calcBlock = (arr) => {
+      let winH = 0, winT = 0, chkH = 0, chkT = 0, staked = 0, ret = 0;
+      for (const e of arr) {
+        const p = e.prediction || {};
+        const rawOdds = Number(p.estOdds || p.fairOdds || 0);
+        const odds = rawOdds >= 1.02 && rawOdds <= 15
+          ? rawOdds
+          : p.probPct > 0 ? Math.max(1.03, Math.min(4.5, +(95 / Math.max(15, p.probPct)).toFixed(2))) : 0;
+        for (const ch of e.actual?.checks || []) {
+          chkT++;
+          if (ch.hit) chkH++;
+          if (ch.key === 'winner') {
+            winT++;
+            if (ch.hit) winH++;
+            if (odds >= 1.02) {
+              staked += 100;
+              if (ch.hit) ret += 100 * odds;
+            }
+          }
+        }
+      }
+      return {
+        matches: arr.length,
+        winHits: winH,
+        winTotal: winT,
+        winPct: winT ? +((winH / winT) * 100).toFixed(1) : 0,
+        globalPct: chkT ? +((chkH / chkT) * 100).toFixed(1) : 0,
+        roiPct: staked > 0 ? +(((ret - staked) / staked) * 100).toFixed(1) : 0,
+      };
+    };
+
+    const before = calcBlock(beforeArr);
+    const recent = calcBlock(recentArr);
+
+    return {
+      ready: true,
+      modeLabel,
+      before,
+      recent,
+      deltaWinPct: +(recent.winPct - before.winPct).toFixed(1),
+      deltaGlobalPct: +(recent.globalPct - before.globalPct).toFixed(1),
+      deltaRoiPct: +(recent.roiPct - before.roiPct).toFixed(1),
     };
   }
 

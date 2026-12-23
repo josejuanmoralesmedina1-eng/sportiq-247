@@ -219,12 +219,16 @@ const el = {
   histBarCaption: document.getElementById('histBarCaption'),
   histBreakWin: document.getElementById('histBreakWin'),
   histBreakWinSub: document.getElementById('histBreakWinSub'),
+  histBreakRoi: document.getElementById('histBreakRoi'),
+  histBreakRoiSub: document.getElementById('histBreakRoiSub'),
   histBreakTotals: document.getElementById('histBreakTotals'),
   histBreakTotalsSub: document.getElementById('histBreakTotalsSub'),
   histBreakProps: document.getElementById('histBreakProps'),
   histBreakPropsSub: document.getElementById('histBreakPropsSub'),
   histBreakSealed: document.getElementById('histBreakSealed'),
   histBreakSealedSub: document.getElementById('histBreakSealedSub'),
+  histEvoSubtitle: document.getElementById('histEvoSubtitle'),
+  histEvoGrid: document.getElementById('histEvoGrid'),
   histSportFilter: document.getElementById('histSportFilter'),
   histMarketFilter: document.getElementById('histMarketFilter'),
   histSearchInput: document.getElementById('histSearchInput'),
@@ -340,6 +344,15 @@ function setActiveView(view) {
   if (el.btnViewMoney) el.btnViewMoney.classList.toggle('active', normalized === 'money');
   el.btnViewDraftea.classList.toggle('active', normalized === 'draftea');
 
+  // Sync mobile bottom navigation bar
+  document.querySelectorAll('#mobileBottomNav .mbn-item').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.mview === normalized);
+  });
+  const mFab = document.getElementById('btnMobileTicketFab');
+  if (mFab) mFab.classList.toggle('hidden', !isFeed);
+  document.getElementById('parlayColumnDrawer')?.classList.remove('mobile-open');
+  document.body.classList.remove('mobile-drawer-open');
+
   // Hide day/status controls on pure Live tab since all live matches are happening right now
   if (el.dayFilters) el.dayFilters.classList.toggle('hidden', normalized === 'live');
   if (el.statusFilter) el.statusFilter.classList.toggle('hidden', normalized === 'live');
@@ -451,11 +464,16 @@ async function runScan(isAuto = false) {
         ? ` · 🔒 ${newlySealed} sellados · ✅ ${newlySettled} verificados`
         : '';
     const qNote = quantMeta
-      ? ` · 📡 ${quantMeta.hydratedTeamsMatches} stats reales · 🧠 ${quantMeta.calibratedMatches} auto-cal${quantMeta.steamMoves ? ` · 🚀 ${quantMeta.steamMoves} steam` : ''}`
+      ? ` · 📡 ${quantMeta.hydratedTeamsMatches} stats en vivo${quantMeta.steamMoves ? ` · 📈 ${quantMeta.steamMoves} mov. línea` : ''}`
       : '';
     const liveCntNow = matches.filter((m) => m.state === 'in').length;
-    el.scanMessage.textContent = `✅ Escaneo v12 QUANT MASTER: ${matches.length} partidos (${liveCntNow} 🔴 EN VIVO · ${leagueStats.ok}/${leagueStats.total} feeds)${qNote}${histNote}`;
+    el.scanMessage.textContent = `✅ SportIQ En Vivo: ${matches.length} partidos activos (${liveCntNow} 🔴 EN VIVO · ${leagueStats.ok}/${leagueStats.total} ligas)${qNote}${histNote}`;
     el.scanMeta.textContent = `Última actualización: ${timeStr} CDMX`;
+    const mbnDot = document.getElementById('mbnLiveDot');
+    if (mbnDot) {
+      mbnDot.textContent = String(liveCntNow);
+      mbnDot.classList.toggle('hidden', liveCntNow <= 0);
+    }
 
     // Kick off non-blocking Multi-Region Pre-Match Lineup Monitor for imminent games (<=90 min)!
     runLineupMonitor(false);
@@ -981,11 +999,11 @@ function renderMatchCard(m) {
     : '';
 
   const calBadge = analysis.calibrationInfo
-    ? `<span class="q-pill cal-pill" title="Auto-Calibración Platt/Temperatura basada en ${analysis.calibrationInfo.sampleN} resultados reales (${analysis.calibrationInfo.rawProbPct}% → ${analysis.calibrationInfo.calProbPct}%)">${escapeHtml(analysis.calibrationInfo.label)}</span>`
+    ? `<span class="q-pill cal-pill" title="Probabilidad ajustada con historial reciente">🎯 Calibrado</span>`
     : '';
 
   const blowoutBadge = analysis.blowoutIntel?.isHighRisk
-    ? `<span class="q-pill blowout-pill" title="Riesgo Student-t de paliza — titulares descansan en 4to cuarto">${escapeHtml(analysis.blowoutIntel.label)}</span>`
+    ? `<span class="q-pill blowout-pill" title="Posible ventaja amplia — titulares podrían descansar al final">${escapeHtml(analysis.blowoutIntel.label)}</span>`
     : '';
 
   const starInjHtml = analysis.starInjuryAlert?.length
@@ -1005,8 +1023,8 @@ function renderMatchCard(m) {
     ? `<div class="risk-pill">${escapeHtml(analysis.risks[0])}</div>`
     : '';
 
-  const mcText = analysis.monteCarlo ? `🎲 MC 2k: ${analysis.monteCarlo.favWinPct}%` : '';
-  const entText = analysis.entropy ? `⚛️ H=${analysis.entropy.bits}b (${analysis.entropy.predictabilityPct}%)` : '';
+  const mcText = analysis.monteCarlo ? `🎲 Proyección: ${analysis.monteCarlo.favWinPct}%` : '';
+  const entText = analysis.entropy ? `📊 Solidez: ${analysis.entropy.predictabilityPct}%` : '';
 
   // Dedicated real-time Live Clock OR Upcoming Countdown Timer bar
   let timerStripHtml = '';
@@ -1065,8 +1083,8 @@ function renderMatchCard(m) {
         ${paBadge}
         ${pinBadge}
         ${steamBadge}
-        ${entText ? `<span class="q-pill" title="Entropía de Shannon (bits) y % de previsibilidad">${entText}</span>` : ''}
-        ${mcText ? `<span class="q-pill" title="2,000 simulaciones Monte Carlo">${mcText}</span>` : ''}
+        ${entText ? `<span class="q-pill" title="Índice de estabilidad estadística del encuentro">${entText}</span>` : ''}
+        ${mcText ? `<span class="q-pill" title="Escenario simulado de victoria">${mcText}</span>` : ''}
         ${evBadge}
         ${consBadge}
       </div>
@@ -1173,7 +1191,7 @@ function renderMatchTableCard(m) {
           <span class="mt-prob-badge ${probClass(displayProb)}" title="Probabilidad principal ${liveIntel ? 'en vivo IA' : 'pre-partido'}">
             ${liveIntel ? '🔴 ' : ''}${displayProb}%
           </span>
-          <button class="btn btn-ghost btn-sm" data-action="deep" data-uid="${escapeHtml(m.uid)}">⚛️ Física + IA</button>
+          <button class="btn btn-ghost btn-sm" data-action="deep" data-uid="${escapeHtml(m.uid)}">🔍 Ver Análisis</button>
           <button class="btn btn-sm ${isSelected ? 'btn-emerald' : 'btn-violet'}" data-action="toggle-leg" data-uid="${escapeHtml(m.uid)}">
             ${isSelected ? '✅ En Ticket' : '➕ Ticket'}
           </button>
@@ -1294,13 +1312,60 @@ function renderHistoryView() {
   }
 
   el.histBreakWin.textContent = summary.winTotal ? `${summary.winPct}%` : '—';
-  el.histBreakWinSub.textContent = `${summary.winHits} de ${summary.winTotal} ganadores`;
+  el.histBreakWinSub.textContent = `${summary.winHits} de ${summary.winTotal} partidos (1 pick c/u)`;
+  if (el.histBreakRoi) {
+    if (summary.roiPct !== null && summary.roiCount > 0) {
+      const sign = summary.roiPct >= 0 ? '+' : '';
+      const pSign = summary.netProfit >= 0 ? '+' : '-';
+      el.histBreakRoi.textContent = `${sign}${summary.roiPct}%`;
+      el.histBreakRoi.style.color = summary.roiPct >= 0 ? '#34d399' : '#f87171';
+      el.histBreakRoiSub.textContent = `${pSign}$${Math.abs(summary.netProfit).toLocaleString('es-MX')} MXN · momio prom ${summary.avgOdds}x`;
+    } else {
+      el.histBreakRoi.textContent = '—';
+      el.histBreakRoi.style.color = '#94a3b8';
+      el.histBreakRoiSub.textContent = 'Esperando cierres con cuota';
+    }
+  }
   el.histBreakTotals.textContent = summary.totalsCount ? `${summary.totalsPct}%` : '—';
   el.histBreakTotalsSub.textContent = `${summary.totalsHits} de ${summary.totalsCount} líneas de goles/pts/juegos`;
   el.histBreakProps.textContent = summary.propsCount ? `${summary.propsPct}%` : '—';
   el.histBreakPropsSub.textContent = `${summary.propsHits} de ${summary.propsCount} props verificados`;
   el.histBreakSealed.textContent = summary.settledMatches + summary.pendingMatches;
   el.histBreakSealedSub.textContent = `${summary.settledMatches} finalizados · ${summary.pendingMatches} esperando`;
+
+  // Comparativa de Evolución: Antes vs Reciente
+  if (el.histEvoGrid) {
+    const evo = history.getBeforeVsRecentComparison(onlyRec);
+    if (!evo.ready) {
+      if (el.histEvoSubtitle) el.histEvoSubtitle.textContent = `Se necesitan al menos 6 partidos finalizados (llevas ${evo.totalSettled})`;
+      el.histEvoGrid.innerHTML = `<div style="font-size:12px;color:#94a3b8">En cuanto cierren más partidos verás aquí si la precisión y el ROI mejoraron frente a los primeros días.</div>`;
+    } else {
+      if (el.histEvoSubtitle) el.histEvoSubtitle.textContent = `${evo.modeLabel} (${evo.before.matches} vs ${evo.recent.matches} partidos cerrados)`;
+      const fmtDelta = (d) => {
+        const cls = d > 0 ? 'evo-up' : d < 0 ? 'evo-down' : 'evo-flat';
+        const arrow = d > 0 ? '▲ +' : d < 0 ? '▼ ' : '• ';
+        return `<span class="evo-delta ${cls}">${arrow}${d}%</span>`;
+      };
+      el.histEvoGrid.innerHTML = `
+        <div class="evo-box">
+          <div class="evo-tag">⏪ Etapa Anterior (${evo.before.matches} partidos)</div>
+          <div class="evo-metrics">
+            <span>Ganador puro: <strong>${evo.before.winPct}%</strong> (${evo.before.winHits}/${evo.before.winTotal})</span>
+            <span>Todos los mercados: <strong>${evo.before.globalPct}%</strong></span>
+            <span>ROI ($100/pick): <strong style="color:${evo.before.roiPct >= 0 ? '#34d399' : '#f87171'}">${evo.before.roiPct >= 0 ? '+' : ''}${evo.before.roiPct}%</strong></span>
+          </div>
+        </div>
+        <div class="evo-box evo-box-recent">
+          <div class="evo-tag">⏩ Etapa Reciente (${evo.recent.matches} partidos)</div>
+          <div class="evo-metrics">
+            <span>Ganador puro: <strong>${evo.recent.winPct}%</strong> (${evo.recent.winHits}/${evo.recent.winTotal}) ${fmtDelta(evo.deltaWinPct)}</span>
+            <span>Todos los mercados: <strong>${evo.recent.globalPct}%</strong> ${fmtDelta(evo.deltaGlobalPct)}</span>
+            <span>ROI ($100/pick): <strong style="color:${evo.recent.roiPct >= 0 ? '#34d399' : '#f87171'}">${evo.recent.roiPct >= 0 ? '+' : ''}${evo.recent.roiPct}%</strong> ${fmtDelta(evo.deltaRoiPct)}</span>
+          </div>
+        </div>
+      `;
+    }
+  }
 
   // V11 Dedicated Accuracy Scoreboards BY SPORT (strictly scoped to selected day!)
   if (el.histBySportBoards) {
@@ -1408,38 +1473,34 @@ function renderHistoryView() {
     });
   }
 
-  // V6 Cryptographic SHA-256 Audit Bar + Calibration Curve + Self-Calibration by Sport/Market
+  // Verification integrity bar + calibration
   const audit = history.getCalibrationAudit(dayFilter);
   const integ = audit.integrity;
   if (el.cryptoAuditBar) {
     el.cryptoAuditBar.classList.toggle('tampered', integ.tamperedCount > 0 || !integ.allPreKickoff);
     el.cryptoStatusText.innerHTML =
       integ.tamperedCount === 0 && integ.allPreKickoff
-        ? `🛡️ <strong>Auditoría Criptográfica Íntegra:</strong> ${integ.sha256Valid} firma(s) SHA-256 verificadas + ${integ.legacyCount} sellos pre-v6 · <strong>0 alteraciones</strong> · <strong>100% sellados antes del inicio</strong>.`
-        : `🚨 <strong>Alerta de Integridad:</strong> ${integ.tamperedCount} sello(s) alterados · ${integ.postKickoffCount} sellados fuera de tiempo.`;
+        ? `🛡️ <strong>Registro Verificado:</strong> ${integ.sha256Valid + integ.legacyCount} pronósticos bloqueados antes del inicio · <strong>0 alteraciones</strong>.`
+        : `🚨 <strong>Alerta de Integridad:</strong> ${integ.tamperedCount} registro(s) alterados · ${integ.postKickoffCount} fuera de tiempo.`;
     const clvSum = history.getClvSummary(dayFilter);
     const clvTxt = clvSum.count > 0
-      ? ` · 📏 CLV: ${clvSum.avgClvPct >= 0 ? '+' : ''}${clvSum.avgClvPct}% (${clvSum.beatCount}/${clvSum.count})`
+      ? ` · Valor cierre: ${clvSum.avgClvPct >= 0 ? '+' : ''}${clvSum.avgClvPct}% (${clvSum.beatCount}/${clvSum.count})`
       : '';
     el.brierScorePill.textContent =
       audit.brierScore !== null
-        ? `📐 Brier: ${audit.brierScore} · Log-Loss: ${audit.logLoss} · ECE: ${audit.ecePct}% (${audit.brierGrade})${clvTxt}`
-        : `📐 Brier / Log-Loss: esperando cierres${clvTxt}`;
+        ? `📐 Calibración: ${audit.brierGrade} (error medio ${audit.ecePct}%)${clvTxt}`
+        : `📐 Calibración: esperando cierres${clvTxt}`;
   }
 
-  // V12 Self-Calibration Live Mathematical Readout
   if (el.selfCalStatusBar && audit.selfCal) {
     const sc = audit.selfCal;
     const sportChips = Object.entries(sc.bySport || {})
       .filter(([, f]) => f.n >= 6)
       .map(([sp, f]) => {
         const tone = f.T > 1.05 ? '#fbbf24' : f.T < 0.95 ? '#34d399' : '#94a3b8';
-        return `<span style="display:inline-block;padding:2px 7px;border-radius:6px;background:rgba(15,23,42,0.7);border:1px solid rgba(148,163,184,0.25);margin:2px 4px 2px 0;font-family:'JetBrains Mono',monospace;font-size:11px;color:${tone}"><strong>${sp.toUpperCase()}</strong> T=${f.T}${f.bias !== 0 ? ` b=${f.bias > 0 ? '+' : ''}${f.bias}` : ''} (LL ${f.rawLogLoss}→${f.calLogLoss} · n=${f.n})</span>`;
+        return `<span style="display:inline-block;padding:2px 7px;border-radius:6px;background:rgba(15,23,42,0.7);border:1px solid rgba(148,163,184,0.25);margin:2px 4px 2px 0;font-family:'JetBrains Mono',monospace;font-size:11px;color:${tone}"><strong>${sp.toUpperCase()}</strong> calibrado (n=${f.n})</span>`;
       });
-    const globText = sc.global?.active
-      ? `Global T=${sc.global.T} (Log-Loss ${sc.global.rawLogLoss} → <strong>${sc.global.calLogLoss}</strong> · n=${sc.global.n})`
-      : `Global calibrado (n=${sc.sampleTotal})`;
-    el.selfCalStatusBar.innerHTML = `🧠 <strong>Auto-Calibración Bayesiana Activa (Platt / Temperature Scaling):</strong> ${globText} ${
+    el.selfCalStatusBar.innerHTML = `🎯 <strong>Calibración Activa:</strong> Ajuste continuo sobre ${sc.sampleTotal || 0} partidos verificados. ${
       sportChips.length ? `<div style="margin-top:5px">${sportChips.join('')}</div>` : ''
     }`;
   }
@@ -1744,10 +1805,10 @@ function renderHistoryCard(entry) {
   const espnUrl = getEspnVerifyUrl(entry);
   const sealBadge =
     entry._integrity === 'tampered'
-      ? `<span class="seal-tag bad">🚨 SELLO ALTERADO</span>`
+      ? `<span class="seal-tag bad">🚨 REGISTRO ALTERADO</span>`
       : entry.sealVersion === 'sha256-v6' && entry.sealHash
-      ? `<span class="seal-tag" title="SHA-256: ${escapeHtml(entry.sealHash)}">🔐 SHA-256 ${escapeHtml(entry.sealHash.slice(0, 10))}… · Pre-Inicio OK</span>`
-      : `<span class="seal-tag legacy">🔒 Sellado Pre-Inicio (v3-v5)</span>`;
+      ? `<span class="seal-tag" title="Registro verificado antes del inicio">🔐 Sellado Pre-Inicio OK</span>`
+      : `<span class="seal-tag legacy">🔒 Sellado Pre-Inicio</span>`;
 
   return `
     <article class="hist-card ${cardTone}">
@@ -1871,8 +1932,8 @@ async function openDeepModal(m, activeTab = 'overview') {
   el.modalBody.innerHTML = `
     <div class="empty-state">
       <div class="spinner large"></div>
-      <p><strong>Ejecutando motor cuantitativo v4 en tiempo real...</strong></p>
-      <p style="font-size:12px">Dixon-Coles Poisson · ESPN BPI/FPI · Últimos 10 PJ · Árbitros &amp; Fuentes Oficiales · Comentaristas y Analistas · Termómetro NLP · Clima</p>
+      <p><strong>Analizando el partido en tiempo real...</strong></p>
+      <p style="font-size:12px">Últimos 10 partidos · Bajas y alineaciones · Mercados y jugadores · Clima y sede · Prensa previa</p>
     </div>
   `;
   el.deepModal.classList.add('open');
@@ -2024,7 +2085,7 @@ async function openDeepModal(m, activeTab = 'overview') {
 
   const tabMarkets = `
     <div class="deep-card">
-      <h4>📊 Matriz Cuantitativa de Mercados (Poisson Dixon-Coles / Normal CDF / Markov · Últimos 10 PJ)</h4>
+      <h4>📊 Matriz de Mercados y Estadísticas (Últimos 10 Partidos)</h4>
       ${
         deep.marketsTable.length
           ? `<div style="overflow-x:auto">
@@ -2330,7 +2391,7 @@ async function openDeepModal(m, activeTab = 'overview') {
   const tabPhysics = `
     <div class="deep-grid">
       <div class="deep-card full">
-        <h4>🎲 Simulación Monte Carlo (${mc.trials.toLocaleString('es-MX')} Corridas) &amp; Entropía de Shannon</h4>
+        <h4>🎲 Proyección de Escenarios &amp; Nivel de Estabilidad</h4>
         <div class="phys-metric-grid">
           <div class="phys-stat-box">
             <div class="phys-stat-label">Victoria Favorito (MC)</div>
@@ -2603,14 +2664,14 @@ async function openDeepModal(m, activeTab = 'overview') {
             ${m.lineupIntel ? `<div style="color:#7dd3fc;font-size:11px;margin-top:4px">${escapeHtml(m.lineupIntel.badgeText)}</div>` : ''}
           </div>
           <div class="easy-info-box">
-            <strong class="eib-title">⚡ Contexto, Racha y 10º Hombre</strong>
+            <strong class="eib-title">⚡ Contexto, Racha y Riesgo</strong>
             <div>${escapeHtml(analysis.baseScenario)}</div>
             <div style="color:#fbbf24;font-size:11.5px;margin-top:4px">⚠️ Riesgo principal: ${escapeHtml(analysis.mainRiskScenario)}</div>
             ${
               councilData
                 ? `<div class="tm-mini-strip ${tmPillCls}" style="margin-top:6px">
                      <strong>${escapeHtml(councilData.verdictLabel)}</strong>
-                     <span>Consenso 10 IAs: <strong>${councilData.consensusPct}%</strong> (${councilData.ciLow}%–${councilData.ciHigh}%) · Votos ${councilData.yesVotes}/9 SÍ</span>
+                     <span>Prob. ajustada: <strong>${councilData.consensusPct}%</strong> (rango ${councilData.ciLow}%–${councilData.ciHigh}%) · Factores a favor: ${councilData.yesVotes}/9</span>
                    </div>`
                 : ''
             }
@@ -2704,12 +2765,12 @@ async function openDeepModal(m, activeTab = 'overview') {
 
     <div class="deep-tabs" id="deepTabsBar">
       <button class="deep-tab-btn ${activeTab === 'overview' ? 'active' : ''}" data-tab="overview">✨ Info, Apuestas y Gráficos</button>
-      <button class="deep-tab-btn ${activeTab === 'council' ? 'active' : ''}" data-tab="council">🔴 Consejo 10º Hombre PRO</button>
-      <button class="deep-tab-btn ${activeTab === 'props' ? 'active' : ''}" data-tab="props">🌟 Súper Jugador (${pp.players?.length || 0})</button>
-      <button class="deep-tab-btn ${activeTab === 'titan' ? 'active' : ''}" data-tab="titan">🗺️ Sim 10k PA &amp; Tiros (x,y)</button>
+      <button class="deep-tab-btn ${activeTab === 'council' ? 'active' : ''}" data-tab="council">🛡️ Análisis de Riesgo</button>
+      <button class="deep-tab-btn ${activeTab === 'props' ? 'active' : ''}" data-tab="props">🌟 Jugadores (${pp.players?.length || 0})</button>
+      <button class="deep-tab-btn ${activeTab === 'titan' ? 'active' : ''}" data-tab="titan">🗺️ Mapa y Proyección</button>
       <button class="deep-tab-btn ${activeTab === 'history' ? 'active' : ''}" data-tab="history">📅 Últimos 10 (${deep.homeGames.length}/${deep.awayGames.length})</button>
-      <button class="deep-tab-btn ${activeTab === 'physics' ? 'active' : ''}" data-tab="physics">⚛️ Física y Regresión</button>
-      <button class="deep-tab-btn ${activeTab === 'tactics' ? 'active' : ''}" data-tab="tactics">🧠 Factores Invisibles</button>
+      <button class="deep-tab-btn ${activeTab === 'physics' ? 'active' : ''}" data-tab="physics">📈 Tendencias y Carga</button>
+      <button class="deep-tab-btn ${activeTab === 'tactics' ? 'active' : ''}" data-tab="tactics">🧠 Claves Tácticas</button>
       <button class="deep-tab-btn ${activeTab === 'buzz' ? 'active' : ''}" data-tab="buzz">🗞️ Prensa (${totalIntel})</button>
     </div>
 
@@ -3132,23 +3193,23 @@ async function openDeepModal(m, activeTab = 'overview') {
       <div class="deep-card full">
         <div class="council-pro-head">
           <div>
-            <span class="pro-tier-badge">⚡ ${escapeHtml(c.proConfig.planName)} · ${TOTAL_SPECIALIZED_AIS} IAs Especializadas (10×10 Deportes)</span>
-            <h3 style="margin:6px 0 4px;font-size:18px;color:#fff">🔴 ${escapeHtml(c.sportCouncilLabel || 'Consejo del Décimo Hombre (10 IAs)')}</h3>
-            <p style="font-size:12px;color:#94a3b8;margin:0">9 IAs matemáticas especializadas votan de forma independiente; si hay consenso, la <strong>IA-10 (El Décimo Hombre)</strong> está obligada a decir <strong>NO</strong> y buscar escenarios de colapso ocultos.</p>
+            <span class="pro-tier-badge">🛡️ Análisis de Riesgo y Consenso SportIQ</span>
+            <h3 style="margin:6px 0 4px;font-size:18px;color:#fff">${escapeHtml(c.sportCouncilLabel || 'Panel de Consenso y Riesgo')}</h3>
+            <p style="font-size:12px;color:#94a3b8;margin:0">Evaluación independiente por bloques (mercado, forma, marcador, bajas y contexto) más control estricto de posibles sorpresas.</p>
           </div>
           <div class="council-consensus-box ${alertCls}">
-            <div style="font-size:11px;font-weight:800;opacity:0.9">CONSENSO BMA PONDERADO</div>
+            <div style="font-size:11px;font-weight:800;opacity:0.9">PROBABILIDAD AJUSTADA</div>
             <div style="font-size:26px;font-weight:900;font-family:'JetBrains Mono',monospace">${c.consensusPct}%</div>
-            <div style="font-size:11px">Intervalo Conformal: <strong>${c.ciLow}% – ${c.ciHigh}%</strong> (±${c.epistemicSd}%)</div>
+            <div style="font-size:11px">Rango estimado: <strong>${c.ciLow}% – ${c.ciHigh}%</strong> (±${c.epistemicSd}%)</div>
           </div>
         </div>
 
         <div class="council-tenth-box ${alertCls}">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px">
             <strong>${escapeHtml(c.verdictLabel)}</strong>
-            <span style="font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:900">Riesgo de Colapso / Sorpresa: ${tm.collapseRiskPct}% · Votos ${c.yesVotes}/9 SÍ</span>
+            <span style="font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:900">Riesgo de Sorpresa: ${tm.collapseRiskPct}% · Factores a favor ${c.yesVotes}/9</span>
           </div>
-          <div style="font-size:12px;color:#e2e8f0;margin-bottom:4px"><strong>Tesis de contradicción del 10º Hombre (¿Por qué podría perder ${escapeHtml(analysis.favName)}?):</strong></div>
+          <div style="font-size:12px;color:#e2e8f0;margin-bottom:4px"><strong>Escenarios de riesgo detectados (¿Por qué podría fallar ${escapeHtml(analysis.favName)}?):</strong></div>
           <ul style="margin:0;padding-left:18px;font-size:12px;color:#cbd5e1;line-height:1.5">
             ${tm.fullThesis.map((t) => `<li>${escapeHtml(t)}</li>`).join('')}
           </ul>
@@ -3156,38 +3217,32 @@ async function openDeepModal(m, activeTab = 'overview') {
 
         <div class="council-math-grid">
           <div class="easy-info-box">
-            <strong class="eib-title">🎲 Monte Carlo 10,000 (Antithetic Variates)</strong>
+            <strong class="eib-title">🎲 Escenarios de Victoria y Remontada</strong>
             <div>Gana favorito: <strong style="color:#34d399">${ms.mc10k.favWinPct}%</strong> · Sorpresa: <strong style="color:#f87171">${ms.mc10k.upsetPct}%</strong></div>
             <div>Remonta si cae al descanso: <strong>${ms.mc10k.comebackIfDownAtHalfPct}%</strong></div>
-            <div>Cola extrema CVaR 95%: <strong>${ms.mc10k.cvar95Margin}</strong> · Robust Kelly: <strong>${ms.robustKellyPct}%</strong></div>
+            <div>Stake prudente sugerido: <strong>${ms.robustKellyPct}%</strong> de banca</div>
           </div>
           <div class="easy-info-box">
-            <strong class="eib-title">🏆 Ratings Glicko-2 + TrueSkill + Bradley-Terry</strong>
-            <div>Glicko-2 Local: <strong>${(ms.glicko2TrueSkill.glicko2ProbHome * 100).toFixed(1)}%</strong> · TrueSkill: <strong>${(ms.glicko2TrueSkill.trueSkillProbHome * 100).toFixed(1)}%</strong></div>
-            <div>Incertidumbre RD (Local/Vis): <strong>${ms.glicko2TrueSkill.rdHome} / ${ms.glicko2TrueSkill.rdAway}</strong></div>
-            <div>KL Divergence: <strong>${ms.infoTheory.klBits} bits</strong> · JSD: <strong>${ms.infoTheory.jsdDist}</strong> · Entropía: <strong>${ms.infoTheory.entropyBits}</strong></div>
-          </div>
-          <div class="easy-info-box">
-            <strong class="eib-title">📈 Series de Tiempo (Kalman + Holt-Winters + CUSUM + GARCH)</strong>
-            <div>Estado Favorito: <strong>${escapeHtml(ms.timeSeriesFav.regimeAlert)}</strong></div>
-            <div>Kalman: <strong>${ms.timeSeriesFav.kalmanLevel}</strong> · Tendencia HW: <strong>${ms.timeSeriesFav.hwTrend}</strong> · Volatilidad GARCH: <strong>${ms.timeSeriesFav.garchVol}x</strong></div>
-            <div>Aprendizaje Online Hedge: <strong>${ms.learningUpdates}</strong> partidos estudiados · Salvadas 10º Hombre: <strong style="color:#34d399">${ms.tenthManSaves}/${ms.tenthManAlarms}</strong></div>
+            <strong class="eib-title">🏆 Fuerza Relativa y Estabilidad</strong>
+            <div>Nivel estimado Local: <strong>${(ms.glicko2TrueSkill.fusedHomeProb * 100).toFixed(1)}%</strong> · Visita: <strong>${((1 - ms.glicko2TrueSkill.fusedHomeProb) * 100).toFixed(1)}%</strong></div>
+            <div>Certidumbre de muestra: <strong>${ms.glicko2TrueSkill.ratingUncertainty >= 0.35 ? 'Media' : 'Alta'}</strong></div>
+            <div>Estabilidad del partido: <strong>${ms.timeSeriesFav.garchVol >= 1.2 ? 'Volátil' : 'Estable'}</strong></div>
           </div>
           ${
             ms.skellam
               ? `<div class="easy-info-box">
-                   <strong class="eib-title">⚽ Skellam Exacto + NHPP Goal Hazard (Fútbol)</strong>
-                   <div>Skellam: Local <strong>${(ms.skellam.homeWin * 100).toFixed(1)}%</strong> · Empate <strong>${(ms.skellam.draw * 100).toFixed(1)}%</strong> · Visita <strong>${(ms.skellam.awayWin * 100).toFixed(1)}%</strong></div>
-                   <div style="font-size:11px;color:#94a3b8;margin-top:3px">Peligro de gol 75'-90'+: <strong>${ms.nhpp?.[5]?.probAtLeastOne ?? '—'}%</strong> · 0-15': <strong>${ms.nhpp?.[0]?.probAtLeastOne ?? '—'}%</strong></div>
+                   <strong class="eib-title">⚽ Distribución de Resultado (Fútbol)</strong>
+                   <div>Local <strong>${(ms.skellam.homeWin * 100).toFixed(1)}%</strong> · Empate <strong>${(ms.skellam.draw * 100).toFixed(1)}%</strong> · Visita <strong>${(ms.skellam.awayWin * 100).toFixed(1)}%</strong></div>
+                   <div style="font-size:11px;color:#94a3b8;margin-top:3px">Prob. gol min 75'-90'+: <strong>${ms.nhpp?.[5]?.probAtLeastOne ?? '—'}%</strong> · 0-15': <strong>${ms.nhpp?.[0]?.probAtLeastOne ?? '—'}%</strong></div>
                  </div>`
               : ''
           }
         </div>
 
-        <div class="easy-section-head" style="margin-top:14px">🧠 Votación Individual de las 10 IAs Especialistas (Con Gráfica y Peso Aprendido)</div>
+        <div class="easy-section-head" style="margin-top:14px">📊 Desglose por Factor de Evaluación</div>
         <div class="siq-props-list">${agentRowsHtml}</div>
 
-        <div class="easy-section-head" style="margin-top:14px">📰 Escáner Real NLP de Prensa, Comentaristas y Foros (ESPN + Reddit)</div>
+        <div class="easy-section-head" style="margin-top:14px">📰 Reportes Recientes de Prensa y Entorno</div>
         <div class="council-buzz-wrap">${buzzHtml}</div>
       </div>
     `;
@@ -3364,8 +3419,12 @@ function renderParlay() {
   el.parlayGrade.textContent = metrics.lastAutoLabel ? `${metrics.lastAutoLabel} · ${metrics.grade}` : metrics.grade;
   el.pmCount.textContent = metrics.count;
   el.pmOdds.textContent = formatOddsDisplay(metrics.totalOdds);
+  const mCnt = document.getElementById('mobileTicketCount');
+  const mOdds = document.getElementById('mobileTicketOdds');
+  if (mCnt) mCnt.textContent = String(metrics.count);
+  if (mOdds) mOdds.textContent = formatOddsDisplay(metrics.totalOdds);
   el.pmPayout.textContent = `$${metrics.payout.toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-  el.pmJointProb.innerHTML = `${metrics.jointProbPct}%${metrics.hasSgp ? ` <small style="color:${metrics.corrDeltaPct >= 0 ? '#34d399' : '#fbbf24'};font-size:10px" title="Probabilidad ajustada por Cópula Gaussiana SGP (ingenua: ${metrics.naiveProbPct}%)">🔗SGP</small>` : ''} <small style="color:${metrics.ticketEvPct >= 0 ? '#34d399' : '#94a3b8'};font-size:10.5px">(${metrics.ticketEvPct >= 0 ? '+' : ''}${metrics.ticketEvPct}% EV)</small>`;
+  el.pmJointProb.innerHTML = `${metrics.jointProbPct}%${metrics.hasSgp ? ` <small style="color:${metrics.corrDeltaPct >= 0 ? '#34d399' : '#fbbf24'};font-size:10px" title="Probabilidad ajustada por selecciones del mismo partido">🔗SGP</small>` : ''} <small style="color:${metrics.ticketEvPct >= 0 ? '#34d399' : '#94a3b8'};font-size:10.5px">(${metrics.ticketEvPct >= 0 ? '+' : ''}${metrics.ticketEvPct}% EV)</small>`;
 
   // Sync booster chips
   el.boosterActiveTag.textContent = parlay.boostPct > 0 ? `Activo: +${parlay.boostPct}%` : 'Sin Booster (0%)';
@@ -4993,7 +5052,7 @@ function bindEvents() {
     syncSlidersUI(def);
     state.slidersKey = JSON.stringify(def);
     renderMatches();
-    showToast('↺ Sliders del Modelo 100-IA restaurados al 100%');
+    showToast('↺ Pesos del análisis restaurados al 100%');
   });
 
   const evPanel = document.getElementById('mispricedEvPanel');
@@ -5051,7 +5110,7 @@ function bindEvents() {
              </tbody>
            </table>
          </div>`
-      : `<p style="font-size:12px;color:#94a3b8;margin:4px 0">No se detectaron cuotas mal pagadas ≥ +2.2% EV en este instante. Puedes pegar tu API Key gratis de The Odds API arriba para escanear hasta 50+ casas en vivo.</p>`;
+      : `<p style="font-size:12px;color:#94a3b8;margin:4px 0">No se detectaron cuotas con valor ≥ +2.2% EV en este instante. Opcionalmente puedes conectar una llave externa arriba para ampliar casas.</p>`;
 
     evBody.innerHTML = `${arbHtml}${tableHtml}`;
     evBody.querySelectorAll('[data-ev-open]').forEach((b) => {
@@ -5071,7 +5130,7 @@ function bindEvents() {
     const k = (odds50Inp?.value || '').trim();
     if (!k) {
       renderMispricedEvPanel();
-      showToast('💎 Radar +EV actualizado en modo gratuito ($0: ESPN vs Consejo 100-IA)');
+      showToast('💎 Escáner de valor (+EV) actualizado');
       return;
     }
     showToast('🌍 Escaneando hasta 50+ casas globales (us,uk,eu,au)...');
@@ -5281,6 +5340,26 @@ function bindEvents() {
   if (keyInp) keyInp.value = getSavedOddsApiKey();
   document.getElementById('btnSyncPinnacle')?.addEventListener('click', handleSyncPinnacle);
 
+  // Mobile Bottom Navigation Bar & Floating Ticket Drawer bindings
+  document.querySelectorAll('#mobileBottomNav .mbn-item').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      setActiveView(btn.dataset.mview);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  });
+
+  const parlayDrawer = document.getElementById('parlayColumnDrawer');
+  const setMobileTicketDrawer = (open) => {
+    if (!parlayDrawer) return;
+    parlayDrawer.classList.toggle('mobile-open', open);
+    document.body.classList.toggle('mobile-drawer-open', open);
+  };
+  document.getElementById('btnMobileTicketFab')?.addEventListener('click', () => {
+    const isOpen = parlayDrawer?.classList.contains('mobile-open');
+    setMobileTicketDrawer(!isOpen);
+  });
+  document.getElementById('btnCloseMobileTicket')?.addEventListener('click', () => setMobileTicketDrawer(false));
+
   // Modal close
   const closeModal = () => {
     el.deepModal.classList.remove('open');
@@ -5294,8 +5373,32 @@ function bindEvents() {
     if (e.key === 'Escape') {
       closeModal();
       setDropdownOpen(false);
+      setMobileTicketDrawer(false);
     }
   });
+}
+
+// Silent, non-blocking anonymous visit telemetry (only when hosted on Vercel/HTTPS)
+function pingAnonymousVisitOnce() {
+  if (location.protocol !== 'https:' || location.hostname === '127.0.0.1' || location.hostname === 'localhost') return;
+  if (sessionStorage.getItem('siq_visit_logged')) return;
+  sessionStorage.setItem('siq_visit_logged', '1');
+  try {
+    const payload = {
+      path: location.pathname || '/',
+      screen: `${window.innerWidth}x${window.innerHeight}`,
+      lang: navigator.language || 'es',
+      refHost: document.referrer ? new URL(document.referrer).hostname : 'direct',
+    };
+    fetch('/api/visit', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+      keepalive: true,
+    }).catch(() => {});
+  } catch {
+    // Silent no-op
+  }
 }
 
 // =========================================================================
@@ -5303,14 +5406,13 @@ function bindEvents() {
 // =========================================================================
 async function bootstrap() {
   if (el.isolationNotice) {
-    const isLocal = location.hostname === '127.0.0.1' || location.hostname === 'localhost';
-    const storeText = isLocal ? 'en disco (<code>data/history_7d.json</code>)' : 'en almacenamiento aislado local (<code>localStorage</code>)';
-    el.isolationNotice.innerHTML = `🔒 <strong>Garantía de Aislamiento:</strong> Cada pronóstico se sella ${storeText} <strong>antes del inicio del partido</strong> y jamás se modifica con datos en vivo. Al terminar cada partido, marca <strong>✅ verde</strong> o <strong>❌ rojo</strong> comparando con el resultado oficial real. Retención automática: 3 meses (90 días).`;
+    el.isolationNotice.innerHTML = `🔒 <strong>Garantía de Aislamiento:</strong> Cada pronóstico se sella <strong>antes del inicio del partido</strong> y jamás se modifica con datos en vivo. Al terminar cada partido, marca <strong>✅ verde</strong> o <strong>❌ rojo</strong> comparando con el resultado oficial real. Retención automática: 3 meses (90 días).`;
   }
   if (isPrivateLabHost()) {
     document.getElementById('btnPrivateLabLink')?.classList.remove('hidden');
   }
   bindEvents();
+  pingAnonymousVisitOnce();
   syncAlertsButtonUI();
   renderParlay();
   updateDrafteaCalculator();
