@@ -455,8 +455,26 @@ async function runScan(isAuto = false) {
   el.scanBanner.classList.remove('done');
   el.scanSpinner.classList.remove('hidden');
   el.scanMessage.textContent = isAuto
-    ? 'Auto-escaneo 24/7 v7 ULTRA — actualizando 57 ligas + Fútbol Mundial + D1 NCAAB/NCAAW + telemetría en vivo...'
-    : 'Escaneando todas las ligas mundiales (Fútbol Global, NBA, NCAAB/W D1, NFL/NCAAF, Tenis, NHL, MLB y UFC)...';
+    ? 'Auto-escaneo 24/7 — actualizando 14 deportes, Fútbol Mundial (+6 días) y telemetría en vivo...'
+    : 'Escaneando 14 deportes mundiales (Fútbol +6d, NBA, Euroliga, NCAAB/W, NFL/NCAAF, Tenis, NHL, Béisbol, MMA, Rugby, Voleibol y Lacrosse)...';
+
+  // Instant warm-cache paint (< 4 min old) so page reloads show matches in 0.1s while fresh live data loads!
+  if (!isAuto && !state.matches.length) {
+    try {
+      const rawCache = localStorage.getItem('sportiq247_fast_cache_v26');
+      if (rawCache) {
+        const parsed = JSON.parse(rawCache);
+        if (parsed?.ts && Date.now() - parsed.ts < 4 * 60 * 1000 && Array.isArray(parsed.matches) && parsed.matches.length) {
+          state.matches = parsed.matches;
+          renderSportDropdownMenu();
+          updateKPIs();
+          renderMatches();
+        }
+      }
+    } catch {
+      // Ignore cache error
+    }
+  }
 
   try {
     if (!history.loaded) await history.init();
@@ -466,10 +484,23 @@ async function runScan(isAuto = false) {
       (progressMsg) => {
         el.scanMessage.textContent = progressMsg;
       },
-      selfCalModel
+      selfCalModel,
+      (partial) => {
+        if (!state.matches.length || partial.length > state.matches.length) {
+          state.matches = partial;
+          renderSportDropdownMenu();
+          updateKPIs();
+          renderMatches();
+        }
+      }
     );
     state.matches = matches;
     state.lastScanAt = fetchedAt;
+    try {
+      localStorage.setItem('sportiq247_fast_cache_v26', JSON.stringify({ ts: Date.now(), matches: matches.slice(0, 260) }));
+    } catch {
+      // Ignore quota error
+    }
 
     const newlySealed = await history.lockUpcomingPredictions(matches);
     await history.captureClosingLines(matches); // V18: Captura CLV real <=25 min antes del kickoff
@@ -590,7 +621,22 @@ function updateDropdownTriggerLabel() {
 }
 
 function renderSportDropdownMenu() {
-  const sportOrder = ['soccer', 'nba', 'ncaab', 'ncaaw', 'tennis', 'nfl', 'ncaaf', 'nhl', 'mlb', 'ufc'];
+  const sportOrder = [
+    'soccer',
+    'nba',
+    'euroleague',
+    'ncaab',
+    'ncaaw',
+    'tennis',
+    'nfl',
+    'ncaaf',
+    'nhl',
+    'mlb',
+    'ufc',
+    'rugby',
+    'volleyball',
+    'lacrosse',
+  ];
   const activePool = state.matches.filter((m) => {
     if (state.view === 'live') return m.state === 'in';
     if (m.state === 'in') return false;
@@ -4907,9 +4953,50 @@ function bindEvents() {
 
     try {
       let delivered = false;
+      let needsActivation = false;
       let serverMsg = '';
-      // Primary: Vercel serverless /api/contact (delivers directly to sportiq247@gmail.com + Supabase backup)
-      if (location.protocol === 'https:' || location.hostname !== '127.0.0.1') {
+
+      // Fire silent background backup to /api/contact (Supabase / Resend if configured — never blocks user!)
+      if (location.protocol === 'https:' && location.hostname !== '127.0.0.1' && location.hostname !== 'localhost') {
+        fetch('/api/contact', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name, email, topic, message, website, backupOnly: true }),
+        }).catch(() => {});
+      }
+
+      // Primary: Browser-direct FormSubmit AJAX (no 10s Vercel serverless timeout + clean Referer header!)
+      try {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 45000);
+        const fsResp = await fetch('https://formsubmit.co/ajax/sportiq247@gmail.com', {
+          method: 'POST',
+          signal: ctrl.signal,
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          body: JSON.stringify({
+            name: name || 'Usuario SportIQ',
+            email,
+            _replyto: email,
+            _subject: `[SportIQ 24/7] ${topic} — de ${name || email}`,
+            tema: topic,
+            mensaje: message,
+            _template: 'table',
+            _captcha: 'false',
+          }),
+        });
+        clearTimeout(timer);
+        const fsData = await fsResp.json().catch(() => ({}));
+        if (fsResp.ok && (fsData.success === true || fsData.success === 'true')) {
+          delivered = true;
+        } else if (/activate|confirm/i.test(String(fsData.message || ''))) {
+          delivered = true;
+          needsActivation = true;
+        }
+      } catch {
+        // Fallback to /api/contact full delivery below
+      }
+
+      if (!delivered && location.protocol === 'https:' && location.hostname !== '127.0.0.1' && location.hostname !== 'localhost') {
         try {
           const resp = await fetch('/api/contact', {
             method: 'POST',
@@ -4919,54 +5006,28 @@ function bindEvents() {
           const data = await resp.json().catch(() => ({}));
           if (resp.ok && data?.ok) {
             delivered = true;
+            needsActivation = Boolean(data.needsActivation);
             serverMsg = data.message || '';
-          } else if (resp.status === 400 && data?.error) {
-            setFb(false, `⚠️ ${escapeHtml(data.error)}`);
-            return;
           }
         } catch {
-          // Try direct FormSubmit AJAX fallback (e.g., on static Netlify or local preview)
-        }
-      }
-
-      if (!delivered) {
-        try {
-          const fsResp = await fetch('https://formsubmit.co/ajax/sportiq247@gmail.com', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-            body: JSON.stringify({
-              name: name || 'Usuario SportIQ',
-              email,
-              _replyto: email,
-              _subject: `[SportIQ 24/7] ${topic}`,
-              tema: topic,
-              mensaje: message,
-              _template: 'table',
-              _captcha: 'false',
-            }),
-          });
-          const fsData = await fsResp.json().catch(() => ({}));
-          if (fsResp.ok && (fsData.success === true || fsData.success === 'true')) {
-            delivered = true;
-          }
-        } catch {
-          // Fall back to mailto below
+          // Handled cleanly below
         }
       }
 
       if (delivered) {
-        setFb(
-          true,
-          `✅ <strong>¡Mensaje enviado con éxito!</strong> ${escapeHtml(serverMsg || 'Recibimos tu mensaje y te responderemos pronto a tu correo.')}`
-        );
-        showToast('✅ ¡Mensaje enviado a sportiq247@gmail.com!');
-        if (msgEl) msgEl.value = '';
+        const okCopy = needsActivation
+          ? '✅ <strong>¡Activación enviada a sportiq247@gmail.com!</strong> Abre el correo de FormSubmit en tu bandeja y haz clic en <em>"Activate Form"</em> (una sola vez); después de eso todos los mensajes llegarán al instante.'
+          : `✅ <strong>¡Mensaje enviado con éxito!</strong> ${escapeHtml(serverMsg || 'Recibimos tu mensaje en sportiq247@gmail.com y te responderemos pronto a tu correo.')}`;
+        setFb(true, okCopy);
+        showToast(needsActivation ? '📧 Revisa sportiq247@gmail.com para activar el formulario (1 sola vez)' : '✅ ¡Mensaje enviado a sportiq247@gmail.com!');
+        if (msgEl && !needsActivation) msgEl.value = '';
       } else {
         const subject = encodeURIComponent(`[SportIQ 24/7] ${topic}`);
         const body = encodeURIComponent(`De: ${name || 'Usuario'} (${email})\n\n${message}`);
+        const gmailUrl = `https://mail.google.com/mail/?view=cm&fs=1&to=sportiq247@gmail.com&su=${subject}&body=${body}`;
         setFb(
           false,
-          `⚠️ No se pudo conectar automáticamente en este momento. <a href="mailto:sportiq247@gmail.com?subject=${subject}&body=${body}" style="color:#6ee7b7;font-weight:800;text-decoration:underline">Haz clic aquí para enviarlo directo desde tu app de correo</a>.`
+          `⚠️ El servicio externo de envío tardó demasiado. Envíalo al instante en 1 clic: <a href="${gmailUrl}" target="_blank" rel="noopener noreferrer" style="color:#6ee7b7;font-weight:800;text-decoration:underline">📧 Abrir directo en Gmail</a> · <a href="mailto:sportiq247@gmail.com?subject=${subject}&body=${body}" style="color:#7dd3fc;font-weight:800;text-decoration:underline">✉️ Abrir app de correo</a>`
         );
       }
     } finally {

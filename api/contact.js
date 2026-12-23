@@ -90,11 +90,14 @@ module.exports = async function handler(req, res) {
       }
     }
 
-    // 3) Free FormSubmit JSON delivery straight to sportiq247@gmail.com
-    if (!emailSent) {
+    // 3) Free FormSubmit JSON delivery straight to sportiq247@gmail.com (strict 7.5s timeout so Vercel never 504s)
+    if (!emailSent && !body.backupOnly) {
       try {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 7500);
         const fsRes = await fetch(`https://formsubmit.co/ajax/${encodeURIComponent(OWNER_EMAIL)}`, {
           method: 'POST',
+          signal: ctrl.signal,
           headers: {
             'Content-Type': 'application/json',
             Accept: 'application/json',
@@ -112,6 +115,7 @@ module.exports = async function handler(req, res) {
             _captcha: 'false',
           }),
         });
+        clearTimeout(timer);
         const fsData = await fsRes.json().catch(() => ({}));
         if (fsRes.ok && (fsData.success === 'true' || fsData.success === true)) {
           emailSent = true;
@@ -120,7 +124,7 @@ module.exports = async function handler(req, res) {
           needsActivation = true;
         }
       } catch {
-        // Handled cleanly below
+        // Handled cleanly by browser direct fallback
       }
     }
 

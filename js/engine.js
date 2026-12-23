@@ -2265,7 +2265,7 @@ const DIRECT_ODDS_SOCCER_IDS = new Set([
   'eng.2', 'esp.copa_del_rey', 'fra.coupe_de_france', 'eng.fa', 'eng.league_cup',
 ]);
 
-export async function loadAllMatches(onProgress = () => {}, selfCalModel = null) {
+export async function loadAllMatches(onProgress = () => {}, selfCalModel = null, onPartialMatches = null) {
   await detectLocalProxy();
 
   const dates = [
@@ -2276,18 +2276,16 @@ export async function loadAllMatches(onProgress = () => {}, selfCalModel = null)
 
   onProgress('Escaneando partidos en vivo mundiales, líneas Open→Close, bajas y rankings...');
 
-  // WAVE 0: Lightweight metadata (injuries, tennis rankings, B2B) — small batch of 10 calls!
-  const [nbaInj, nflInj, nhlInj, mlbInj, tennisRankings, b2bSet] = await Promise.all([
+  // WAVE 0: Run lightweight metadata + standings IN PARALLEL (cuts 6-10s off cold start!)
+  const [nbaInj, nflInj, nhlInj, mlbInj, tennisRankings, b2bSet, bulkStandings] = await Promise.all([
     fetchLeagueInjuries('basketball/nba'),
     fetchLeagueInjuries('football/nfl'),
     fetchLeagueInjuries('hockey/nhl'),
     fetchLeagueInjuries('baseball/mlb'),
     fetchTennisRankings(),
     fetchYesterdayTeamIds(),
+    fetchBulkStandings(LEAGUES.filter((l) => l.path !== 'euroleague/official').map((l) => l.path)),
   ]);
-
-  // Fetch official standings using controlled concurrency pool (skip non-ESPN paths like euroleague/official)
-  const bulkStandings = await fetchBulkStandings(LEAGUES.filter((l) => l.path !== 'euroleague/official').map((l) => l.path));
 
   const injBySport = { nba: nbaInj, nfl: nflInj, nhl: nhlInj, mlb: mlbInj };
 
@@ -2295,13 +2293,14 @@ export async function loadAllMatches(onProgress = () => {}, selfCalModel = null)
   const seenUids = new Set();
   const seenEventKeys = new Set();
 
-  // Extended 5-day window for NFL, NCAAF, NHL, Rugby, EuroLeague, UFC, Volleyball, Lacrosse so upcoming weekend slates ALWAYS load!
+  // Extended 6-day window (+3, +4, +5 days -> covers Boxing Day Dec 26-28 & full weekend slates across ALL sports!)
   const extendedDates = [
     ...dates,
     { key: 'week', ymd: getDateYYYYMMDD(3), label: 'Próximos días' },
     { key: 'week', ymd: getDateYYYYMMDD(4), label: 'Próximos días' },
+    { key: 'week', ymd: getDateYYYYMMDD(5), label: 'Próximos días' },
   ];
-  const EXTENDED_SPORTS = new Set(['nfl', 'ncaaf', 'nhl', 'rugby', 'volleyball', 'lacrosse', 'ufc']);
+  const EXTENDED_SPORTS = new Set(['nfl', 'ncaaf', 'nhl', 'nba', 'rugby', 'volleyball', 'lacrosse', 'ufc']);
 
   // Direct leagues = ALL non-soccer sports + Top 23 odds-rich soccer leagues (+ soccer/all global sweep for ALL 70+ world soccer leagues!)
   const directLeagues = LEAGUES.filter((l) => l.sport !== 'soccer' || DIRECT_ODDS_SOCCER_IDS.has(l.id));
@@ -2511,19 +2510,27 @@ export async function loadAllMatches(onProgress = () => {}, selfCalModel = null)
 
     completed++;
     onProgress(`Analizando ligas mundiales (${completed}/${leagueStats.total} bloques · ${allMatches.length} partidos)...`);
+    // Progressive UI render: show first matches in ~3 seconds so the user never stares at an empty spinner!
+    if (typeof onPartialMatches === 'function' && (completed === 12 || completed === 30) && allMatches.length > 0) {
+      try {
+        onPartialMatches([...allMatches].sort((a, b) => b.analysis.probPct - a.analysis.probPct));
+      } catch {
+        // Non-blocking
+      }
+    }
   });
 
-  // WAVE 2: Worldwide Global Soccer Catch-All Sweep (soccer/all) — captures ALL 5 continents in just 4 clean requests!
+  // WAVE 2: Worldwide Global Soccer Catch-All Sweep (soccer/all) across FULL 6-day window (today + tomorrow + day2 + days 3-5 incl. Boxing Day/weekend!)
   try {
     const globalSoccerTasks = [
       { dayKey: 'today', url: `${ESPN_SITE}/soccer/all/scoreboard?limit=300` },
-      ...dates.map((d) => ({
+      ...extendedDates.map((d) => ({
         dayKey: d.key,
         url: `${ESPN_SITE}/soccer/all/scoreboard?dates=${d.ymd}&limit=300`,
       })),
     ];
     let globalOk = false;
-    await runPool(globalSoccerTasks, 4, async ({ dayKey, url }) => {
+    await runPool(globalSoccerTasks, 5, async ({ dayKey, url }) => {
       try {
         const data = await fetchJSON(url, 15000, 1);
         globalOk = true;

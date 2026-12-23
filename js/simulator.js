@@ -317,26 +317,120 @@ export function runDeepMatchSimulation10k(match, params = {}, trialsOverride = 1
   // 4. TEAM SCORING SPORTS (NBA / NCAAB / NCAAW / NFL / NCAAF / NHL / MLB)
   // Period-by-Period Stochastic Simulation with EXACT Draftea PA Trigger!
   // =========================================================================
-  const periods = sport === 'nhl' ? 3 : sport === 'ncaab' ? 2 : 4;
-  const paThreshold = sport === 'nba' ? 18 : sport === 'ncaab' || sport === 'ncaaw' ? 20 : sport === 'nfl' || sport === 'ncaaf' ? 17 : sport === 'nhl' ? 3 : 5;
+  const periods =
+    sport === 'nhl'
+      ? 3
+      : sport === 'ncaab' || sport === 'rugby'
+      ? 2
+      : sport === 'volleyball'
+      ? 4
+      : 4;
+  const paThreshold =
+    sport === 'nba'
+      ? 18
+      : sport === 'euroleague'
+      ? 15
+      : sport === 'ncaab' || sport === 'ncaaw'
+      ? 20
+      : sport === 'nfl' || sport === 'ncaaf'
+      ? 17
+      : sport === 'rugby'
+      ? 18
+      : sport === 'nhl'
+      ? 3
+      : sport === 'lacrosse'
+      ? 5
+      : sport === 'volleyball'
+      ? 2
+      : 5;
   const paRuleLabel =
     sport === 'nba'
       ? 'Pago Anticipado Draftea (+18 pts ventaja en cualquier cuarto)'
+      : sport === 'euroleague'
+      ? 'Ventaja decisiva (+15 pts en Euroliga)'
       : sport === 'ncaab' || sport === 'ncaaw'
       ? 'Pago Anticipado (+20 pts ventaja en el partido)'
       : sport === 'nfl' || sport === 'ncaaf'
       ? 'Pago Anticipado (+17 pts ventaja en cualquier cuarto)'
+      : sport === 'rugby'
+      ? 'Ventaja decisiva (+18 pts en Rugby)'
       : sport === 'nhl'
       ? 'Pago Anticipado (+3 goles ventaja en cualquier periodo)'
+      : sport === 'volleyball'
+      ? 'Ventaja decisiva (2-0 en sets)'
+      : sport === 'lacrosse'
+      ? 'Ventaja decisiva (+5 goles en Lacrosse)'
       : 'Pago Anticipado (+5 carreras ventaja)';
 
   const expTotal =
     params.expectedTotal ??
     match.odds?.overUnder ??
-    (sport === 'nba' ? 226 : sport === 'ncaab' ? 145 : sport === 'ncaaw' ? 136 : sport === 'ncaaf' ? 52.5 : sport === 'nfl' ? 44.5 : sport === 'mlb' ? 8.5 : 6.0);
+    (sport === 'nba'
+      ? 226
+      : sport === 'euroleague'
+      ? 162.5
+      : sport === 'ncaab'
+      ? 145
+      : sport === 'ncaaw'
+      ? 136
+      : sport === 'ncaaf'
+      ? 52.5
+      : sport === 'nfl'
+      ? 44.5
+      : sport === 'rugby'
+      ? 45.5
+      : sport === 'lacrosse'
+      ? 22.5
+      : sport === 'volleyball'
+      ? 3.8
+      : sport === 'mlb'
+      ? 8.5
+      : 6.0);
   const pFav = clampProb((an.probPct || 55) / 100, 0.5, 0.96);
-  const marginSigma = sport === 'nba' ? 12.1 : sport === 'ncaab' ? 11.4 : sport === 'ncaaw' ? 12.2 : sport === 'ncaaf' ? 15.2 : sport === 'nfl' ? 13.6 : sport === 'mlb' ? 3.2 : 1.9;
-  const totalSigma = sport === 'nba' ? 18.4 : sport === 'ncaab' ? 15.2 : sport === 'ncaaw' ? 14.8 : sport === 'ncaaf' ? 16.0 : sport === 'nfl' ? 13.8 : sport === 'mlb' ? 3.8 : 2.1;
+  const marginSigma =
+    sport === 'nba'
+      ? 12.1
+      : sport === 'euroleague'
+      ? 10.6
+      : sport === 'ncaab'
+      ? 11.4
+      : sport === 'ncaaw'
+      ? 12.2
+      : sport === 'ncaaf'
+      ? 15.2
+      : sport === 'nfl'
+      ? 13.6
+      : sport === 'rugby'
+      ? 13.2
+      : sport === 'lacrosse'
+      ? 3.8
+      : sport === 'volleyball'
+      ? 1.35
+      : sport === 'mlb'
+      ? 3.2
+      : 1.9;
+  const totalSigma =
+    sport === 'nba'
+      ? 18.4
+      : sport === 'euroleague'
+      ? 12.8
+      : sport === 'ncaab'
+      ? 15.2
+      : sport === 'ncaaw'
+      ? 14.8
+      : sport === 'ncaaf'
+      ? 16.0
+      : sport === 'nfl'
+      ? 13.8
+      : sport === 'rugby'
+      ? 14.5
+      : sport === 'lacrosse'
+      ? 4.2
+      : sport === 'volleyball'
+      ? 1.15
+      : sport === 'mlb'
+      ? 3.8
+      : 2.1;
 
   const zEst = Math.log(pFav / (1 - pFav)) / 1.702;
   const expMarginFav = zEst * marginSigma;

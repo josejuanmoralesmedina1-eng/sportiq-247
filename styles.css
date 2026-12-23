@@ -5967,11 +5967,11 @@ body {
 /* V24 OMNI-WORLD: FLOATING CONTACT BUBBLES, MESSAGES VIEW & LAPTOP POLISH   */
 /* ========================================================================= */
 
-/* Floating Contact Bubbles Dock (bottom-left — never overlaps bottom-right Ticket FAB) */
+/* Floating Contact Bubbles Dock (Desktop: bottom-right cleanly out of card text; Mobile: bottom-left across from Ticket FAB) */
 .contact-bubbles-dock {
   position: fixed;
-  left: 18px;
-  bottom: 20px;
+  right: 18px;
+  bottom: 18px;
   z-index: 66;
   display: flex;
   flex-direction: column;
@@ -5979,12 +5979,12 @@ body {
 }
 
 .contact-bubble {
-  width: 48px;
-  height: 48px;
+  width: 44px;
+  height: 44px;
   border-radius: 50%;
   display: grid;
   place-items: center;
-  font-size: 20px;
+  font-size: 19px;
   text-decoration: none;
   cursor: pointer;
   color: #f8fafc;
@@ -6056,6 +6056,14 @@ body {
   outline: none;
   border-color: #8b5cf6;
   box-shadow: 0 0 0 2px rgba(139, 92, 246, 0.22);
+}
+
+.contact-form input:-webkit-autofill,
+.contact-form input:-webkit-autofill:hover,
+.contact-form input:-webkit-autofill:focus {
+  -webkit-text-fill-color: #f8fafc;
+  -webkit-box-shadow: 0 0 0 1000px #090d18 inset;
+  transition: background-color 5000s ease-in-out 0s;
 }
 
 .contact-email-pill {
@@ -6137,6 +6145,7 @@ body {
 @media (max-width: 860px) {
   .contact-bubbles-dock {
     left: 12px;
+    right: auto;
     bottom: calc(70px + env(safe-area-inset-bottom));
     flex-direction: row;
     gap: 8px;
