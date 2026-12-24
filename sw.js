@@ -1,6 +1,6 @@
 // SportIQ 24/7 — Lightweight Network-First PWA Service Worker
 // Enables instant home-screen installation on Android/iOS without caching stale live odds!
-const CACHE_NAME = 'sportiq-shell-v31';
+const CACHE_NAME = 'sportiq-shell-v32';
 const SHELL_ASSETS = ['/manifest.json', '/icon.svg'];
 
 self.addEventListener('install', (event) => {

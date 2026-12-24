@@ -182,7 +182,7 @@ module.exports = async function handler(req, res) {
   const rssEnUrl = `https://news.google.com/rss/search?q=${encodeURIComponent(qEn)}&hl=en-US&gl=US&ceid=US:en`;
   const rssEsUrl = `https://news.google.com/rss/search?q=${encodeURIComponent(qEs)}&hl=es-419&gl=MX&ceid=MX:es-419`;
   const redditUrl = `https://www.reddit.com/r/${encodeURIComponent(sub)}/search.json?q=${encodeURIComponent(`${home} OR ${away}`)}&restrict_sr=1&sort=new&t=day&limit=16`;
-  const espnNewsUrl = leaguePath && !leaguePath.includes('euroleague') && !leaguePath.includes('all')
+  const espnNewsUrl = leaguePath && !leaguePath.includes('euroleague') && leaguePath !== 'soccer/all'
     ? `https://site.api.espn.com/apis/site/v2/sports/${leaguePath}/news?limit=25`
     : null;
 

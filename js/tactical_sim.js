@@ -296,7 +296,7 @@ function extractLastGamePlayers(summary, teamId, sport) {
 }
 
 async function fetchTeamTacticalBundle(leaguePath, teamId, sport, currentEventId) {
-  if (!leaguePath || !teamId || leaguePath.includes('euroleague') || leaguePath.includes('all')) {
+  if (!leaguePath || !teamId || leaguePath.includes('euroleague') || leaguePath === 'soccer/all') {
     return null;
   }
   const cacheKey = `${leaguePath}:${teamId}`;

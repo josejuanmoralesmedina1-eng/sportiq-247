@@ -977,7 +977,7 @@ export function mountInjuryAndLast10Center(containerEl, match, deep) {
         <div class="l10-ph-left">
           ${
             player.headshot
-              ? `<img src="${esc(player.headshot)}" alt="" class="l10-avatar" onerror="this.style.display='none'" />`
+              ? `<img src="${esc(player.headshot)}" alt="" class="l10-avatar" onerror="this.remove()" />`
               : `<div class="l10-avatar l10-avatar-ph">${match.emoji}</div>`
           }
           <div>
@@ -1248,7 +1248,7 @@ export function mountInjuryAndLast10Center(containerEl, match, deep) {
                 <button type="button" class="med-player-chip ${p.cls} ${p.origIdx === selectedPlayerIdx ? 'active' : ''}" data-med-idx="${p.origIdx}">
                   ${
                     p.headshot
-                      ? `<img src="${esc(p.headshot)}" alt="" class="mpc-img" onerror="this.style.display='none'" />`
+                      ? `<img src="${esc(p.headshot)}" alt="" class="mpc-img" onerror="this.remove()" />`
                       : `<span class="mpc-img mpc-ph">${p.teamSide === 'home' ? '🏠' : '✈️'}</span>`
                   }
                   <div class="mpc-info">
