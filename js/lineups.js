@@ -32,8 +32,29 @@ async function fetchJsonSmart(url, timeoutMs = 8000) {
     if (isLocalServer()) {
       return await tryFetch(APP_CONFIG.proxyBase + encodeURIComponent(url));
     }
+    if (location.protocol === 'https:' && /site(?:\.web)?\.api\.espn\.com/i.test(url)) {
+      return await tryFetch(`/api/espn?url=${encodeURIComponent(url)}`);
+    }
     throw new Error('lineup_fetch_err');
   }
+}
+
+async function fetchWarmupIntelSmart(match) {
+  if (location.protocol === 'https:' && !isLocalServer()) {
+    try {
+      const qs = new URLSearchParams({
+        home: match.home.name,
+        away: match.away.name,
+        sport: match.sport,
+        leaguePath: match.leaguePath || '',
+      });
+      const r = await fetch(`/api/intel?${qs.toString()}`, { cache: 'no-store' });
+      if (r.ok) return await r.json();
+    } catch {
+      // non-fatal
+    }
+  }
+  return null;
 }
 
 async function fetchRssText(url, timeoutMs = 7500) {
@@ -139,9 +160,10 @@ async function inspectMatchLineup(match) {
   const summaryPath = match.leaguePath === 'soccer/all' ? 'soccer/eng.1' : match.leaguePath;
   const regInfo = buildRegionalLineupQuery(match);
 
-  const [summary, rssXml] = await Promise.all([
+  const [summary, rssXml, warmupIntel] = await Promise.all([
     fetchJsonSmart(`${ESPN_SITE}/${summaryPath}/summary?event=${match.espnEventId}`).catch(() => null),
     fetchRssText(regInfo.url).catch(() => null),
+    fetchWarmupIntelSmart(match).catch(() => null),
   ]);
 
   let homeFormation = '';
@@ -205,7 +227,19 @@ async function inspectMatchLineup(match) {
 
   const benchedHomeStars = findBenchedStars(match.home.leaderNames, homeStarters, homeBench);
   const benchedAwayStars = findBenchedStars(match.away.leaderNames, awayStarters, awayBench);
-  const scoop = parseLineupScoopFromRss(rssXml, match.home.name, match.away.name);
+  const rssScoop = parseLineupScoopFromRss(rssXml, match.home.name, match.away.name);
+  const intelTop = warmupIntel?.items?.[0] || null;
+  const scoop =
+    rssScoop ||
+    (intelTop
+      ? {
+          title: intelTop.title,
+          source: intelTop.source,
+          isUrgentOut: intelTop.kind === 'missing_warmup',
+          kind: intelTop.kind,
+          ageMin: intelTop.ageMin,
+        }
+      : null);
 
   const hasOfficialXI = homeStarters.length >= 5 || awayStarters.length >= 5;
   const favIsHome = match.analysis?.favSide === 'home';

@@ -11,41 +11,41 @@ const SUPABASE_SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
 const DRY_RUN = !SUPABASE_URL || !SUPABASE_SERVICE_KEY;
 
 const FEEDS = [
-  { sport: 'nba', label: 'NBA', path: 'basketball/nba' },
-  { sport: 'nba', label: 'NBA G League', path: 'basketball/nba-development' },
-  { sport: 'ncaab', label: 'NCAAB', path: 'basketball/mens-college-basketball' },
-  { sport: 'ncaaw', label: 'NCAAW', path: 'basketball/womens-college-basketball' },
-  { sport: 'nfl', label: 'NFL', path: 'football/nfl' },
-  { sport: 'nfl', label: 'CFL', path: 'football/cfl' },
-  { sport: 'ncaaf', label: 'NCAAF', path: 'football/college-football' },
-  { sport: 'nhl', label: 'NHL', path: 'hockey/nhl' },
-  { sport: 'nhl', label: 'NCAA Hockey', path: 'hockey/mens-college-hockey' },
-  { sport: 'mlb', label: 'MLB', path: 'baseball/mlb' },
-  { sport: 'mlb', label: 'Liga ARCO LMP', path: 'baseball/mexican-winter-league' },
-  { sport: 'mlb', label: 'LIDOM', path: 'baseball/dominican-winter-league' },
-  { sport: 'rugby', label: 'Six Nations', path: 'rugby/180659' },
-  { sport: 'rugby', label: 'Gallagher Prem', path: 'rugby/267979' },
-  { sport: 'rugby', label: 'URC Rugby', path: 'rugby/270557' },
-  { sport: 'rugby', label: 'Super Rugby', path: 'rugby/242041' },
-  { sport: 'volleyball', label: 'Voleibol NCAA', path: 'volleyball/mens-college-volleyball' },
-  { sport: 'lacrosse', label: 'PLL Lacrosse', path: 'lacrosse/pll' },
-  { sport: 'soccer', label: 'Premier League', path: 'soccer/eng.1' },
-  { sport: 'soccer', label: 'Championship', path: 'soccer/eng.2' },
-  { sport: 'soccer', label: 'LaLiga', path: 'soccer/esp.1' },
-  { sport: 'soccer', label: 'Liga MX', path: 'soccer/mex.1' },
-  { sport: 'soccer', label: 'Liga MX Femenil', path: 'soccer/mex.w' },
-  { sport: 'soccer', label: 'Serie A', path: 'soccer/ita.1' },
-  { sport: 'soccer', label: 'Bundesliga', path: 'soccer/ger.1' },
-  { sport: 'soccer', label: 'Ligue 1', path: 'soccer/fra.1' },
-  { sport: 'soccer', label: 'Champions League', path: 'soccer/uefa.champions' },
-  { sport: 'soccer', label: 'Europa League', path: 'soccer/uefa.europa' },
-  { sport: 'soccer', label: 'Eredivisie', path: 'soccer/ned.1' },
-  { sport: 'soccer', label: 'Liga Portugal', path: 'soccer/por.1' },
-  { sport: 'soccer', label: 'Liga Bélgica', path: 'soccer/bel.1' },
-  { sport: 'soccer', label: 'Scottish Prem', path: 'soccer/sco.1' },
-  { sport: 'soccer', label: 'Brasileirão', path: 'soccer/bra.1' },
-  { sport: 'soccer', label: 'Liga Argentina', path: 'soccer/arg.1' },
-  { sport: 'soccer', label: 'Saudi Pro League', path: 'soccer/ksa.1' },
+  { id: 'nba', sport: 'nba', label: 'NBA', path: 'basketball/nba' },
+  { id: 'nba-development', sport: 'nba', label: 'NBA G League', path: 'basketball/nba-development' },
+  { id: 'ncaab', sport: 'ncaab', label: 'NCAAB', path: 'basketball/mens-college-basketball' },
+  { id: 'ncaaw', sport: 'ncaaw', label: 'NCAAW', path: 'basketball/womens-college-basketball' },
+  { id: 'nfl', sport: 'nfl', label: 'NFL', path: 'football/nfl' },
+  { id: 'cfl', sport: 'nfl', label: 'CFL', path: 'football/cfl' },
+  { id: 'ncaaf', sport: 'ncaaf', label: 'NCAAF', path: 'football/college-football' },
+  { id: 'nhl', sport: 'nhl', label: 'NHL', path: 'hockey/nhl' },
+  { id: 'ncaah', sport: 'nhl', label: 'NCAA Hockey', path: 'hockey/mens-college-hockey' },
+  { id: 'mlb', sport: 'mlb', label: 'MLB', path: 'baseball/mlb' },
+  { id: 'lmp', sport: 'mlb', label: 'Liga ARCO LMP', path: 'baseball/mexican-winter-league' },
+  { id: 'lidom', sport: 'mlb', label: 'LIDOM', path: 'baseball/dominican-winter-league' },
+  { id: 'rugby.six', sport: 'rugby', label: 'Six Nations', path: 'rugby/180659' },
+  { id: 'rugby.prem', sport: 'rugby', label: 'Gallagher Prem', path: 'rugby/267979' },
+  { id: 'rugby.urc', sport: 'rugby', label: 'URC Rugby', path: 'rugby/270557' },
+  { id: 'rugby.super', sport: 'rugby', label: 'Super Rugby', path: 'rugby/242041' },
+  { id: 'volleyball.ncaa', sport: 'volleyball', label: 'Voleibol NCAA', path: 'volleyball/mens-college-volleyball' },
+  { id: 'lacrosse.pll', sport: 'lacrosse', label: 'PLL Lacrosse', path: 'lacrosse/pll' },
+  { id: 'eng.1', sport: 'soccer', label: 'Premier League', path: 'soccer/eng.1' },
+  { id: 'eng.2', sport: 'soccer', label: 'Championship', path: 'soccer/eng.2' },
+  { id: 'esp.1', sport: 'soccer', label: 'LaLiga', path: 'soccer/esp.1' },
+  { id: 'mex.1', sport: 'soccer', label: 'Liga MX', path: 'soccer/mex.1' },
+  { id: 'mex.w', sport: 'soccer', label: 'Liga MX Femenil', path: 'soccer/mex.w' },
+  { id: 'ita.1', sport: 'soccer', label: 'Serie A', path: 'soccer/ita.1' },
+  { id: 'ger.1', sport: 'soccer', label: 'Bundesliga', path: 'soccer/ger.1' },
+  { id: 'fra.1', sport: 'soccer', label: 'Ligue 1', path: 'soccer/fra.1' },
+  { id: 'uefa.champions', sport: 'soccer', label: 'Champions League', path: 'soccer/uefa.champions' },
+  { id: 'uefa.europa', sport: 'soccer', label: 'Europa League', path: 'soccer/uefa.europa' },
+  { id: 'ned.1', sport: 'soccer', label: 'Eredivisie', path: 'soccer/ned.1' },
+  { id: 'por.1', sport: 'soccer', label: 'Liga Portugal', path: 'soccer/por.1' },
+  { id: 'bel.1', sport: 'soccer', label: 'Liga Bélgica', path: 'soccer/bel.1' },
+  { id: 'sco.1', sport: 'soccer', label: 'Scottish Prem', path: 'soccer/sco.1' },
+  { id: 'bra.1', sport: 'soccer', label: 'Brasileirão', path: 'soccer/bra.1' },
+  { id: 'arg.1', sport: 'soccer', label: 'Liga Argentina', path: 'soccer/arg.1' },
+  { id: 'ksa.1', sport: 'soccer', label: 'Saudi Pro League', path: 'soccer/ksa.1' },
 ];
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -125,7 +125,8 @@ async function scanAndSeal() {
         const away = comp.competitors?.find((c) => c.homeAway === 'away');
         if (!home || !away) continue;
 
-        const uid = `${feed.path}::${ev.id}`;
+        const uid = `${feed.id}_${ev.id}`;
+        const legacyUid = `${feed.path}::${ev.id}`;
         const state = ev.status?.type?.state || 'pre';
         const kickoffISO = ev.date || new Date().toISOString();
         const kickoffMs = new Date(kickoffISO).getTime();
@@ -134,13 +135,15 @@ async function scanAndSeal() {
           const hs = parseInt(home.score, 10);
           const as = parseInt(away.score, 10);
           if (!Number.isNaN(hs) && !Number.isNaN(as)) {
-            finishedMap.set(uid, {
+            const resObj = {
               homeScore: hs,
               awayScore: as,
               scoreText: `${hs} - ${as}`,
               winnerSide: hs > as ? 'home' : as > hs ? 'away' : 'draw',
               winnerName: hs > as ? home.team.displayName : as > hs ? away.team.displayName : 'Empate',
-            });
+            };
+            finishedMap.set(uid, resObj);
+            finishedMap.set(legacyUid, resObj);
           }
           continue;
         }
@@ -157,13 +160,20 @@ async function scanAndSeal() {
         let pHome = 0.54;
         if (pHml && pAml) {
           pHome = pHml / (pHml + pAml);
+        } else if (typeof odds0.spread === 'number' && Math.abs(odds0.spread) > 0) {
+          // Canonical ESPN spread sign: negative (<0) favors home, positive (>0) favors away!
+          const sd = feed.sport === 'soccer' ? 1.35 : feed.sport === 'nhl' ? 1.85 : feed.sport === 'nba' ? 12.1 : feed.sport === 'ncaaf' ? 15.0 : 13.4;
+          const z = (-odds0.spread) / sd;
+          pHome = clamp(1 / (1 + Math.exp(-1.702 * z)), 0.06, 0.94);
         } else {
-          const rawH = hRec.wr + 0.04;
+          const rawH = hRec.wr + 0.03;
           pHome = clamp(rawH / (rawH + aRec.wr), 0.18, 0.86);
         }
 
         const favSide = pHome >= 0.5 ? 'home' : 'away';
-        const favProb = clamp(Math.max(pHome, 1 - pHome), 0.5, 0.94);
+        let favProb = clamp(Math.max(pHome, 1 - pHome), 0.5, 0.94);
+        if (feed.sport === 'nhl') favProb = Math.min(favProb, 0.695);
+        if (feed.sport === 'ncaaw' && !(pHml && pAml)) favProb = Math.min(favProb, 0.815);
         const favName = favSide === 'home' ? home.team.shortDisplayName || home.team.displayName : away.team.shortDisplayName || away.team.displayName;
         const mc10kPct = runQuickAntithetic10k(uid, favProb, feed.sport);
         const finalPct = +((favProb * 100 * 0.65 + mc10kPct * 0.35)).toFixed(1);
@@ -172,6 +182,10 @@ async function scanAndSeal() {
         const lockedAtISO = new Date().toISOString();
         const estFavOdds = +(Math.max(1.03, (100 / Math.max(12, finalPct)) * 0.95)).toFixed(2);
         const prediction = {
+          winnerMode: 'moneyline',
+          winnerSide: favSide,
+          winnerName: favName,
+          winnerLabel: `Gana ${favName}`,
           favSide,
           favName,
           probPct: finalPct,

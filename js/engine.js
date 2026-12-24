@@ -405,6 +405,10 @@ function scoreTeamInjuryImpact(injuries, leaderNames = [], sport = 'nba') {
     score += w;
   }
 
+  // Cumulative rotation depletion (e.g. 4+ rotation players out hurts bench units like Knicks/Bulls!)
+  if (outCount >= 4) score += 1.4;
+  else if (outCount >= 3) score += 0.65;
+
   return {
     impactScore: +score.toFixed(2),
     outCount,
@@ -560,8 +564,10 @@ function parseTeamEvent(ev, league, dayKey, injuriesMap, b2bSet, leagueStandings
   const homeLinescores = (home.linescores || []).map((ls) => Number(ls.value ?? ls.displayValue ?? 0));
   const awayLinescores = (away.linescores || []).map((ls) => Number(ls.value ?? ls.displayValue ?? 0));
 
-  const homeB2B = b2bSet.has(`${league.path}:${homeId}`);
-  const awayB2B = b2bSet.has(`${league.path}:${awayId}`);
+  // CRITICAL FIX v28: Only flag B2B on TODAY's matches! Yesterday's scoreboard must NEVER mark tomorrow/+2d games as B2B!
+  const isTodayGame = resolvedDayKey === 'today';
+  const homeB2B = isTodayGame && b2bSet.has(`${league.path}:${homeId}`);
+  const awayB2B = isTodayGame && b2bSet.has(`${league.path}:${awayId}`);
   const homeStanding = leagueStandingsMap?.get(homeId) || null;
   const awayStanding = leagueStandingsMap?.get(awayId) || null;
   const homePitcher = league.sport === 'mlb' ? extractMlbProbablePitcher(home) : null;
@@ -992,17 +998,17 @@ function computeSmartTotalsAndProps(match, probPct, poisson, tennisMarkov, injHo
       deltaPts += odds.lineMovement.totalShift * 0.75;
     }
 
-    // 2. Fatigue slowdown (B2B kills legs & 3P%!)
+    // 2. Fatigue slowdown (calibrated realistic B2B effect — never blindly subtract -8 pts off Vegas O/U!)
     const b2bCount = (home.isB2B ? 1 : 0) + (away.isB2B ? 1 : 0);
     if (sport === 'nba' || sport === 'ncaab' || sport === 'ncaaw') {
-      deltaPts -= b2bCount * 3.8;
+      deltaPts -= b2bCount * 1.3;
       // Missing star scorers drop total
       const starsMissing = (injHome?.starOut?.length || 0) + (injAway?.starOut?.length || 0);
-      deltaPts -= starsMissing * 4.5;
-      // High-line regression (230+ NBA lines statistically regress Under when fatigued)
-      if (sport === 'nba' && line >= 229.5) deltaPts -= 2.4;
-      if (sport === 'nba' && line <= 213.5 && b2bCount === 0 && starsMissing === 0) deltaPts += 2.2;
-      if (physics && physics.elevM >= 1500) deltaPts += 1.6; // Denver altitude slightly faster transition
+      deltaPts -= starsMissing * 3.2;
+      // Extreme high-line regression only at very high totals
+      if (sport === 'nba' && line >= 235.5) deltaPts -= 1.2;
+      if (sport === 'nba' && line <= 212.5 && b2bCount === 0 && starsMissing === 0) deltaPts += 1.6;
+      if (physics && physics.elevM >= 1500) deltaPts += 1.4; // Denver altitude slightly faster transition
     } else if (sport === 'nhl') {
       deltaPts -= b2bCount * 0.25;
       // Audited fact: NHL 6.5 lines finish UNDER most of the time!
@@ -1165,7 +1171,10 @@ export function analyzeMatch(match) {
   } else if (typeof odds.spread === 'number' && Math.abs(odds.spread) > 0) {
     const approxProb = spreadToWinProb(Math.abs(odds.spread), sport);
     const det = (odds.details || '').toUpperCase();
-    favSide = away.abbr && det.startsWith(away.abbr.toUpperCase()) ? 'away' : 'home';
+    // Canonical ESPN spread sign: negative spread (<0) means HOME is favored; positive (>0) means AWAY is favored!
+    if (odds.spread > 0) favSide = 'away';
+    else if (odds.spread < 0) favSide = 'home';
+    else favSide = away.abbr && det.startsWith(away.abbr.toUpperCase()) ? 'away' : 'home';
     marketProb = Math.min(95, Math.max(50, approxProb));
     devigMethod = 'Normal CDF (Spread)';
   }
@@ -1181,15 +1190,17 @@ export function analyzeMatch(match) {
 
   if (!venue.neutral && sport !== 'tennis' && sport !== 'ufc') {
     homeLogit +=
-      sport === 'ncaab' || sport === 'ncaaw'
-        ? 0.34
-        : sport === 'soccer'
+      sport === 'ncaab'
         ? 0.30
+        : sport === 'ncaaw'
+        ? 0.24
+        : sport === 'soccer'
+        ? 0.28
         : sport === 'nba'
-        ? 0.22
+        ? 0.16
         : sport === 'nfl' || sport === 'ncaaf'
-        ? 0.18
-        : 0.12;
+        ? 0.16
+        : 0.11;
   }
 
   const hRec = parseRecord(home.record);
@@ -1241,8 +1252,8 @@ export function analyzeMatch(match) {
     if (home.rank && away.rank) homeLogit += (r2 - r1) * 0.036;
   }
 
-  if (home.isB2B && !away.isB2B) homeLogit -= 0.24;
-  else if (away.isB2B && !home.isB2B) homeLogit += 0.24;
+  if (home.isB2B && !away.isB2B) homeLogit -= 0.16;
+  else if (away.isB2B && !home.isB2B) homeLogit += 0.16;
 
   // Star-weighted injury differential in log-odds!
   const injDiff = injAway.impactScore - injHome.impactScore;
@@ -1266,10 +1277,10 @@ export function analyzeMatch(match) {
     modelProb = favSide === 'home' ? modelHomePct : modelAwayPct;
   }
 
-  const fav = favSide === 'home' ? home : away;
-  const dog = favSide === 'home' ? away : home;
-  const favInj = favSide === 'home' ? injHome : injAway;
-  const dogInj = favSide === 'home' ? injAway : injHome;
+  let fav = favSide === 'home' ? home : away;
+  let dog = favSide === 'home' ? away : home;
+  let favInj = favSide === 'home' ? injHome : injAway;
+  let dogInj = favSide === 'home' ? injAway : injHome;
 
   // 4. V6 Sharp Steam / Reverse Line Movement Detection (Open vs Current!)
   const lm = odds.lineMovement || {};
@@ -1306,9 +1317,12 @@ export function analyzeMatch(match) {
   const bioHome = computeBiomechanicalProfile(home, null, match.weather || { elevation: instantElev }, false, sport);
   const bioAway = computeBiomechanicalProfile(away, null, match.weather || { elevation: instantElev }, true, sport);
 
-  if (fav.isB2B) {
-    logitAdj -= 0.22;
-    risks.push(`🔋 Fatiga Biomecánica B2B: ${fav.name} jugó AYER (ACWR elevado)`);
+  // Only penalize relative B2B fatigue (if BOTH teams are B2B, fatigue cancels out!)
+  if (fav.isB2B && !dog.isB2B) {
+    logitAdj -= 0.11;
+    risks.push(`🔋 Fatiga B2B: ${fav.name} jugó AYER vs ${dog.name} descansado`);
+  } else if (fav.isB2B && dog.isB2B) {
+    risks.push(`🔋 Ambos equipos vienen de jugar ayer (B2B mutuo)`);
   }
 
   if (favInj.starOut.length) {
@@ -1363,9 +1377,24 @@ export function analyzeMatch(match) {
     probPct = +(bayesianLogitFuse([{ prob: modelProb / 100, weight: 1.0 }], logitAdj) * 100).toFixed(1);
   }
 
+  // CRITICAL FIX v28: If adjustments push favorite below 50%, FLIP to the actual favored opponent instead of clamping at 50%!
+  if (probPct < 50 && sport !== 'soccer') {
+    favSide = favSide === 'home' ? 'away' : 'home';
+    fav = favSide === 'home' ? home : away;
+    dog = favSide === 'home' ? away : home;
+    favInj = favSide === 'home' ? injHome : injAway;
+    dogInj = favSide === 'home' ? injAway : injHome;
+    probPct = +(100 - probPct).toFixed(1);
+    if (marketProb !== null) marketProb = +(100 - marketProb).toFixed(1);
+    modelProb = favSide === 'home' ? modelHomePct : modelAwayPct;
+  }
+
   if (sport === 'nhl') {
     probPct = Math.min(probPct, 69.5);
     risks.push('🏒 Alta varianza NHL: porteros alteran la distribución esperada');
+  } else if (sport === 'ncaaw' && marketProb === null) {
+    // High-variance college women's without real Vegas ML: prevent overconfident 86–92% picks!
+    probPct = Math.min(probPct, 81.5);
   }
 
   probPct = +Math.max(50, Math.min(94.8, probPct)).toFixed(1);

@@ -73,6 +73,7 @@ const runLocalPrivateLabsIfAvailable = (matches) => {
     .catch(() => {});
 };
 import { getSavedOddsApiKey, syncPinnacleMultiBookConsensus } from './oddsapi.js';
+import { fetchTacticalMatchIntel, renderTacticalMatchupPanel } from './tactical_sim.js';
 import { runFiveMinuteLineupSweep } from './lineups.js';
 import {
   evaluateTenthManCouncil,
@@ -2951,6 +2952,8 @@ async function openDeepModal(m, activeTab = 'overview') {
         </div>
         <!-- CENTRO MÉDICO INTERACTIVO: BAJAS CONFIRMADAS, LESIONADOS JUGANDO (ÚLT. 3) & GRÁFICA DE BARRAS ÚLTIMOS 10 -->
         <div id="modalInjuryLast10Mount" style="margin-top:12px"></div>
+        <!-- SIMULADOR TÁCTICO 10,000: 1vs1 TODOS CONTRA TODOS + CHOQUE DE ESTILOS + CALENTAMIENTO + AUSENTES/CARAS NUEVAS -->
+        <div id="modalTactical1v1Mount" style="margin-top:12px"></div>
         ${
           whatIfPlayersPool.length
             ? `<div class="whatif-sim-box" id="whatIfBox">
@@ -3594,6 +3597,20 @@ async function openDeepModal(m, activeTab = 'overview') {
   renderDrafteaSection();
   renderDrafteaPlayerPhotoCards();
   mountInjuryAndLast10Center(document.getElementById('modalInjuryLast10Mount'), m, deep);
+
+  const tacMount = document.getElementById('modalTactical1v1Mount');
+  if (tacMount) {
+    tacMount.innerHTML = renderTacticalMatchupPanel(m, m._tacticalIntel || null);
+    fetchTacticalMatchIntel(m, deep?.rawSummary || null)
+      .then((tac) => {
+        if (tac && tacMount.isConnected) {
+          tacMount.innerHTML = renderTacticalMatchupPanel(m, tac);
+        }
+      })
+      .catch(() => {
+        if (tacMount.isConnected) tacMount.innerHTML = '';
+      });
+  }
 
   el.modalBody.querySelectorAll('#deepTabsBar .deep-tab-btn').forEach((tb) => {
     tb.addEventListener('click', () => {

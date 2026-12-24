@@ -31,8 +31,8 @@ module.exports = async function handler(req, res) {
     return res.status(403).json({ ok: false, error: 'Host not allowed' });
   }
 
-  // Longer edge cache for gamelogs, standings, injuries & schedules; short cache for live scoreboards
-  const isSlowChanging = /gamelog|standings|injuries|schedule|statistics|rankings/i.test(parsed.pathname);
+  // Longer edge cache for gamelogs, standings, injuries, depthcharts, rosters & schedules; short cache for live scoreboards
+  const isSlowChanging = /gamelog|standings|injuries|schedule|statistics|rankings|depthcharts|roster|news/i.test(parsed.pathname);
   res.setHeader(
     'Cache-Control',
     isSlowChanging

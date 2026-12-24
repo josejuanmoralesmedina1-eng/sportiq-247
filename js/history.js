@@ -757,15 +757,17 @@ export class HistoryManager {
     const p = entry.prediction;
     const checks = [];
 
-    // 1. Primary outcome check (Moneyline OR Double Chance 1X/X2)
+    // 1. Primary outcome check (Moneyline OR Double Chance 1X/X2) — also compatible with cron favSide/favName
     const isDC = p.winnerMode === 'double_chance';
+    const wSide = p.winnerSide || p.favSide;
+    const wName = p.winnerName || p.favName || 'Favorito';
     const winHit = isDC
-      ? actual.winnerSide === p.winnerSide || actual.winnerSide === 'draw'
-      : actual.winnerSide === p.winnerSide;
+      ? actual.winnerSide === wSide || actual.winnerSide === 'draw'
+      : actual.winnerSide === wSide;
     checks.push({
       key: 'winner',
       label: isDC ? 'Doble Oportunidad' : 'Ganador',
-      predicted: `${p.winnerLabel || `Gana ${p.winnerName}`} (${p.probPct}%)`,
+      predicted: `${p.winnerLabel || `Gana ${wName}`} (${p.probPct}%)`,
       real: `${actual.winnerName} (${actual.scoreStr})`,
       hit: winHit,
     });
@@ -1529,7 +1531,7 @@ export class HistoryManager {
             e.lockedAtISO,
             e.sealHash || 'legacy',
             'Ganador',
-            `${e.prediction?.winnerLabel || e.prediction?.winnerName} (${e.prediction?.probPct}%)`,
+            `${e.prediction?.winnerLabel || e.prediction?.winnerName || e.prediction?.favName || 'Favorito'} (${e.prediction?.probPct}%)`,
             'PENDIENTE',
             'PENDIENTE',
             url,
