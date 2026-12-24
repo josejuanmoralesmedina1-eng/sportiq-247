@@ -506,7 +506,7 @@ export class ParlayManager {
       // Strict anti-trap gate: NEVER put RLM-against, star-injured favorites, or high-variance NHL coinflips into 20x–25x tickets!
       if (an.steamSignal?.type === 'against') continue;
       if (an.starInjuryAlert?.length) continue;
-      if (m.sport === 'nhl' && an.probPct < 69) continue;
+      if (m.sport === 'nhl') continue;
       if (m.sport === 'ncaaw' && an.probPct < 74) continue;
 
       const leg = makeLegFromMatch(m, true);
