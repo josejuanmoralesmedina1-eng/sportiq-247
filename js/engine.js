@@ -1960,22 +1960,31 @@ export function buildTeamStatMarkets(match) {
       totDir = 'over';
       totProb = studentTOverPct(refTot, totLine, sport === 'nba' ? 18.4 : 15.2);
     }
-    rows.push({
-      key: 'points',
-      icon: '🎯',
-      name: 'Puntos Totales',
-      dir: totDir,
-      line: totLine,
-      pickLabel: smartTotal ? smartTotal.label : `Proy. ~${baseTot} Pts`,
-      projection: liveIntel?.projFinalTotal
-        ? `VIVO ritmo proy. ~${liveIntel.projFinalTotal} pts`
-        : realPtsSum
-        ? `Real ${hR.ptsPG}+${aR.ptsPG} → ~${baseTot} pts`
-        : `Modelo ~${baseTot} pts`,
-      probPct: totProb,
-      detail: odds.overUnder ? `Línea ${odds.overUnder} · Proyección SportIQ` : 'Ritmo anotador · Proyección SportIQ',
-      sealable: false,
-    });
+    const hasRealTotalBasis =
+      Boolean(smartTotal) ||
+      typeof odds.overUnder === 'number' ||
+      realPtsSum !== null ||
+      standingTot !== null ||
+      (analysis.homeWinRatioPct != null && analysis.awayWinRatioPct != null);
+
+    if (hasRealTotalBasis) {
+      rows.push({
+        key: 'points',
+        icon: '🎯',
+        name: 'Puntos Totales',
+        dir: totDir,
+        line: totLine,
+        pickLabel: smartTotal ? smartTotal.label : `Proy. ~${baseTot} Pts`,
+        projection: liveIntel?.projFinalTotal
+          ? `VIVO ritmo proy. ~${liveIntel.projFinalTotal} pts`
+          : realPtsSum
+          ? `Real ${hR.ptsPG}+${aR.ptsPG} → ~${baseTot} pts`
+          : `Modelo ~${baseTot} pts`,
+        probPct: totProb,
+        detail: odds.overUnder ? `Línea ${odds.overUnder} · Proyección SportIQ` : 'Ritmo anotador · Proyección SportIQ',
+        sealable: false,
+      });
+    }
 
     const paceRatio = baseTot / (sport === 'euroleague' ? 162.5 : sport === 'nba' ? 225 : sport === 'ncaaw' ? 136 : 145);
     const b2bDamp = (home.isB2B || away.isB2B) ? 0.96 : 1.0;
@@ -2199,27 +2208,38 @@ export function buildTeamStatMarkets(match) {
   } else if (sport === 'rugby' || sport === 'lacrosse' || sport === 'volleyball') {
     const isVb = sport === 'volleyball';
     const isLax = sport === 'lacrosse';
-    const baseTot =
-      smartTotal?.projected ??
-      odds.overUnder ??
-      analysis.kenpom?.expTotal ??
-      (isVb ? 3.8 : isLax ? 22.5 : 46.5);
-    const line = isVb ? 3.5 : Math.floor(baseTot - (isLax ? 2.0 : 3.5)) + 0.5;
-    const sd = isVb ? 0.9 : isLax ? 4.2 : 12.5;
-    const unit = isVb ? 'Sets' : isLax ? 'Goles' : 'Pts';
-    const pOver = studentTOverPct(baseTot, line, sd);
-    rows.push({
-      key: isVb ? 'sets' : 'points',
-      icon: isVb ? '🏐' : isLax ? '🥍' : '🏉',
-      name: isVb ? 'Sets Totales' : isLax ? 'Goles Totales' : 'Puntos Totales',
-      dir: pOver >= 50 ? 'over' : 'under',
-      line,
-      pickLabel: `${pOver >= 50 ? '↑' : '↓'} ${line} ${unit}`,
-      projection: `Proy. ~${Number(baseTot).toFixed(1)} ${unit.toLowerCase()}`,
-      probPct: Math.max(pOver, +(100 - pOver).toFixed(1)),
-      detail: odds.overUnder ? `Línea ${odds.overUnder}` : 'Modelo eficiencia',
-      sealable: false,
-    });
+    const hasBasis =
+      typeof odds.overUnder === 'number' ||
+      Boolean(home.standing?.avgPF && away.standing?.avgPF) ||
+      (analysis.homeWinRatioPct != null && analysis.awayWinRatioPct != null);
+    if (hasBasis) {
+      const recAdj =
+        analysis.homeWinRatioPct != null && analysis.awayWinRatioPct != null
+          ? +(((analysis.homeWinRatioPct + analysis.awayWinRatioPct - 100) / 100) * (isVb ? 0.35 : isLax ? 2.4 : 4.8)).toFixed(1)
+          : 0;
+      const baseTot =
+        smartTotal?.projected ??
+        odds.overUnder ??
+        (home.standing?.avgPF && away.standing?.avgPF
+          ? +((home.standing.avgPF + away.standing.avgPA + away.standing.avgPF + home.standing.avgPA) / 2).toFixed(1)
+          : +((isVb ? 3.8 : isLax ? 22.5 : 46.5) + recAdj).toFixed(1));
+      const line = isVb ? 3.5 : Math.floor(baseTot - (isLax ? 2.0 : 3.5)) + 0.5;
+      const sd = isVb ? 0.9 : isLax ? 4.2 : 12.5;
+      const unit = isVb ? 'Sets' : isLax ? 'Goles' : 'Pts';
+      const pOver = studentTOverPct(baseTot, line, sd);
+      rows.push({
+        key: isVb ? 'sets' : 'points',
+        icon: isVb ? '🏐' : isLax ? '🥍' : '🏉',
+        name: isVb ? 'Sets Totales' : isLax ? 'Goles Totales' : 'Puntos Totales',
+        dir: pOver >= 50 ? 'over' : 'under',
+        line,
+        pickLabel: `${pOver >= 50 ? '↑' : '↓'} ${line} ${unit}`,
+        projection: `Proy. ~${Number(baseTot).toFixed(1)} ${unit.toLowerCase()}`,
+        probPct: Math.max(pOver, +(100 - pOver).toFixed(1)),
+        detail: odds.overUnder ? `Línea ${odds.overUnder}` : 'Eficiencia de equipos',
+        sealable: false,
+      });
+    }
   }
 
   // V17: Etiqueta explícita "Recomendado (+ / -)" para TODAS las filas de TODOS los deportes (cero confusión de si es + o -)
@@ -2656,7 +2676,7 @@ export async function loadAllMatches(onProgress = () => {}, selfCalModel = null,
           isB2B: false,
           oddsDec: null,
         },
-        odds: { provider: '', homeDec: null, awayDec: null, drawDec: null, spread: null, overUnder: 162.5, details: '', lineMovement: null, liveCurrent: null },
+        odds: { provider: '', homeDec: null, awayDec: null, drawDec: null, spread: null, overUnder: null, details: '', lineMovement: null, liveCurrent: null },
         weather: null,
       };
       pushMatchUnique(analyzeMatch(match));

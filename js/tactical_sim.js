@@ -43,16 +43,14 @@ async function fetchJsonSmart(url, timeoutMs = 8000) {
     !location.hostname.endsWith('netlify.app');
   const isEspnHost = /site(?:\.web)?\.api\.espn\.com/i.test(url);
 
-  // On Vercel HTTPS, route ESPN depthcharts/roster/schedule through our edge-cached /api/espn proxy FIRST (<150ms, zero CORS/throttling!)
+  // On Vercel HTTPS, route ESPN depthcharts/roster/schedule through our edge-cached /api/espn?soft=1 proxy FIRST (<150ms, zero CORS/404!)
   if (isHttpsVercel && isEspnHost) {
     try {
-      return await tryFetch(`/api/espn?url=${encodeURIComponent(url)}`);
+      const d = await tryFetch(`/api/espn?soft=1&url=${encodeURIComponent(url)}`);
+      if (d && d.ok === false && d.upstreamStatus) return null;
+      return d;
     } catch {
-      try {
-        return await tryFetch(url);
-      } catch {
-        return null;
-      }
+      return null;
     }
   }
   try {

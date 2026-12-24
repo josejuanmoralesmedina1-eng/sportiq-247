@@ -33,14 +33,20 @@ async function fetchJsonSmart(url, timeoutMs = 9000) {
       clearTimeout(t);
     }
   };
+  const isVercelHttps =
+    location.protocol === 'https:' &&
+    !isLocalServer() &&
+    !location.hostname.endsWith('netlify.app');
+  if (isVercelHttps && /^https:\/\/site(\.web)?\.api\.espn\.com\//.test(url)) {
+    const d = await tryFetch(`/api/espn?soft=1&url=${encodeURIComponent(url)}`);
+    if (d && d.ok === false && d.upstreamStatus) throw new Error('fetch_failed');
+    return d;
+  }
   try {
     return await tryFetch(url);
   } catch {
     if (isLocalServer()) {
       return await tryFetch(APP_CONFIG.proxyBase + encodeURIComponent(url));
-    }
-    if (location.protocol === 'https:' && /^https:\/\/site(\.web)?\.api\.espn\.com\//.test(url) && !location.hostname.endsWith('netlify.app')) {
-      return await tryFetch(`/api/espn?url=${encodeURIComponent(url)}`);
     }
     throw new Error('fetch_failed');
   }

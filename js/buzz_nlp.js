@@ -35,7 +35,7 @@ const SPORT_ESPN_NEWS = {
   tennis: 'https://site.api.espn.com/apis/site/v2/sports/tennis/atp/news?limit=20',
   mlb: 'https://site.api.espn.com/apis/site/v2/sports/baseball/mlb/news?limit=25',
   ufc: 'https://site.api.espn.com/apis/site/v2/sports/mma/ufc/news?limit=25',
-  rugby: 'https://site.api.espn.com/apis/site/v2/sports/rugby/news?limit=20',
+  rugby: null,
   volleyball: 'https://site.api.espn.com/apis/site/v2/sports/volleyball/womens-college-volleyball/news?limit=15',
   lacrosse: 'https://site.api.espn.com/apis/site/v2/sports/lacrosse/pll/news?limit=15',
 };
@@ -87,8 +87,11 @@ export async function fetchSportBuzzFeed(sport) {
 
   const promises = [];
   if (espnUrl) {
+    const fetchUrl = isHttpsVercel && !location.hostname.endsWith('netlify.app')
+      ? `/api/espn?soft=1&url=${encodeURIComponent(espnUrl)}`
+      : espnUrl;
     promises.push(
-      fetchJsonSafe(espnUrl).then((d) => {
+      fetchJsonSafe(fetchUrl).then((d) => {
         for (const art of d?.articles || []) {
           const text = `${art.headline || ''} ${art.description || ''} ${(art.categories || []).map((c) => c.description || '').join(' ')}`.trim();
           if (!text) continue;

@@ -815,8 +815,15 @@ function renderMatches() {
   const list = getFilteredMatches();
   const lgObj = state.leagueId !== 'all' ? LEAGUES.find((l) => l.id === state.leagueId) : null;
   const titleLabel = lgObj ? `${lgObj.emoji} ${lgObj.label}` : SPORT_META[state.sport]?.label || 'Todos';
-  el.feedTitle.textContent =
-    state.view === 'live' ? `🔴 Partidos en Vivo · ${titleLabel}` : `📅 Partidos (Próximos) · ${titleLabel}`;
+  const statusHeading =
+    state.view === 'live' || state.status === 'in'
+      ? `🔴 Partidos en Vivo · ${titleLabel}`
+      : state.status === 'post'
+      ? `🏁 Partidos (Finalizados) · ${titleLabel}`
+      : state.status === 'all'
+      ? `📅 Todos los Partidos · ${titleLabel}`
+      : `📅 Partidos (Próximos) · ${titleLabel}`;
+  el.feedTitle.textContent = statusHeading;
   el.feedCount.textContent = `${list.length} partido(s) mostrados`;
 
   if (!list.length) {
@@ -4841,7 +4848,7 @@ function renderMoneyView() {
 
   const whaleTableHtml = whaleRows.length
     ? `<div class="mt-table-scroll">
-        <table class="mt-table">
+        <table class="mt-table money-whale-table">
           <thead>
             <tr>
               <th>Partido / Mercado</th>
