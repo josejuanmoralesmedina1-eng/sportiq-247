@@ -54,7 +54,7 @@
           💬 Mensajes
         </button>
         <button class="view-tab hidden" id="btnViewDraftea" type="button" aria-hidden="true">
-          ⚡ Boosters Draftea
+          ⚡ Calculadora +EV
         </button>
       </nav>
 
@@ -82,7 +82,7 @@
         <button class="btn btn-emerald" id="btnAutoBlindado" title="Generar ticket seguro automático (hasta 5 rocas ≥80%)">
           🛡️ Seguro Auto
         </button>
-        <button class="btn btn-violet" id="btnAutoSonadora" title="Soñador Draftea (hasta 25 patas o tope 25,000x)">
+        <button class="btn btn-violet" id="btnAutoSonadora" title="Boleto Soñador (hasta 25 patas o tope 25,000x)">
           🚀 Soñador 25x
         </button>
         <button class="btn btn-ghost" id="btnCheckLineupsNow" title="Checar alineaciones oficiales y prensa regional ahora (automático cada 5 min)">
@@ -317,7 +317,7 @@
           <h2 id="feedTitle">Partidos Analizados</h2>
           <div class="feed-header-right">
             <div class="view-mode-toggle" id="viewModeToggle" role="group" aria-label="Cambiar vista de partidos">
-              <button class="vmt-btn active" data-vmode="compact" type="button" title="Vista limpia estilo Draftea: solo equipos y marcador, toca para ver todo adentro">✨ Compacto</button>
+              <button class="vmt-btn active" data-vmode="compact" type="button" title="Vista limpia y compacta: solo equipos y marcador, toca para ver todo adentro">✨ Compacto</button>
               <button class="vmt-btn" data-vmode="table" type="button" title="Una tabla completa de estadísticas por cada partido">📋 Tablas</button>
               <button class="vmt-btn" data-vmode="cards" type="button" title="Tarjetas detalladas completas">🃏 Detallado</button>
             </div>
@@ -332,7 +332,7 @@
         </div>
       </section>
 
-      <!-- RIGHT STICKY PARLAY SIMULATOR (DRAFTEA STYLE + BOOSTERS + AUTO GENERATORS) -->
+      <!-- RIGHT STICKY PARLAY SIMULATOR -->
       <aside class="parlay-column" id="parlayColumnDrawer">
         <div class="parlay-box">
           <div class="parlay-header">
@@ -415,14 +415,14 @@
             </div>
 
             <div class="draftea-cap-hint">
-              Límites Draftea: <strong>máx 25 patas</strong> · tope <strong>25,000x</strong> · Ordenado 100% → abajo
+              Límites del simulador: <strong>máx 25 patas</strong> · tope <strong>25,000x</strong> · Ordenado 100% → abajo
             </div>
           </div>
 
-          <!-- DRAFTEA BOOSTER SIMULATOR (OCULTO POR PREFERENCIA) -->
+          <!-- BOOSTER SIMULATOR (OCULTO POR PREFERENCIA) -->
           <div class="booster-row hidden">
             <div class="booster-head">
-              <span>⚡ Booster Draftea</span>
+              <span>⚡ Bono de Cuota</span>
               <strong id="boosterActiveTag">Sin Booster (0%)</strong>
             </div>
             <div class="stake-chips" id="boosterChips">
@@ -475,23 +475,19 @@
 
           <div id="parlayLegs" class="parlay-legs">
             <div class="parlay-empty">
-              Haz clic en <strong>➕ Ticket</strong> en cualquier partido o usa el <strong>🤖 Generador Automático</strong>. Haz clic en la cuota de cualquier pata (<code>✎</code>) para poner el momio exacto de tu app Draftea.
+              Haz clic en <strong>➕ Ticket</strong> en cualquier partido o usa el <strong>🤖 Generador Automático</strong>. Haz clic en la cuota de cualquier pata (<code>✎</code>) para ajustar el momio exacto.
             </div>
           </div>
 
           <div class="parlay-footer">
-            <button class="btn btn-primary btn-full" id="btnCopyParlay">📋 Copiar Resumen para Draftea</button>
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px">
-              <button class="btn btn-violet btn-sm" id="btnSaveVirtualTicket" type="button" style="justify-content:center;padding:9px 6px">
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
+              <button class="btn btn-violet btn-sm" id="btnSaveVirtualTicket" type="button" style="justify-content:center;padding:10px 6px">
                 🎮 Práctica ($1k)
               </button>
-              <button class="btn btn-emerald btn-sm" id="btnSaveParlayToBankroll" type="button" style="justify-content:center;padding:9px 6px">
+              <button class="btn btn-emerald btn-sm" id="btnSaveParlayToBankroll" type="button" style="justify-content:center;padding:10px 6px">
                 💵 Guardar Real
               </button>
             </div>
-            <a class="btn btn-ghost btn-full" href="https://www.draftea.mx" target="_blank" rel="noopener noreferrer" style="margin-top:6px;text-decoration:none">
-              🔗 Abrir Draftea Oficial (draftea.mx)
-            </a>
           </div>
           </div><!-- /parlayBuildPane -->
         </div>
@@ -502,7 +498,7 @@
           <ul>
             <li><strong>Probabilidad + Filtro de Riesgo:</strong> Revisa que el partido esté en estado <strong>🟢 Aprobado</strong> antes de armar un parlay conservador.</li>
             <li><strong>Mercados completos:</strong> Toca cualquier partido para ver bajas, clima, mercados por periodo, jugadores y gráficas.</li>
-            <li><strong>Momio editable por pata (✎):</strong> Escribe el momio exacto de tu app Draftea para calcular al instante el valor real y tus Boosters.</li>
+            <li><strong>Momio editable por pata (✎):</strong> Escribe tu momio exacto para calcular al instante el valor matemático real (+EV).</li>
           </ul>
         </div>
       </aside>
@@ -789,19 +785,16 @@
   </section>
 
   <!-- =================================================================== -->
-  <!-- VIEW 3: OFFICIAL DRAFTEA HUB + BOOSTER / SUPER JUGADOR +EV ANALYZER -->
+  <!-- VIEW 3: BANKROLL ROI & +EV ODDS CALCULATOR                          -->
   <!-- =================================================================== -->
-  <section id="drafteaView" class="history-view hidden" aria-label="Hub Oficial Draftea y Calculadora de Boosters">
+  <section id="drafteaView" class="history-view hidden" aria-label="Banca ROI y Calculadora +EV">
     <div class="history-hero">
       <div class="history-hero-top">
         <div>
-          <div class="history-eyebrow">⚡ HUB OFICIAL DRAFTEA MÉXICO · TRANSPARENCIA Y CÁLCULO +EV REAL</div>
-          <h2>Draftea Oficial, Boosters &amp; Verificador de Momios</h2>
+          <div class="history-eyebrow">⚡ CENTRO DE BANCA, ROI &amp; CÁLCULO +EV REAL</div>
+          <h2>Mi Banca, Calculadora +EV &amp; Verificador de Momios</h2>
         </div>
         <div class="history-hero-actions">
-          <a class="btn btn-primary" href="https://www.draftea.mx" target="_blank" rel="noopener noreferrer" style="text-decoration:none">
-            🔗 Ir a Draftea Oficial (draftea.mx)
-          </a>
           <button class="btn btn-ghost" id="btnBackFromDraftea" type="button">
             ← Volver a Partidos
           </button>
@@ -809,7 +802,7 @@
       </div>
 
       <div class="isolation-notice" style="background:rgba(124,58,237,0.1);border-color:rgba(139,92,246,0.35)">
-        ℹ️ <strong>Aclaración transparente sobre Draftea:</strong> El sitio oficial es <code>https://www.draftea.mx</code>, pero Draftea muestra sus <strong>partidos en vivo, momios exactos y Boosters / Súper Jugador personalizados únicamente dentro de su app móvil (iOS/Android) con sesión iniciada</strong> (no existe un API público abierto de Draftea). Por eso aquí tienes: <strong>(1)</strong> acceso directo oficial + alertas públicas de promos, <strong>(2)</strong> la calculadora inteligente para saber en 2 segundos si un Booster o momio de Draftea tiene <strong>valor real (+EV)</strong>, y <strong>(3)</strong> edición de momio directo en cada pata de tu ticket lateral.
+        ℹ️ <strong>Herramientas Independientes SportIQ:</strong> Controla tu banca real, evalúa si una cuota tiene <strong>valor matemático real (+EV)</strong>, analiza partidos de tenis por superficie y edita cualquier momio directo en tu simulador lateral.
       </div>
 
       <div class="deep-grid">
@@ -880,8 +873,8 @@
                 <option value="grass">Hierba / Césped</option>
               </select>
             </label>
-            <label class="calc-field"><span>Cuota A Draftea (x)</span><input type="number" id="tlOddsA" value="1.35" step="0.01" min="1.01" /></label>
-            <label class="calc-field"><span>Cuota B Draftea (x)</span><input type="number" id="tlOddsB" value="3.20" step="0.01" min="1.01" /></label>
+            <label class="calc-field"><span>Cuota A (x)</span><input type="number" id="tlOddsA" value="1.35" step="0.01" min="1.01" /></label>
+            <label class="calc-field"><span>Cuota B (x)</span><input type="number" id="tlOddsB" value="3.20" step="0.01" min="1.01" /></label>
             <label class="calc-field"><span>Ranking A (opcional)</span><input type="number" id="tlRankA" placeholder="ej. 42" min="1" /></label>
             <label class="calc-field"><span>Ranking B (opcional)</span><input type="number" id="tlRankB" placeholder="ej. 165" min="1" /></label>
             <label class="calc-field"><span>Altitud (msnm)</span><input type="number" id="tlAlt" value="0" step="100" min="0" /></label>
@@ -890,11 +883,11 @@
           <div id="tennisLabResult" class="calc-result-box" style="margin-top:10px"></div>
         </div>
 
-        <!-- INTERACTIVE BOOSTER +EV CALCULATOR -->
+        <!-- INTERACTIVE +EV CALCULATOR -->
         <div class="deep-card">
-          <h4>🧮 Calculadora Inteligente de Boosters y Súper Jugador (+EV)</h4>
+          <h4>🧮 Calculadora Inteligente de Valor Matemático (+EV)</h4>
           <p style="font-size:12px;color:#94a3b8;margin-bottom:10px">
-            Pon la probabilidad real que calcula SportIQ, el momio que te muestra Draftea en tu cel y el % de tu Booster:
+            Pon la probabilidad estimada de SportIQ, tu momio decimal y un bono opcional (%):
           </p>
           <div class="calc-grid">
             <label class="calc-field">
@@ -902,12 +895,12 @@
               <input type="number" id="calcProb" value="80" min="10" max="99" step="0.5" />
             </label>
             <label class="calc-field">
-              <span>Momio base en Draftea (x)</span>
+              <span>Momio decimal (x)</span>
               <input type="number" id="calcOdds" value="1.28" min="1.01" max="500" step="0.01" />
             </label>
             <label class="calc-field">
-              <span>Booster Draftea (%)</span>
-              <input type="number" id="calcBoost" value="25" min="0" max="200" step="5" />
+              <span>Bono de cuota (%)</span>
+              <input type="number" id="calcBoost" value="0" min="0" max="200" step="5" />
             </label>
             <label class="calc-field">
               <span>Tu banca / apuesta (MXN)</span>
@@ -917,7 +910,7 @@
           <div id="calcResultBox" class="calc-result-box"></div>
         </div>
 
-        <!-- MULTI-BOOK CONSENSUS + DRAFTEA NEWS -->
+        <!-- MULTI-BOOK CONSENSUS -->
         <div class="deep-card">
           <h4>💹 Comparador Multi-Casa Opcional</h4>
           <p style="font-size:12px;color:#94a3b8;margin-bottom:8px">
@@ -929,13 +922,9 @@
           </div>
           <div id="pinnacleStatusBox" class="link-feedback hidden" style="margin-bottom:10px"></div>
 
-          <h4 style="margin-top:12px">📢 Novedades Públicas y Promociones de Draftea México</h4>
-          <div id="drafteaUpdatesList" style="display:flex;flex-direction:column;gap:8px">
-            <div style="font-size:12px;color:#94a3b8">Cargando menciones y promociones públicas de Draftea...</div>
-          </div>
+          <div id="drafteaUpdatesList" class="hidden"></div>
           <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">
-            <a class="pill" href="https://www.draftea.mx" target="_blank" rel="noopener noreferrer" style="text-decoration:none">🌐 draftea.mx</a>
-            <span class="pill">📏 Tope Draftea: 25 patas</span>
+            <span class="pill">📏 Tope simulador: 25 patas</span>
             <span class="pill">🚀 Momio máximo: 25,000x</span>
           </div>
         </div>
@@ -944,13 +933,13 @@
   </section>
 
   <!-- =================================================================== -->
-  <!-- VIEW 4: DRAFTEA TICKET FORENSIC MULTI-PHOTO SCANNER (OCR HD + TEXT) -->
+  <!-- VIEW 4: TICKET FORENSIC MULTI-PHOTO SCANNER (OCR HD + TEXT)         -->
   <!-- =================================================================== -->
-  <section id="scannerView" class="history-view hidden" aria-label="Escáner inteligente de tickets Draftea">
+  <section id="scannerView" class="history-view hidden" aria-label="Escáner inteligente de boletos">
     <div class="history-hero">
       <div class="history-hero-top">
         <div>
-          <div class="history-eyebrow">📸 ESCÁNER MULTI-FOTO DE BOLETOS DRAFTEA · AUDITORÍA PATA POR PATA</div>
+          <div class="history-eyebrow">📸 ESCÁNER MULTI-FOTO DE BOLETOS · AUDITORÍA PATA POR PATA</div>
           <h2>Escáner de Tickets: Sube 1 o Varias Fotos y Audita Cada Pata</h2>
         </div>
         <div class="history-hero-actions">
@@ -966,15 +955,15 @@
       <div class="scanner-input-grid">
         <!-- PANEL A: MULTI-PHOTO UPLOAD QUEUE (+ TO ADD MORE, ➤ ARROW TO SEND/SCAN) -->
         <div class="deep-card scanner-card">
-          <h4>📸 1. Sube 1 o Más Capturas de tu Ticket Draftea</h4>
+          <h4>📸 1. Sube 1 o Más Capturas de tu Boleto</h4>
           <p style="font-size:12px;color:#94a3b8;margin-bottom:10px">
             Para boletos largos te conviene subir <strong>2 o 3 capturas normales</strong> (o una captura larga). Agrega todas con el botón <strong>➕</strong> o pegando con <code>Ctrl + V</code>, y cuando termines presiona la <strong>flechita ➤</strong> para escanearlas juntas (sin duplicar patas).
           </p>
-          <div class="dropzone" id="ticketDropZone" tabindex="0" role="button" aria-label="Subir imágenes del ticket Draftea">
+          <div class="dropzone" id="ticketDropZone" tabindex="0" role="button" aria-label="Subir imágenes del boleto">
             <input type="file" id="ticketFileInput" accept="image/*" multiple hidden />
             <div class="dropzone-icon">📸</div>
             <div class="dropzone-title">Haz clic, arrastra tus capturas aquí o presiona Ctrl + V</div>
-            <div class="dropzone-sub">Puedes seleccionar varias fotos a la vez · Optimización HD para fondo oscuro Draftea</div>
+            <div class="dropzone-sub">Puedes seleccionar varias fotos a la vez · Optimización HD para fondo oscuro y claro</div>
           </div>
 
           <!-- MULTI-PHOTO QUEUE BAR WITH + BUTTON & SEND ARROW ➤ -->
@@ -1261,7 +1250,7 @@
   <!-- INDEPENDENT LEGAL & RESPONSIBLE GAMING NOTICE (+18) -->
   <footer class="legal-footer-bar" role="contentinfo">
     <span>🔞 <strong>+18 · Solo fines informativos y análisis estadístico.</strong></span>
-    <span>Plataforma independiente — no es casa de apuestas ni está afiliada o respaldada por Draftea ni por ninguna liga o equipo. Juega con responsabilidad.</span>
+    <span>Plataforma independiente — no es casa de apuestas ni está afiliada o respaldada por ninguna casa de apuestas, liga o equipo. Juega con responsabilidad.</span>
   </footer>
 
   <!-- DEEP INVESTIGATION MODAL -->

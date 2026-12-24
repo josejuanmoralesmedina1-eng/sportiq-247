@@ -8,7 +8,6 @@ export const APP_CONFIG = {
   defaultBankroll: 40,
   timezone: 'America/Mexico_City',
   proxyBase: '/api/proxy?url=',
-  drafteaOfficialUrl: 'https://www.draftea.mx',
 };
 
 // 57 Real Official ESPN Priority Feeds + Worldwide soccer/all Live Catch-All Sweep

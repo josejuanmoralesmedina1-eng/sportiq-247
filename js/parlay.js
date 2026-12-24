@@ -802,10 +802,10 @@ export class ParlayManager {
       }
     }
     if (this.legs.length > DRAFTEA_LIMITS.maxLegs) {
-      warnings.push(`🚫 LÍMITE DRAFTEA: Superas el máximo de ${DRAFTEA_LIMITS.maxLegs} patas.`);
+      warnings.push(`🚫 LÍMITE DEL BOLETO: Superas el máximo de ${DRAFTEA_LIMITS.maxLegs} patas.`);
     }
     if (baseOdds > DRAFTEA_LIMITS.maxOdds) {
-      warnings.push(`🚫 TOPE DRAFTEA: El momio supera el máximo permitido de ${DRAFTEA_LIMITS.maxOdds.toLocaleString('es-MX')}x.`);
+      warnings.push(`🚫 TOPE MÁXIMO: El momio supera el máximo permitido de ${DRAFTEA_LIMITS.maxOdds.toLocaleString('es-MX')}x.`);
     }
 
     const riskyLegs = this.legs.filter((l) => l.probPct < 68 || l.odds >= 1.85);
@@ -827,7 +827,7 @@ export class ParlayManager {
     const avgProbPct = +(probSum / this.legs.length).toFixed(1);
 
     let grade = 'Sólido 🛡️';
-    if (this.legs.length >= 18 || boostedOdds >= 500) grade = 'Soñador Draftea 🚀';
+    if (this.legs.length >= 18 || boostedOdds >= 500) grade = 'Soñador Máximo 🚀';
     else if (warnings.length >= 2 || jointProbPct < 2) grade = 'Portafolio Agresivo 🎲';
     else if (jointProbPct < 12) grade = 'Optimizado Multi-Juego 🧠';
     else if (jointProbPct >= 30) grade = 'Blindado Pro 💎';

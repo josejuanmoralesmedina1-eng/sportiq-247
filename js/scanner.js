@@ -144,7 +144,7 @@ export async function runMultiImageOCR(files, onProgress = () => {}) {
   let hadLowRes = false;
   try {
     for (let fIdx = 0; fIdx < list.length; fIdx++) {
-      onProgress(`Optimizando foto ${fIdx + 1} de ${list.length} (contraste oscuro Draftea)...`);
+      onProgress(`Optimizando foto ${fIdx + 1} de ${list.length} (contraste HD)...`);
       const img = await loadImageFromFile(list[fIdx]);
       const { slices, natW, natH, lowResWarning } = preprocessImageSlicesForOCR(img);
       if (lowResWarning) hadLowRes = true;
@@ -1088,7 +1088,7 @@ export function evaluateScannedLeg(leg, allMatches) {
       else if (leg.marketType === 'under_total') settledState = tot < (leg.line ?? 2.5) ? 'won' : 'lost';
       if (settledState) {
         probPct = settledState === 'won' ? 100 : 0;
-        sourceLabel = `🏁 Marcador en captura Draftea (${hS} - ${aS})`;
+        sourceLabel = `🏁 Marcador detectado en captura (${hS} - ${aS})`;
         reasons.push(`El marcador final leído de tu boleto fue ${leg.matchupHint || ''} (${hS}-${aS}).`);
       }
     }
@@ -1097,8 +1097,8 @@ export function evaluateScannedLeg(leg, allMatches) {
       if (odds && odds >= 1.02) {
         probPct = +Math.max(5, Math.min(94, (1 / odds) * 94.5)).toFixed(1);
         sourceLabel = leg.dateHint
-          ? `📅 Juego del ${leg.dateHint} · De-Vig de momio Draftea (${odds.toFixed(2)}x)`
-          : `📊 De-Vig de momio Draftea (${odds.toFixed(2)}x sin vig ~5.5%)`;
+          ? `📅 Juego del ${leg.dateHint} · De-Vig de cuota (${odds.toFixed(2)}x)`
+          : `📊 De-Vig de cuota (${odds.toFixed(2)}x sin vig ~5.5%)`;
         reasons.push(`La cuota ${odds.toFixed(2)}x implica una probabilidad real de ~${probPct}% descontando margen de casa.`);
         if (probPct < 55) risks.push('Probabilidad real baja para parlay largo (cuota alta = alto riesgo de tumbar el boleto).');
       } else {

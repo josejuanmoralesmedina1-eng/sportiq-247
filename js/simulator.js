@@ -159,12 +159,12 @@ export function runDeepMatchSimulation10k(match, params = {}, trialsOverride = 1
 
     return {
       trials: TRIALS,
-      mode: 'Minuto a Minuto (1\'→90\') + Reglas PA Draftea',
+      mode: 'Minuto a Minuto (1\'→90\') + Pago Anticipado (PA)',
       sport: 'soccer',
       favWinPct: favWin90,
       favPaPct: favWinPA,
       paBonusEdgePct: +(favWinPA - favWin90).toFixed(1),
-      paRuleLabel: 'Pago Anticipado Draftea (+2 goles ventaja en cualquier minuto)',
+      paRuleLabel: 'Pago Anticipado (+2 goles de ventaja en cualquier minuto)',
       homeWinPct: pH,
       drawPct: pD,
       awayWinPct: pA,
@@ -345,7 +345,7 @@ export function runDeepMatchSimulation10k(match, params = {}, trialsOverride = 1
       : 5;
   const paRuleLabel =
     sport === 'nba'
-      ? 'Pago Anticipado Draftea (+18 pts ventaja en cualquier cuarto)'
+      ? 'Pago Anticipado (+18 pts ventaja en cualquier cuarto)'
       : sport === 'euroleague'
       ? 'Ventaja decisiva (+15 pts en Euroliga)'
       : sport === 'ncaab' || sport === 'ncaaw'
@@ -488,7 +488,7 @@ export function runDeepMatchSimulation10k(match, params = {}, trialsOverride = 1
 
   return {
     trials: TRIALS,
-    mode: `${periods} Periodos Estocásticos + Regla PA Draftea`,
+    mode: `${periods} Periodos Estocásticos + Pago Anticipado (PA)`,
     sport,
     favWinPct: winPct,
     favPaPct: paPct,

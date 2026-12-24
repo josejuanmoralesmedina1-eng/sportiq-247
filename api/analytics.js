@@ -49,7 +49,57 @@ module.exports = async function handler(req, res) {
       const errTxt = await r.text();
       return res.status(500).json({ ok: false, error: `Supabase ${r.status}: ${errTxt.slice(0, 140)}` });
     }
-    const rows = await r.json();
+    const allRows = await r.json();
+    const rows = allRows.filter((x) => !String(x.path || '').startsWith('/mview/'));
+    const fallbackMviews = allRows.filter((x) => String(x.path || '').startsWith('/mview/'));
+
+    // Also load silent visitor_match_interest (primary table, or reconstruct from fallbackMviews + sealed_predictions)
+    let viewedMatches = [];
+    try {
+      const vmiR = await fetch(
+        `${supabaseUrl}/rest/v1/visitor_match_interest?order=view_count.desc,last_viewed_at.desc&limit=100`,
+        { headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` } }
+      );
+      if (vmiR.ok) {
+        viewedMatches = await vmiR.json();
+      }
+    } catch {
+      // ignore
+    }
+    if (!viewedMatches.length && fallbackMviews.length) {
+      const byUid = new Map();
+      for (const fv of fallbackMviews) {
+        let meta = null;
+        try { meta = JSON.parse(fv.ref_host || '{}'); } catch { meta = null; }
+        if (!meta || meta.t !== 'mview' || !meta.u) continue;
+        const cur = byUid.get(meta.u);
+        if (cur) {
+          cur.view_count += 1;
+        } else {
+          byUid.set(meta.u, {
+            uid: meta.u,
+            sport: meta.s || '',
+            league_label: meta.l || '',
+            matchup: meta.m || meta.u,
+            public_fav_name: meta.fn || '',
+            public_prob_pct: meta.pp ?? null,
+            council_prob_pct: meta.cp ?? null,
+            council_alert: meta.ca || 'GREEN',
+            sim10k_prob_pct: meta.sp ?? null,
+            ia_model_prob_pct: meta.ip ?? null,
+            view_count: 1,
+            verified: false,
+            public_hit: null,
+            council_hit: null,
+            sim10k_hit: null,
+            ia_hit: null,
+            actual_score: null,
+          });
+        }
+      }
+      viewedMatches = Array.from(byUid.values()).sort((a, b) => b.view_count - a.view_count);
+    }
+
     const now = Date.now();
     const last24h = rows.filter((x) => now - new Date(x.created_at).getTime() <= 24 * 3600 * 1000);
     const last7d = rows.filter((x) => now - new Date(x.created_at).getTime() <= 7 * 86400 * 1000);
@@ -59,6 +109,24 @@ module.exports = async function handler(req, res) {
     const byDevice = tally(rows, (x) => x.device_type);
     const byOs = tally(rows, (x) => x.os);
 
+    const verifiedViews = viewedMatches.filter((x) => x.verified);
+    const hitRateOf = (key) => {
+      const arr = verifiedViews.filter((x) => typeof x[key] === 'boolean');
+      if (!arr.length) return null;
+      const w = arr.filter((x) => x[key]).length;
+      return { won: w, total: arr.length, pct: +((w / arr.length) * 100).toFixed(1) };
+    };
+    const interestAudit = {
+      totalUniqueMatchesOpened: viewedMatches.length,
+      totalMatchOpens: viewedMatches.reduce((a, b) => a + (Number(b.view_count) || 1), 0),
+      settledCount: verifiedViews.length,
+      publicApp: hitRateOf('public_hit'),
+      council10th: hitRateOf('council_hit'),
+      sim10k: hitRateOf('sim10k_hit'),
+      iaModel: hitRateOf('ia_hit'),
+      topMatches: viewedMatches.slice(0, 40),
+    };
+
     if (String(req.query?.format || '') === 'json') {
       return res.status(200).json({
         ok: true,
@@ -67,6 +135,7 @@ module.exports = async function handler(req, res) {
         byCity,
         byDevice,
         byOs,
+        interestAudit,
         recent: rows.slice(0, 40),
       });
     }
@@ -110,6 +179,25 @@ module.exports = async function handler(req, res) {
     <div class="card"><strong>🌍 Países</strong><ul>${byCountry.map(([k, v]) => `<li>${escapeHtml(k)}: <strong>${v}</strong></li>`).join('') || '<li>Sin visitas aún</li>'}</ul></div>
     <div class="card"><strong>🏙️ Ciudades Top</strong><ul>${byCity.map(([k, v]) => `<li>${escapeHtml(k)}: <strong>${v}</strong></li>`).join('') || '<li>Sin visitas aún</li>'}</ul></div>
     <div class="card"><strong>📱 Dispositivos y Sistemas</strong><ul>${byDevice.map(([k, v]) => `<li>${escapeHtml(k)}: <strong>${v}</strong></li>`).join('')}${byOs.map(([k, v]) => `<li style="color:#94a3b8">${escapeHtml(k)}: ${v}</li>`).join('')}</ul></div>
+  </div>
+  <div class="card" style="margin-bottom:16px">
+    <strong>🎯 Auditoría Privada — Partidos Más Abiertos por Visitantes (${interestAudit.totalMatchOpens} aperturas · ${interestAudit.totalUniqueMatchesOpened} juegos)</strong>
+    <div class="kpis" style="margin-top:10px">
+      <div class="card"><div class="k-lbl">App Pública (acierto)</div><div class="k-val" style="font-size:20px">${interestAudit.publicApp ? `${interestAudit.publicApp.pct}% (${interestAudit.publicApp.won}/${interestAudit.publicApp.total})` : 'Pendiente'}</div></div>
+      <div class="card"><div class="k-lbl">Consejo 10º Hombre</div><div class="k-val" style="font-size:20px;color:#38bdf8">${interestAudit.council10th ? `${interestAudit.council10th.pct}% (${interestAudit.council10th.won}/${interestAudit.council10th.total})` : 'Pendiente'}</div></div>
+      <div class="card"><div class="k-lbl">Simulación 10,000</div><div class="k-val" style="font-size:20px;color:#c084fc">${interestAudit.sim10k ? `${interestAudit.sim10k.pct}% (${interestAudit.sim10k.won}/${interestAudit.sim10k.total})` : 'Pendiente'}</div></div>
+      <div class="card"><div class="k-lbl">Modelo IA Puro</div><div class="k-val" style="font-size:20px;color:#fbbf24">${interestAudit.iaModel ? `${interestAudit.iaModel.pct}% (${interestAudit.iaModel.won}/${interestAudit.iaModel.total})` : 'Pendiente'}</div></div>
+    </div>
+    <div class="scroll"><table>
+      <thead><tr><th>Vistas</th><th>Partido</th><th>Liga</th><th>App Pública</th><th>Consejo</th><th>10k Sims</th><th>IA Puro</th><th>Resultado Real</th></tr></thead>
+      <tbody>${viewedMatches
+        .slice(0, 30)
+        .map(
+          (m) =>
+            `<tr><td><strong>${m.view_count || 1}</strong></td><td>${escapeHtml(m.matchup)}</td><td>${escapeHtml(m.league_label || m.sport)}</td><td>${escapeHtml(m.public_fav_name || '—')} (${m.public_prob_pct ?? '—'}%)</td><td>${m.council_prob_pct ?? '—'}% (${escapeHtml(m.council_alert || 'OK')})</td><td>${m.sim10k_prob_pct ?? '—'}%</td><td>${m.ia_model_prob_pct ?? '—'}%</td><td>${m.verified ? `${m.public_hit ? '✅' : '❌'} ${escapeHtml(m.actual_score || '')}` : '⏳ Pendiente'}</td></tr>`
+        )
+        .join('') || '<tr><td colspan="8" style="color:#94a3b8">Aún no hay aperturas de partidos registradas.</td></tr>'}</tbody>
+    </table></div>
   </div>
   <div class="card"><strong>🕒 Últimas 35 visitas (Hora CDMX)</strong><div class="scroll"><table>
     <thead><tr><th>Fecha / Hora</th><th>Ciudad / País</th><th>Dispositivo</th><th>Sistema</th><th>Navegador</th><th>Pantalla</th></tr></thead>

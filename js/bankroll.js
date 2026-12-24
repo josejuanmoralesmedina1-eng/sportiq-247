@@ -84,7 +84,7 @@ export class BankrollManager {
     const bet = {
       id: `bet_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
       createdAtISO: new Date().toISOString(),
-      title: String(title || 'Ticket Draftea').slice(0, 120),
+      title: String(title || 'Ticket Guardado').slice(0, 120),
       sport: String(sport || 'mixto').toLowerCase(),
       stake: +s.toFixed(2),
       odds: +o.toFixed(2),

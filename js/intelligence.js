@@ -204,7 +204,7 @@ export function computeOmnisportIntelligence(match, ctx = {}) {
       category: 'Impuesto de Margen (Vig Alto)',
       title: `Comisión de casa elevada (${vigPct}% overround)`,
       impact: 'risk',
-      detail: 'El mercado cobra sobreprecio fuerte en esta línea; exige +EV real o Booster Draftea para no regalar margen matemático.',
+      detail: 'El mercado cobra sobreprecio fuerte en esta línea; exige +EV real antes de entrar para no regalar margen matemático.',
     });
   }
 

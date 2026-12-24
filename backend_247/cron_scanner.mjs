@@ -312,6 +312,41 @@ async function scanAndSeal() {
     settledCount++;
   }
   console.log(`Settled ${settledCount} completed matches & saved autopsies in Supabase.`);
+
+  // 3) Settle silent visitor_match_interest records (graceful skip if table not yet created)
+  try {
+    const pendingViews = await sbFetch('visitor_match_interest?verified=eq.false&select=uid,public_fav_side,council_veto,council_prob_pct,sim10k_prob_pct,ia_model_prob_pct&limit=200');
+    let settledViews = 0;
+    for (const v of pendingViews || []) {
+      const res = finishedMap.get(v.uid);
+      if (!res) continue;
+      const favHit = v.public_fav_side ? res.winnerSide === v.public_fav_side : null;
+      const councilHit = v.council_veto ? !favHit : favHit;
+      const sim10kHit = typeof v.sim10k_prob_pct === 'number' ? (v.sim10k_prob_pct >= 50 ? favHit : !favHit) : favHit;
+      const iaHit = typeof v.ia_model_prob_pct === 'number' ? (v.ia_model_prob_pct >= 50 ? favHit : !favHit) : favHit;
+      await sbFetch(`visitor_match_interest?uid=eq.${encodeURIComponent(v.uid)}`, {
+        method: 'PATCH',
+        headers: { Prefer: 'return=minimal' },
+        body: JSON.stringify({
+          verified: true,
+          actual_winner_side: res.winnerSide,
+          actual_winner_name: res.winnerName,
+          actual_score: res.scoreText,
+          public_hit: favHit,
+          council_hit: councilHit,
+          sim10k_hit: sim10kHit,
+          ia_hit: iaHit,
+          verified_at: new Date().toISOString(),
+        }),
+      });
+      settledViews++;
+    }
+    if (settledViews > 0) {
+      console.log(`Settled ${settledViews} visitor-opened matches in visitor_match_interest.`);
+    }
+  } catch (err) {
+    console.log(`Skipping visitor_match_interest (${err.message.slice(0, 80)}).`);
+  }
 }
 
 scanAndSeal().catch((e) => {

@@ -221,13 +221,13 @@ export function buildDrafteaStructuredMarkets(match, { referees = [], whatIfDelt
     return {
       sport,
       hasPlayerPropsInDraftea: false,
-      playerPropsNote: 'En Draftea Tenis solo está disponible Money Line (elegir qué jugador gana el partido, sin +- ni Sí/No).',
+      playerPropsNote: 'En Tenis se analiza Money Line directo (ganador del partido, sin líneas +/- ni Sí/No).',
       adjustableTypes: [],
       refProf: null,
       tabs: [
         {
           id: 'full',
-          label: '🎾 Money Line (Draftea)',
+          label: '🎾 Money Line',
           rows: [
             makeRow({
               key: 'winner',
@@ -825,7 +825,7 @@ export function buildDrafteaStructuredMarkets(match, { referees = [], whatIfDelt
     return {
       sport,
       hasPlayerPropsInDraftea: false,
-      playerPropsNote: 'En Draftea NHL todas las apuestas son por equipo/partido (Partido Completo, 1er, 2do y 3er Periodo: ML, Spread y Goles +-).',
+      playerPropsNote: 'En NHL todos los mercados son por equipo/partido (Partido Completo, 1er, 2do y 3er Periodo: ML, Spread y Goles +-).',
       adjustableTypes: [
         { key: 'total', label: '🏒 Total Goles', defaultLine: odds.overUnder || 5.5, step: 0.5, unit: 'Goles' },
         { key: 'spread', label: '📏 Spread', defaultLine: -1.5, step: 0.5, unit: 'Goles' },
@@ -1024,10 +1024,10 @@ export function buildDrafteaStructuredMarkets(match, { referees = [], whatIfDelt
     sport,
     hasPlayerPropsInDraftea: isNba || isNfl,
     playerPropsNote: isNba
-      ? 'NBA Draftea: Puntos, Rebotes, Asistencias, 3PT, Bloqueos, Robos, Combos (PRA / PR / PA / RA), Doble-Doble y Triple-Doble.'
+      ? 'NBA Jugadores: Puntos, Rebotes, Asistencias, 3PT, Bloqueos, Robos, Combos (PRA / PR / PA / RA), Doble-Doble y Triple-Doble.'
       : isNfl
-      ? 'NFL Draftea: TDs Anotados, Primer Anotador TD, Passing, Rushing, Receiving y Field Goals (Kicker).'
-      : `En Draftea ${sport.toUpperCase()} todas las apuestas son por equipo/partido (con líneas ajustables de Spread y Puntos Totales, 1ra/2da Mitad${isNcaaf ? ' y 1er Cuarto' : ''}).`,
+      ? 'NFL Jugadores: TDs Anotados, Primer Anotador TD, Passing, Rushing, Receiving y Field Goals (Kicker).'
+      : `En ${sport.toUpperCase()} todos los mercados son por equipo/partido (con líneas ajustables de Spread y Puntos Totales, 1ra/2da Mitad${isNcaaf ? ' y 1er Cuarto' : ''}).`,
     adjustableTypes: [
       { key: 'total', label: '🎯 Puntos Totales', defaultLine: odds.overUnder || Math.round(expTotal) - 0.5, step: 0.5, unit: 'Puntos' },
       { key: 'spread', label: `📏 Spread ${analysis.favName}`, defaultLine: typeof odds.spread === 'number' ? -Math.abs(odds.spread) : -Math.max(1.5, Math.round(expMargin) - 0.5), step: 0.5, unit: 'Puntos' },

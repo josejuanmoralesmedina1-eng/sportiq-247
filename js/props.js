@@ -769,8 +769,8 @@ export function buildDrafteaPlayerCategories(players, match, { whatIfOutPlayers 
       categories: [],
       note:
         sport === 'tennis'
-          ? 'En Draftea Tenis solo hay Money Line (sin props de jugador).'
-          : `En Draftea ${sport.toUpperCase()} todas las apuestas son por equipo/partido (usa las pestañas de arriba: Partido Completo, Mitades, Cuartos o Periodos).`,
+          ? 'En Tenis solo se ofrece mercado Money Line (sin props de jugador).'
+          : `En ${sport.toUpperCase()} todos los mercados son por equipo/partido (usa las pestañas de arriba: Partido Completo, Mitades, Cuartos o Periodos).`,
     };
   }
 

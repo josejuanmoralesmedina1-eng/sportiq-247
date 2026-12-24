@@ -1,35 +1,26 @@
 # Bloqueo estricto de rastreadores, indexadores y scrapers de IA
-# (Solo se permite el pase temporal autenticado /api/audit-pass que expira automáticamente)
 User-agent: GPTBot
-Allow: /api/audit-pass
 Disallow: /
 
 User-agent: ChatGPT-User
-Allow: /api/audit-pass
 Disallow: /
 
 User-agent: OAI-SearchBot
-Allow: /api/audit-pass
 Disallow: /
 
 User-agent: Google-Extended
-Allow: /api/audit-pass
 Disallow: /
 
 User-agent: GoogleOther
-Allow: /api/audit-pass
 Disallow: /
 
 User-agent: ClaudeBot
-Allow: /api/audit-pass
 Disallow: /
 
 User-agent: anthropic-ai
-Allow: /api/audit-pass
 Disallow: /
 
 User-agent: PerplexityBot
-Allow: /api/audit-pass
 Disallow: /
 
 User-agent: CCBot
@@ -45,5 +36,4 @@ User-agent: Meta-ExternalAgent
 Disallow: /
 
 User-agent: *
-Allow: /api/audit-pass
 Disallow: /

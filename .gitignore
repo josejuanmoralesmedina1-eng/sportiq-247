@@ -1,10 +1,13 @@
 # SportIQ 24/7 — Archivos privados locales que NUNCA se suben a GitHub ni a la web pública
 data/
+historical_lab/
 private_lab.html
 js/private_lab.js
 server.ps1
 INICIAR_RADAR.bat
 ACTUALIZAR_NETLIFY_ESCRITORIO.bat
 SUBIR_A_GITHUB.bat
+INICIAR_ESTUDIO_HISTORICO_2024_2026.bat
+AUDITAR_ESTUDIO_HISTORICO.bat
 .env
 *.log

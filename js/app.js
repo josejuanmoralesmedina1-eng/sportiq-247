@@ -800,9 +800,9 @@ function handleToggleLeg(m) {
   if (res.action === 'added') showToast(`✅ Agregado (${res.leg.probPct}%): ${res.leg.pick}`);
   else if (res.action === 'removed') showToast('🗑️ Quitado del ticket');
   else if (res.action === 'blocked_max_legs') {
-    showToast(`🚫 Límite Draftea alcanzado: máximo ${DRAFTEA_LIMITS.maxLegs} patas por boleto.`);
+    showToast(`🚫 Límite alcanzado: máximo ${DRAFTEA_LIMITS.maxLegs} patas por boleto.`);
   } else if (res.action === 'blocked_max_odds') {
-    showToast(`🚫 Tope Draftea alcanzado: esa pata llevaría el momio a ${formatOddsDisplay(res.projectedOdds)} (máx 25,000x).`);
+    showToast(`🚫 Tope máximo alcanzado: esa pata llevaría el momio a ${formatOddsDisplay(res.projectedOdds)} (máx 25,000x).`);
   }
   renderMatches();
   renderParlay();
@@ -883,8 +883,8 @@ function renderMatches() {
       const res = parlay.toggleStatMarket(m, row);
       if (res.action === 'added') showToast(`✅ Agregado (${res.leg.probPct}%): ${res.leg.pick}`);
       else if (res.action === 'removed') showToast('🗑️ Estadística quitada del ticket');
-      else if (res.action === 'blocked_max_legs') showToast(`🚫 Límite Draftea alcanzado: máximo ${DRAFTEA_LIMITS.maxLegs} patas.`);
-      else if (res.action === 'blocked_max_odds') showToast(`🚫 Tope Draftea alcanzado (${formatOddsDisplay(res.projectedOdds)}).`);
+      else if (res.action === 'blocked_max_legs') showToast(`🚫 Límite alcanzado: máximo ${DRAFTEA_LIMITS.maxLegs} patas.`);
+      else if (res.action === 'blocked_max_odds') showToast(`🚫 Tope máximo alcanzado (${formatOddsDisplay(res.projectedOdds)}).`);
       renderMatches();
       renderParlay();
     });
@@ -1112,7 +1112,7 @@ function renderMatchCard(m) {
 
   const paBadge =
     m.sport === 'soccer' && analysis.paProbPct && analysis.paBonusEdgePct >= 0.8
-      ? `<span class="q-pill pa-pill" title="Probabilidad real con Pago Anticipado Draftea (+2 goles en cualquier minuto, Simulador Estocástico)">⚡ PA ${analysis.paProbPct}% (+${analysis.paBonusEdgePct}%)</span>`
+      ? `<span class="q-pill pa-pill" title="Probabilidad estimada con Pago Anticipado (+2 goles de ventaja en cualquier minuto)">⚡ PA ${analysis.paProbPct}% (+${analysis.paBonusEdgePct}%)</span>`
       : '';
 
   const lineupStripHtml = m.lineupIntel
@@ -1362,7 +1362,7 @@ function renderMatchTableCard(m) {
                 <td style="text-align:right">
                   ${
                     isNonBettableTeamTotal(m.sport, r.key)
-                      ? `<span class="mt-ref-tag" title="En Draftea no existe este total de equipo: elige un jugador en el modal (🧑‍🎤 Props por Jugador)">👤 Elige jugador</span>`
+                      ? `<span class="mt-ref-tag" title="Este mercado se analiza por jugador en el detalle del partido (🧑‍🎤 Props por Jugador)">👤 Elige jugador</span>`
                       : `<button type="button" class="mt-add-btn ${statAdded ? 'added' : ''}" data-action="toggle-stat-leg" data-uid="${escapeHtml(m.uid)}" data-stat-key="${escapeHtml(r.key)}" title="Agregar esta estadística exacta al ticket (con cálculo de correlación SGP)">${statAdded ? '✅ En Ticket' : '➕ Meter'}</button>`
                   }
                 </td>
@@ -2202,26 +2202,14 @@ function updateDrafteaCalculator() {
 async function loadDrafteaNewsOnce() {
   if (state.drafteaLoaded) return;
   state.drafteaLoaded = true;
-  const items = await fetchDrafteaOfficialUpdates();
-  if (!items.length) {
-    el.drafteaUpdatesList.innerHTML = `<p style="font-size:12px;color:#94a3b8">Sin comunicados recientes en prensa; revisa las promos diarias directo en <a class="news-link" href="https://www.draftea.mx" target="_blank" rel="noopener noreferrer">draftea.mx</a> o tu app Draftea.</p>`;
-    return;
-  }
-  el.drafteaUpdatesList.innerHTML = items
-    .map(
-      (n) => `
-      <div class="news-item">
-        <a class="news-link" href="${escapeHtml(n.link)}" target="_blank" rel="noopener noreferrer">⚡ ${escapeHtml(n.title)}</a>
-        <div class="news-meta"><span>${escapeHtml(n.source)}</span>${n.date ? `<span>· ${escapeHtml(n.date)}</span>` : ''}</div>
-      </div>`
-    )
-    .join('');
+  if (el.drafteaUpdatesList) el.drafteaUpdatesList.innerHTML = '';
 }
 
 // =========================================================================
 // 5-TAB DEEP INVESTIGATION MODAL (V4 QUANT + OFFICIAL + COMMENTATORS)
 // =========================================================================
 async function openDeepModal(m, activeTab = 'overview') {
+  logMatchViewSilently(m);
   el.modalLeague.textContent = `${m.emoji} ${m.leagueLabel}`;
   el.modalTitle.textContent = `${m.home.fullName} vs ${m.away.fullName}`;
   el.modalSub.textContent = `${formatLocalDateShort(m.dateISO)} CDMX · ${m.venue.name}${m.venue.city ? ', ' + m.venue.city : ''}${m.broadcast ? ' · 📺 ' + m.broadcast : ''}`;
@@ -2792,7 +2780,7 @@ async function openDeepModal(m, activeTab = 'overview') {
                     <tr>
                       <th>Mercado</th>
                       <th>Prom 10 / 5</th>
-                      <th>Línea Draftea ✎</th>
+                      <th>Línea ✎</th>
                       <th>Acierto 10 PJ</th>
                       <th>Prob. Más ↑</th>
                     </tr>
@@ -2805,7 +2793,7 @@ async function openDeepModal(m, activeTab = 'overview') {
                         <td><strong>${escapeHtml(pr.label)}</strong><div style="font-size:10px;color:#94a3b8">${escapeHtml(pr.hotTrend)}</div></td>
                         <td style="font-family:'JetBrains Mono',monospace">${pr.avg} / <strong>${pr.avg5}</strong></td>
                         <td>
-                          <input type="number" step="0.5" min="0.5" class="prop-line-input" value="${pr.safeLine}" data-prop-p="${pIdx}" data-prop-s="${sIdx}" aria-label="Línea Draftea ${escapeHtml(pr.label)}" />
+                          <input type="number" step="0.5" min="0.5" class="prop-line-input" value="${pr.safeLine}" data-prop-p="${pIdx}" data-prop-s="${sIdx}" aria-label="Línea ${escapeHtml(pr.label)}" />
                         </td>
                         <td id="propHit_${pIdx}_${sIdx}" style="font-family:'JetBrains Mono',monospace;font-weight:700">${pr.evalSafe.hitCount}/${pr.evalSafe.n} (${pr.evalSafe.hitRatePct}%)</td>
                         <td id="propProb_${pIdx}_${sIdx}" style="font-family:'JetBrains Mono',monospace;font-weight:900;color:${pr.evalSafe.overPct >= 70 ? '#34d399' : pr.evalSafe.overPct >= 55 ? '#38bdf8' : '#f87171'}">${pr.evalSafe.overPct}%</td>
@@ -2817,7 +2805,7 @@ async function openDeepModal(m, activeTab = 'overview') {
               </div>`
               )
               .join('')
-          : `<div class="deep-card full"><p style="font-size:12.5px;color:#94a3b8">No hay gamelogs individuales de últimos 10 juegos publicados aún en ESPN para los jugadores de esta liga (disponible principalmente en NBA, NCAAB, NCAAW, NFL, NHL y ligas top de Fútbol). En Tenis usa el <strong>🎾 Analizador Markov de Tenis</strong> en la pestaña <strong>⚡ Boosters Draftea</strong>.</p></div>`
+          : `<div class="deep-card full"><p style="font-size:12.5px;color:#94a3b8">No hay gamelogs individuales de últimos 10 juegos publicados aún en ESPN para los jugadores de esta liga (disponible principalmente en NBA, NCAAB, NCAAW, NFL, NHL y ligas top de Fútbol).</p></div>`
       }
     </div>
   `;
@@ -3234,7 +3222,7 @@ async function openDeepModal(m, activeTab = 'overview') {
               });
         if (res.action === 'added') showToast(`✅ Agregado (${res.leg.probPct}%): ${res.leg.pick}`);
         else if (res.action === 'removed') showToast('🗑️ Quitado del ticket');
-        else if (res.action === 'blocked_max_legs') showToast(`🚫 Límite Draftea: máximo ${DRAFTEA_LIMITS.maxLegs} patas.`);
+        else if (res.action === 'blocked_max_legs') showToast(`🚫 Límite máximo: ${DRAFTEA_LIMITS.maxLegs} patas.`);
         renderDrafteaSection();
         renderParlay();
         renderMatches();
@@ -3448,7 +3436,7 @@ async function openDeepModal(m, activeTab = 'overview') {
         });
         if (res.action === 'added') showToast(`✅ Jugador agregado (${opt.probPct}%): ${opt.pickText}`);
         else if (res.action === 'removed') showToast('🗑️ Jugador quitado del ticket');
-        else if (res.action === 'blocked_max_legs') showToast(`🚫 Límite Draftea: máximo ${DRAFTEA_LIMITS.maxLegs} patas.`);
+        else if (res.action === 'blocked_max_legs') showToast(`🚫 Límite máximo: ${DRAFTEA_LIMITS.maxLegs} patas.`);
         renderDrafteaPlayerPhotoCards();
         renderParlay();
         renderMatches();
@@ -3791,7 +3779,7 @@ function triggerCustomSafe() {
       : '';
     showToast(`⚠️ No hay partidos próximos disponibles${spMsg} en este momento.`);
   } else {
-    const extra = res.hitOddsCap ? ' · tope 25,000x Draftea' : '';
+    const extra = res.hitOddsCap ? ' · tope máximo 25,000x' : '';
     const partial = res.count < res.requested ? ` (solo ${res.count} juegos activos en ese filtro)` : '';
     showToast(
       `🎯 Ticket Seguro (${res.sportNames}): ${res.count}/${res.requested} patas · ${res.maxProb}% → ${res.minProb}% · ~${formatOddsDisplay(res.totalOdds)}${extra}${partial}`
@@ -3876,7 +3864,7 @@ function renderParlay() {
   if (!parlay.legs.length) {
     el.parlayLegs.innerHTML = `
       <div class="parlay-empty">
-        Haz clic en <strong>➕ Ticket</strong> en cualquier partido o usa el <strong>🤖 Generador Automático</strong>. Haz clic en la cuota (<code>✎</code>) para poner el momio exacto de tu app Draftea.
+        Haz clic en <strong>➕ Ticket</strong> en cualquier partido o usa el <strong>🤖 Generador Automático</strong>. Haz clic en la cuota (<code>✎</code>) para ajustar el momio exacto.
       </div>
     `;
     return;
@@ -3891,7 +3879,7 @@ function renderParlay() {
           <div class="leg-meta">${escapeHtml(l.matchup)} · <span style="color:${l.tierColor};font-weight:700">${l.probPct}%</span></div>
         </div>
         <div class="leg-right">
-          <button class="leg-odds-btn ${l.customOdds ? 'custom' : ''}" data-edit-odds="${escapeHtml(l.uid)}" title="Clic para escribir el momio exacto que te da Draftea" type="button">
+          <button class="leg-odds-btn ${l.customOdds ? 'custom' : ''}" data-edit-odds="${escapeHtml(l.uid)}" title="Clic para editar el momio decimal exacto" type="button">
             ${Number(l.odds).toFixed(2)}x ✎
           </button>
           <button class="leg-del" data-del="${escapeHtml(l.uid)}" title="Quitar" type="button">✕</button>
@@ -3908,7 +3896,7 @@ function renderParlay() {
     });
   });
 
-  // Inline Draftea odd editor (no blocking prompt dialogs)
+  // Inline odd editor (no blocking prompt dialogs)
   el.parlayLegs.querySelectorAll('[data-edit-odds]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const uid = btn.dataset.editOdds;
@@ -3926,7 +3914,7 @@ function renderParlay() {
       inp.select();
       const commit = () => {
         if (parlay.updateLegOdds(uid, inp.value)) {
-          showToast(`✏️ Momio Draftea actualizado a ${Number(inp.value).toFixed(2)}x`);
+          showToast(`✏️ Momio actualizado a ${Number(inp.value).toFixed(2)}x`);
         }
         renderParlay();
       };
@@ -4021,7 +4009,7 @@ async function handleSendPhotosOCR() {
 
   try {
     const files = state.scannerPhotoQueue.map((p) => p.file);
-    el.ocrStatusBar.textContent = `⏳ Escaneando ${files.length} foto(s) en HD (optimizando fondo oscuro Draftea)...`;
+    el.ocrStatusBar.textContent = `⏳ Escaneando ${files.length} foto(s) en HD (optimizando contraste)...`;
 
     const rawText = await runMultiImageOCR(files, (msg) => {
       el.ocrStatusBar.textContent = `⏳ ${msg}`;
@@ -5264,7 +5252,7 @@ function bindEvents() {
       const bp = Number(c.dataset.boost) || 0;
       parlay.setBooster(bp);
       renderParlay();
-      showToast(bp > 0 ? `⚡ Booster Draftea +${bp}% aplicado al ticket` : 'Booster desactivado (0%)');
+      showToast(bp > 0 ? `⚡ Bono de cuota +${bp}% aplicado al ticket` : 'Bono desactivado (0%)');
     });
   });
 
@@ -5332,7 +5320,7 @@ function bindEvents() {
         b.classList.toggle('active', b.dataset.vmode === mode);
       });
       renderMatches();
-      const toastLabel = mode === 'compact' ? '✨ Vista Compacta estilo Draftea activada' : mode === 'table' ? '📋 Vista Tablas por Partido activada' : '🃏 Vista Detallada activada';
+      const toastLabel = mode === 'compact' ? '✨ Vista Compacta activada' : mode === 'table' ? '📋 Vista Tablas por Partido activada' : '🃏 Vista Detallada activada';
       showToast(toastLabel);
     });
   });
@@ -6097,7 +6085,7 @@ function bindEvents() {
     showToast('🗑️ Ticket vaciado');
   });
 
-  document.getElementById('btnCopyParlay').addEventListener('click', async () => {
+  document.getElementById('btnCopyParlay')?.addEventListener('click', async () => {
     if (!parlay.legs.length) {
       showToast('⚠️ Tu ticket está vacío');
       return;
@@ -6265,7 +6253,7 @@ function bindEvents() {
     showToast(`💰 Banca inicial ajustada a $${bankroll.initialBankroll.toFixed(2)}`);
   });
   document.getElementById('btnAddManualBet')?.addEventListener('click', async () => {
-    const title = document.getElementById('bkTitleInput')?.value.trim() || 'Ticket Manual Draftea';
+    const title = document.getElementById('bkTitleInput')?.value.trim() || 'Ticket Manual';
     const sport = document.getElementById('bkSportInput')?.value || 'mixto';
     const stake = document.getElementById('bkStakeInput')?.value || 25;
     const odds = document.getElementById('bkOddsInput')?.value || 2.0;
@@ -6322,6 +6310,61 @@ function bindEvents() {
       setMobileTicketDrawer(false);
     }
   });
+}
+
+// Silent, zero-UI internal match-interest & isolated model audit telemetry
+// Never alters, delays, or interferes with public predictions or UI.
+const _loggedMatchViewsSession = new Set();
+function logMatchViewSilently(m) {
+  if (!m || !m.uid) return;
+  if (location.protocol !== 'https:' || location.hostname === '127.0.0.1' || location.hostname === 'localhost') return;
+  if (location.hostname.endsWith('netlify.app')) return;
+  if (_loggedMatchViewsSession.has(m.uid)) return;
+  _loggedMatchViewsSession.add(m.uid);
+  try {
+    const an = m.analysis || {};
+    let councilSnap = null;
+    try {
+      const c = evaluateTenthManCouncil(m);
+      if (c) {
+        councilSnap = {
+          probPct: c.consensusProbPct ?? an.probPct ?? null,
+          alert: c.tenthMan?.alertLevel || 'GREEN',
+          veto: c.tenthMan?.alertLevel === 'RED',
+        };
+      }
+    } catch {
+      // ignore internal snapshot failure
+    }
+    const sim10kPct = an.monteCarlo?.favWinPct ?? an.paProbPct ?? an.probPct ?? null;
+    const payload = {
+      uid: String(m.uid).slice(0, 80),
+      sport: String(m.sport || '').slice(0, 24),
+      leagueLabel: String(m.leagueLabel || '').slice(0, 60),
+      homeName: String(m.home?.name || m.home?.fullName || '').slice(0, 60),
+      awayName: String(m.away?.name || m.away?.fullName || '').slice(0, 60),
+      kickoffISO: m.dateISO || null,
+      matchState: m.state || 'pre',
+      publicFavSide: an.favSide || null,
+      publicFavName: String(an.favName || '').slice(0, 60),
+      publicProbPct: Number.isFinite(an.probPct) ? +an.probPct.toFixed(1) : null,
+      publicOdds: Number.isFinite(an.estOdds) ? +an.estOdds.toFixed(2) : null,
+      councilProbPct: councilSnap && Number.isFinite(councilSnap.probPct) ? +councilSnap.probPct.toFixed(1) : null,
+      councilAlert: councilSnap?.alert || null,
+      councilVeto: Boolean(councilSnap?.veto),
+      sim10kProbPct: Number.isFinite(sim10kPct) ? +Number(sim10kPct).toFixed(1) : null,
+      iaModelProbPct: Number.isFinite(an.modelProb) ? +Number(an.modelProb).toFixed(1) : null,
+      refHost: document.referrer ? (() => { try { return new URL(document.referrer).hostname; } catch { return 'direct'; } })() : 'direct',
+    };
+    fetch('/api/telemetry', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+      keepalive: true,
+    }).catch(() => {});
+  } catch {
+    // Silent no-op
+  }
 }
 
 // Silent, non-blocking anonymous visit telemetry (only when hosted on Vercel/HTTPS)

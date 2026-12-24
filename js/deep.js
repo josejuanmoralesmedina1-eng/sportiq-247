@@ -84,39 +84,11 @@ async function fetchTextProxied(url, timeoutMs = 10000) {
 }
 
 // =========================================================================
-// 0. OFFICIAL DRAFTEA MEXICO PUBLIC PROMOS & NEWS FEED
+// 0. OPTIONAL NEWS HELPER (DISABLED — STANDALONE MODE)
 // =========================================================================
 export async function fetchDrafteaOfficialUpdates() {
-  if (drafteaNewsCache && Date.now() - drafteaNewsCache.ts < 600000) {
-    return drafteaNewsCache.items;
-  }
-  const rss = await fetchTextProxied(
-    `https://news.google.com/rss/search?q=${encodeURIComponent('Draftea Mexico OR "draftea.mx" OR "Draftea" booster OR promocion OR apuestas')}&hl=es-419&gl=MX&ceid=MX:es-419`,
-    9000
-  );
-  const items = [];
-  if (rss) {
-    try {
-      const doc = new DOMParser().parseFromString(rss, 'text/xml');
-      for (const it of Array.from(doc.querySelectorAll('item')).slice(0, 6)) {
-        const title = it.querySelector('title')?.textContent?.trim() || '';
-        const link = it.querySelector('link')?.textContent?.trim() || '';
-        const pubDate = it.querySelector('pubDate')?.textContent?.trim() || '';
-        const source = it.querySelector('source')?.textContent?.trim() || 'Draftea / Prensa MX';
-        if (!title) continue;
-        items.push({
-          title,
-          link,
-          source,
-          date: pubDate ? new Date(pubDate).toLocaleDateString('es-MX', { day: 'numeric', month: 'short' }) : '',
-        });
-      }
-    } catch {
-      // Non-fatal
-    }
-  }
-  drafteaNewsCache = { ts: Date.now(), items };
-  return items;
+  drafteaNewsCache = { ts: Date.now(), items: [] };
+  return [];
 }
 
 // =========================================================================
@@ -611,7 +583,7 @@ function buildMarketsTable(match, h10, a10, hStats, aStats) {
             : pOver <= 42
             ? `🔵 UNDER ${mktOU} (${+(100 - pOver).toFixed(1)}% Normal CDF)`
             : `⚖️ Pegado a línea ${mktOU} (Over ${pOver}%)`
-          : '📊 Comparar vs línea Draftea',
+          : '📊 Comparar vs línea actual',
     });
 
     if (sport === 'nba' || sport === 'ncaab') {
@@ -663,7 +635,7 @@ function buildMarketsTable(match, h10, a10, hStats, aStats) {
       homeVal: `${h10.weightedGF} a favor / ${h10.weightedGA} contra`,
       awayVal: `${a10.weightedGF} a favor / ${a10.weightedGA} contra`,
       projection: `~${estTotal} totales (Línea: ${match.odds.overUnder ?? 'N/D'})`,
-      signal: sport === 'nhl' ? '⚠️ Alta varianza porteros' : '📊 Comparar vs línea Draftea',
+      signal: sport === 'nhl' ? '⚠️ Alta varianza porteros' : '📊 Comparar vs línea actual',
     });
   }
 
