@@ -1,7 +1,8 @@
 {
   "cleanUrls": true,
   "functions": {
-    "api/contact.js": { "maxDuration": 30 }
+    "api/contact.js": { "maxDuration": 30 },
+    "api/audit-pass.js": { "maxDuration": 25 }
   },
   "headers": [
     {
@@ -12,6 +13,12 @@
         { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
         { "key": "X-Frame-Options", "value": "SAMEORIGIN" },
         { "key": "Permissions-Policy", "value": "camera=(), microphone=(), geolocation=()" }
+      ]
+    },
+    {
+      "source": "/api/audit-pass(.*)",
+      "headers": [
+        { "key": "X-Robots-Tag", "value": "noindex, nofollow" }
       ]
     },
     {
