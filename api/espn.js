@@ -53,6 +53,10 @@ module.exports = async function handler(req, res) {
     clearTimeout(timer);
 
     if (!upstream.ok) {
+      if (String(req.query?.soft || '') === '1') {
+        res.setHeader('Content-Type', 'application/json; charset=utf-8');
+        return res.status(200).json({ ok: false, upstreamStatus: upstream.status, events: [], categories: [] });
+      }
       return res.status(upstream.status).json({ ok: false, status: upstream.status });
     }
     const text = await upstream.text();

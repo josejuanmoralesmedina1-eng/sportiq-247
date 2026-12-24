@@ -209,6 +209,7 @@ const el = {
   kpi85: document.getElementById('kpi85'),
   kpi80: document.getElementById('kpi80'),
   kpi75: document.getElementById('kpi75'),
+  kpi70: document.getElementById('kpi70'),
   kpiTrap: document.getElementById('kpiTrap'),
   btnSportDropdown: document.getElementById('btnSportDropdown'),
   dropdownLabel: document.getElementById('dropdownLabel'),
@@ -758,24 +759,25 @@ function updateKPIs() {
   el.kpiTotal.textContent = scope.length;
   const subEl = document.getElementById('kpiTotalSub');
   if (subEl) subEl.textContent = state.view === 'live' ? 'En vivo ahora mismo' : 'Hoy · Mañana · Pasado · +3–6d';
-  el.kpi90.textContent = scope.filter((m) => getEffectiveProb(m) >= 89.5).length;
-  el.kpi85.textContent = scope.filter((m) => getEffectiveProb(m) >= 84.5 && getEffectiveProb(m) < 89.5).length;
-  el.kpi80.textContent = scope.filter((m) => getEffectiveProb(m) >= 79.5 && getEffectiveProb(m) < 84.5).length;
-  el.kpi75.textContent = scope.filter((m) => getEffectiveProb(m) >= 74.5 && getEffectiveProb(m) < 79.5).length;
-  el.kpiTrap.textContent = scope.filter((m) => getEffectiveProb(m) < 69.5).length;
+  el.kpi90.textContent = scope.filter((m) => getEffectiveProb(m) >= 90).length;
+  el.kpi85.textContent = scope.filter((m) => getEffectiveProb(m) >= 85 && getEffectiveProb(m) < 90).length;
+  el.kpi80.textContent = scope.filter((m) => getEffectiveProb(m) >= 80 && getEffectiveProb(m) < 85).length;
+  el.kpi75.textContent = scope.filter((m) => getEffectiveProb(m) >= 75 && getEffectiveProb(m) < 80).length;
+  if (el.kpi70) el.kpi70.textContent = scope.filter((m) => getEffectiveProb(m) >= 70 && getEffectiveProb(m) < 75).length;
+  el.kpiTrap.textContent = scope.filter((m) => getEffectiveProb(m) < 70).length;
 }
 
 function getFilteredMatches() {
   const tokens = expandQueryTokens(state.query);
   return getActiveScopeMatches().filter((m) => {
     const p = getEffectiveProb(m);
-    if (state.tier === '90' && p < 89.5) return false;
-    if (state.tier === '85' && p < 84.5) return false;
-    if (state.tier === '80' && p < 79.5) return false;
-    if (state.tier === '75plus' && p < 74.5) return false;
-    if (state.tier === '70plus' && p < 69.5) return false;
+    if (state.tier === '90' && p < 90) return false;
+    if (state.tier === '85' && p < 85) return false;
+    if (state.tier === '80' && p < 80) return false;
+    if (state.tier === '75plus' && p < 75) return false;
+    if (state.tier === '70plus' && p < 70) return false;
     if (state.tier === 'evplus' && !m.analysis.ev?.isPositiveEV) return false;
-    if (state.tier === 'trap' && p >= 69.5) return false;
+    if (state.tier === 'trap' && p >= 70) return false;
     if (state.proSystem === 'favorites') {
       if (!matchHasFavoriteTeam(m)) return false;
     } else if (state.proSystem && state.proSystem !== 'all' && !matchPassesProSystem(m, state.proSystem, state.slidersKey)) {
@@ -919,9 +921,11 @@ function renderCompactMatchCard(m) {
       ? 'Mañana'
       : m.dayKey === 'day2'
       ? 'Pasado'
+      : m.dayKey === 'yesterday'
+      ? 'Ayer'
       : formatLocalDateShort(m.dateISO);
 
-  const whenCompact = m.dayKey === 'week' ? dayTag : `${dayTag} ${m.timeLocal}`;
+  const whenCompact = m.dayKey === 'week' || m.dayKey === 'past' ? dayTag : `${dayTag} ${m.timeLocal}`;
 
   const statusHtml =
     m.state === 'in'
@@ -950,8 +954,9 @@ function renderCompactMatchCard(m) {
   };
   const secondShort = secondMarket
     ? formatCompactPill(secondMarket.pickLabel)
-    : `~${analysis.estOdds.toFixed(2)}x`;
+    : 'Cuota Est.';
   const secondProb = secondMarket ? `${secondMarket.probPct}%` : `~${analysis.estOdds.toFixed(2)}x`;
+  const cleanRecAction = String(analysis.recAction || `Favorito: ${analysis.favName}`).replace(/\s*\(\d+(?:\.\d+)?%\)\s*$/, '');
 
   const teamLine = (t, side) => `
     <div class="dc-team-row ${displayFavSide === side ? 'is-fav' : ''}">
@@ -995,7 +1000,7 @@ function renderCompactMatchCard(m) {
         <span>${
           m.state === 'in' && liveIntel
             ? `🔴 En vivo: ${escapeHtml(displayFavSide === 'home' ? home.name : away.name)} (${displayProb}%)`
-            : `${escapeHtml(analysis.recAction)} · ~${analysis.estOdds.toFixed(2)}x`
+            : `${escapeHtml(cleanRecAction)} (${displayProb}%) · ~${analysis.estOdds.toFixed(2)}x`
         }</span>
         <span class="dc-more">Ver info, apuestas y gráficos ›</span>
       </div>
@@ -1017,6 +1022,8 @@ function renderMatchCard(m) {
       ? 'MAÑANA'
       : m.dayKey === 'day2'
       ? 'PASADO'
+      : m.dayKey === 'yesterday'
+      ? 'AYER'
       : formatLocalDateShort(m.dateISO).toUpperCase();
 
   const renderTeam = (t, side) => {
@@ -1268,6 +1275,8 @@ function renderMatchTableCard(m) {
       ? 'MAÑANA'
       : m.dayKey === 'day2'
       ? 'PASADO'
+      : m.dayKey === 'yesterday'
+      ? 'AYER'
       : formatLocalDateShort(m.dateISO).toUpperCase();
 
   const hasScore = home.score !== '' || away.score !== '';
@@ -2938,8 +2947,8 @@ async function openDeepModal(m, activeTab = 'overview') {
         <div class="easy-info-grid">
           <div class="easy-info-box">
             <strong class="eib-title">🏆 Favorito &amp; Probabilidad Real</strong>
-            <div style="font-size:14.5px;font-weight:900;color:#fff;margin-bottom:3px">${escapeHtml(analysis.recAction)} (${rv.refinedProbPct}%)</div>
-            <div>Cuota est. <strong>~${analysis.estOdds.toFixed(2)}x</strong> · Justa <strong>${analysis.fairOdds}x</strong>${analysis.paProbPct ? ` · Pago Anticipado: <strong style="color:#34d399">${analysis.paProbPct}%</strong>` : ''}</div>
+            <div style="font-size:14.5px;font-weight:900;color:#fff;margin-bottom:3px">${escapeHtml(rv.refinedRecAction || String(analysis.recAction || '').replace(/\s*\(\d+(?:\.\d+)?%\)\s*$/, ''))} (${rv.refinedProbPct}%)</div>
+            <div>Cuota est. <strong>~${analysis.estOdds.toFixed(2)}x</strong> · Justa <strong>${rv.refinedEV.fairOdds}x</strong>${analysis.paProbPct ? ` · Pago Anticipado: <strong style="color:#34d399">${analysis.paProbPct}%</strong>` : ''}</div>
             ${analysis.calibrationInfo ? `<div style="color:#c4b5fd;font-size:11px;margin-top:3px">${escapeHtml(analysis.calibrationInfo.label)}</div>` : ''}
             ${analysis.steamSignal ? `<div style="color:#34d399;font-size:11px;margin-top:3px">${escapeHtml(analysis.steamSignal.label)}</div>` : ''}
           </div>
@@ -3058,13 +3067,18 @@ async function openDeepModal(m, activeTab = 'overview') {
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px">
         <div>
           <div style="font-size:11.5px;font-weight:800;color:${rv.refinedTier.color}">⚡ VEREDICTO SPORTIQ · ${rv.refinedTier.label}</div>
-          <div style="font-size:20px;font-weight:900;margin-top:2px">${escapeHtml(analysis.optimalPlay?.label || analysis.recAction)} (~${(analysis.optimalPlay?.estOdds || analysis.estOdds).toFixed(2)}x)</div>
+          <div style="font-size:20px;font-weight:900;margin-top:2px">${escapeHtml(rv.refinedRecAction || String(analysis.recAction || '').replace(/\s*\(\d+(?:\.\d+)?%\)\s*$/, ''))} (~${analysis.estOdds.toFixed(2)}x)</div>
           <div style="font-size:12.5px;color:#cbd5e1;margin-top:4px">
-            Probabilidad: <strong>${rv.refinedProbPct}%</strong>${analysis.probLow && analysis.probHigh ? ` <span style="color:#94a3b8">(rango ${analysis.probLow}%–${analysis.probHigh}%)</span>` : ''}
+            Probabilidad: <strong>${rv.refinedProbPct}%</strong>${rv.refinedProbLow && rv.refinedProbHigh ? ` <span style="color:#94a3b8">(rango ${rv.refinedProbLow}%–${rv.refinedProbHigh}%)</span>` : ''}
             · 🏆 Sim 10k PA: <strong style="color:#34d399">${s10.favPaPct}%</strong>
             · EV: <strong style="color:${rv.refinedEV.isPositiveEV ? '#34d399' : '#cbd5e1'}">${rv.refinedEV.evPct >= 0 ? '+' : ''}${rv.refinedEV.evPct}%</strong>
             ${deep.predictor?.homePct ? ` · ESPN: <strong>${m.home.name} ${deep.predictor.homePct}% / ${m.away.name} ${deep.predictor.awayPct}%</strong>` : ''}
           </div>
+          ${
+            analysis.optimalPlay && analysis.optimalPlay.marketType !== 'winner'
+              ? `<div style="font-size:11.5px;color:#7dd3fc;margin-top:4px">🎯 Alternativa segura sugerida: <strong>${escapeHtml(analysis.optimalPlay.label)}</strong> (${analysis.optimalPlay.probPct}% · ~${analysis.optimalPlay.estOdds.toFixed(2)}x)</div>`
+              : ''
+          }
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
           <button class="btn btn-ghost btn-sm" id="btnFavHomeTeam" type="button" title="Seguir a ${escapeHtml(m.home.name)}">
@@ -6010,7 +6024,7 @@ function bindEvents() {
   document.querySelectorAll('.kpi-card[data-quick-tier]').forEach((card) => {
     card.addEventListener('click', () => {
       const t = card.dataset.quickTier;
-      state.tier = t === '75' ? '75plus' : t;
+      state.tier = t === '75' ? '75plus' : t === '70' ? '70plus' : t;
       document.querySelectorAll('#tierFilters .pill').forEach((b) => {
         b.classList.toggle('active', b.dataset.tier === state.tier);
       });

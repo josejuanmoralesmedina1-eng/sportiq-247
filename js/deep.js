@@ -37,7 +37,7 @@ const isLocalServer = () =>
   location.protocol !== 'file:' &&
   (location.hostname === '127.0.0.1' || location.hostname === 'localhost');
 
-async function fetchJsonSmart(url, useProxyFirst = false, timeoutMs = 11000) {
+async function fetchJsonSmart(url, useProxyFirst = false, timeoutMs = 11000, softFail = false) {
   const tryUrl = async (u) => {
     const ctrl = new AbortController();
     const t = setTimeout(() => ctrl.abort(), timeoutMs);
@@ -50,6 +50,18 @@ async function fetchJsonSmart(url, useProxyFirst = false, timeoutMs = 11000) {
     }
   };
 
+  const isVercelHttps =
+    location.protocol === 'https:' &&
+    !isLocalServer() &&
+    !location.hostname.endsWith('netlify.app');
+
+  // For optional enrichment endpoints on Vercel, route through /api/espn?soft=1 so upstream 404/500 NEVER logs browser CORS/red errors!
+  if (softFail && isVercelHttps && /^https:\/\/site(\.web)?\.api\.espn\.com\//.test(url)) {
+    const d = await tryUrl(`/api/espn?soft=1&url=${encodeURIComponent(url)}`);
+    if (d && d.ok === false && d.upstreamStatus) return null;
+    return d;
+  }
+
   const proxied = APP_CONFIG.proxyBase + encodeURIComponent(url);
   if (useProxyFirst && isLocalServer()) {
     try { return await tryUrl(proxied); } catch { /* fallback */ }
@@ -60,12 +72,16 @@ async function fetchJsonSmart(url, useProxyFirst = false, timeoutMs = 11000) {
     if (isLocalServer()) {
       return await tryUrl(proxied);
     }
-    if (location.protocol === 'https:' && /^https:\/\/site(\.web)?\.api\.espn\.com\//.test(url) && !location.hostname.endsWith('netlify.app')) {
-      return await tryUrl(`/api/espn?url=${encodeURIComponent(url)}`);
+    if (isVercelHttps && /^https:\/\/site(\.web)?\.api\.espn\.com\//.test(url)) {
+      const d = await tryUrl(`/api/espn?${softFail ? 'soft=1&' : ''}url=${encodeURIComponent(url)}`);
+      if (softFail && d && d.ok === false && d.upstreamStatus) return null;
+      return d;
     }
     throw err;
   }
 }
+
+const UNSUPPORTED_ESPN_TEAM_PATHS = /(?:winter-league|caribbean-series|college-baseball|rugby\/|volleyball\/|lacrosse\/|euroleague\/|soccer\/all|football\/cfl|football\/ufl|basketball\/fiba)/i;
 
 async function fetchTextProxied(url, timeoutMs = 10000) {
   if (!isLocalServer()) return null; // Avoid brittle third-party allorigins.win CORS blocks on public HTTPS
@@ -95,12 +111,13 @@ export async function fetchDrafteaOfficialUpdates() {
 // 1. FETCH TEAM LAST 10 COMPLETED GAMES
 // =========================================================================
 async function fetchTeamLast10(leaguePath, teamId) {
-  if (!teamId) return [];
+  if (!teamId || UNSUPPORTED_ESPN_TEAM_PATHS.test(leaguePath || '')) return [];
   const key = `${leaguePath}:${teamId}`;
   if (teamScheduleCache.has(key)) return teamScheduleCache.get(key);
 
   try {
-    const data = await fetchJsonSmart(`${ESPN_SITE}/${leaguePath}/teams/${teamId}/schedule`);
+    const data = await fetchJsonSmart(`${ESPN_SITE}/${leaguePath}/teams/${teamId}/schedule`, false, 9500, true);
+    if (!data) return [];
     const events = data.events || [];
     const played = [];
 
@@ -148,13 +165,14 @@ async function fetchTeamLast10(leaguePath, teamId) {
 // 2. FETCH TEAM SEASON STATISTICS
 // =========================================================================
 async function fetchTeamSeasonStats(leaguePath, teamId) {
-  if (!teamId) return {};
+  if (!teamId || UNSUPPORTED_ESPN_TEAM_PATHS.test(leaguePath || '')) return {};
   const key = `${leaguePath}:${teamId}`;
   if (teamStatsCache.has(key)) return teamStatsCache.get(key);
 
   const flat = {};
   try {
-    const data = await fetchJsonSmart(`${ESPN_SITE}/${leaguePath}/teams/${teamId}/statistics`);
+    const data = await fetchJsonSmart(`${ESPN_SITE}/${leaguePath}/teams/${teamId}/statistics`, false, 9500, true);
+    if (!data) { teamStatsCache.set(key, flat); return flat; }
     const walk = (node) => {
       if (!node) return;
       if (Array.isArray(node)) {
@@ -190,11 +208,13 @@ async function fetchTeamSeasonStats(leaguePath, teamId) {
 // 3. FETCH LEAGUE STANDINGS
 // =========================================================================
 async function fetchLeagueStandings(leaguePath) {
+  if (!leaguePath || UNSUPPORTED_ESPN_TEAM_PATHS.test(leaguePath)) return new Map();
   if (standingsCache.has(leaguePath)) return standingsCache.get(leaguePath);
   const map = new Map();
 
   try {
-    const data = await fetchJsonSmart(`${ESPN_V2}/${leaguePath}/standings`);
+    const data = await fetchJsonSmart(`${ESPN_V2}/${leaguePath}/standings`, false, 9500, true);
+    if (!data) { standingsCache.set(leaguePath, map); return map; }
     const groups = data.children || [data];
     for (const g of groups) {
       const entries = g.standings?.entries || [];
@@ -776,8 +796,10 @@ async function fetchLiveNewsAndBuzz(match, summary) {
     ),
     // 4. Live Reddit fan/community discussions
     fetchTextProxied(`https://www.reddit.com/search.rss?q=${qEnc}&sort=new&t=week&limit=8`, 8500),
-    // 5. Official ESPN league news
-    fetchJsonSmart(`${ESPN_SITE}/${match.leaguePath}/news?limit=25`, false, 8000).catch(() => null),
+    // 5. Official ESPN league news (skip unsupported minor/numeric paths to avoid CORS/500 noise!)
+    !UNSUPPORTED_ESPN_TEAM_PATHS.test(match.leaguePath || '')
+      ? fetchJsonSmart(`${ESPN_SITE}/${match.leaguePath}/news?limit=25`, false, 8000, true).catch(() => null)
+      : Promise.resolve(null),
     // 6. Official BBC Sport RSS
     fetchBbcSportMatches(match.sport, homeNorm, awayNorm).catch(() => []),
   ]);
@@ -972,13 +994,39 @@ function computeRefinedVerdict(match, predictor, h10, a10, refinedPoisson, injur
     extraLogit += Math.max(-0.09, Math.min(0.09, fatGap * 0.0025));
   }
 
-  let refinedProbPct = +(bayesianLogitFuse(sources, extraLogit) * 100).toFixed(1);
+  // Anchor on card's calibrated probability + bounded deep-evidence shift (±5.5pp) so card & modal NEVER wildly contradict!
+  const cardProb = analysis.probPct;
+  const rawRefined = bayesianLogitFuse(sources, extraLogit) * 100;
+  let refinedProbPct = +(cardProb + Math.max(-5.5, Math.min(5.5, (rawRefined - cardProb) * 0.65))).toFixed(1);
   if (sport === 'nhl') refinedProbPct = Math.min(refinedProbPct, 69.5);
   refinedProbPct = +Math.max(50, Math.min(95, refinedProbPct)).toFixed(1);
 
-  const deltaVsBase = +(refinedProbPct - analysis.probPct).toFixed(1);
+  const deltaVsBase = +(refinedProbPct - cardProb).toFixed(1);
   const refinedEV = computeEVandKelly(refinedProbPct, analysis.estOdds, APP_CONFIG.defaultBankroll);
   const refinedTier = getTier(refinedProbPct);
+
+  // Guaranteed coherent 90% range centered strictly around refinedProbPct (probLow <= refinedProbPct <= probHigh ALWAYS!)
+  const baseHW =
+    typeof analysis.probLow === 'number' && typeof analysis.probHigh === 'number'
+      ? Math.max(2.0, (analysis.probHigh - analysis.probLow) / 2)
+      : 6.0;
+  const refinedProbLow = +Math.max(5.0, refinedProbPct - baseHW).toFixed(1);
+  const refinedProbHigh = +Math.min(98.5, refinedProbPct + baseHW).toFixed(1);
+  const favNm = analysis.favName || 'Favorito';
+  const refinedRecAction =
+    refinedProbPct >= 85
+      ? sport === 'soccer'
+        ? `Gana ${favNm} (PA 90')`
+        : sport === 'tennis'
+        ? `Gana ${favNm}`
+        : `Gana ${favNm} (ML / PA)`
+      : refinedProbPct >= 75
+      ? sport === 'soccer'
+        ? `Gana ${favNm} (PA)`
+        : `Gana ${favNm}`
+      : refinedProbPct >= 70
+      ? `Lean Sólido: ${favNm}`
+      : `Ventaja Estadística: ${favNm}`;
 
   // Build crisp 3-bullet Intelligent AI Synthesis
   const narrative = [];
@@ -1015,7 +1063,7 @@ function computeRefinedVerdict(match, predictor, h10, a10, refinedPoisson, injur
       `🎯 **Estrategia inteligente:** ${
         refinedProbPct >= 80
           ? `Apto para **Ticket Seguro** (${refinedTier.short})${refinedEV.suggestedMXN ? ` · Kelly ¼ sugiere $${refinedEV.suggestedMXN} MXN` : ''}.`
-          : refinedProbPct >= 74.5
+          : refinedProbPct >= 75
           ? `Apto para **Ticket Seguro a Medida / Soñadora** cuidando bajas de último minuto.`
           : `NO recomendado para boleto seguro — demasiado volátil (${refinedProbPct}%).`
       }`
@@ -1024,6 +1072,9 @@ function computeRefinedVerdict(match, predictor, h10, a10, refinedPoisson, injur
 
   return {
     refinedProbPct,
+    refinedProbLow,
+    refinedProbHigh,
+    refinedRecAction,
     deltaVsBase,
     espnFavPct,
     last10FavPct,
@@ -1053,8 +1104,8 @@ export async function runFullMatchInvestigation(match) {
     standingsMap,
   ] = await Promise.all([
     fetchMatchWeather(match),
-    isTeamSport
-      ? fetchJsonSmart(`${ESPN_SITE}/${summaryPath}/summary?event=${match.espnEventId}`).catch(() => null)
+    isTeamSport && !UNSUPPORTED_ESPN_TEAM_PATHS.test(summaryPath)
+      ? fetchJsonSmart(`${ESPN_SITE}/${summaryPath}/summary?event=${match.espnEventId}`, false, 11000, true).catch(() => null)
       : Promise.resolve(null),
     isTeamSport && match.leaguePath !== 'soccer/all' ? fetchTeamLast10(match.leaguePath, match.home.id) : Promise.resolve([]),
     isTeamSport && match.leaguePath !== 'soccer/all' ? fetchTeamLast10(match.leaguePath, match.away.id) : Promise.resolve([]),
@@ -1253,7 +1304,11 @@ export async function runFullMatchInvestigation(match) {
     away: computeBiomechanicalProfile({ ...match.away, injuries: injuries.away }, aGames, weather, true, match.sport),
   };
   const mcParams = {};
-  if (refinedPoisson) {
+  if (refinedPoisson && match.analysis?.poisson) {
+    // Blend Last-10 lambdas with market-anchored Poisson so Sim 10k stays harmonized with the match's real favorite!
+    mcParams.lambdaHome = +(match.analysis.poisson.lambdaHome * 0.62 + refinedPoisson.lambdaHome * 0.38).toFixed(2);
+    mcParams.lambdaAway = +(match.analysis.poisson.lambdaAway * 0.62 + refinedPoisson.lambdaAway * 0.38).toFixed(2);
+  } else if (refinedPoisson) {
     mcParams.lambdaHome = refinedPoisson.lambdaHome;
     mcParams.lambdaAway = refinedPoisson.lambdaAway;
   } else if (h10 && a10) {

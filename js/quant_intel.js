@@ -69,6 +69,15 @@ async function fetchStatsJson(url, timeoutMs = 8000) {
       clearTimeout(t);
     }
   };
+  const isVercelHttps =
+    location.protocol === 'https:' &&
+    !isLocalServer() &&
+    !location.hostname.endsWith('netlify.app');
+  if (isVercelHttps && /^https:\/\/site(\.web)?\.api\.espn\.com\//.test(url)) {
+    const d = await tryOne(`/api/espn?soft=1&url=${encodeURIComponent(url)}`);
+    if (d && d.ok === false && d.upstreamStatus) throw new Error('team_stats_unavailable');
+    return d;
+  }
   try {
     return await tryOne(url);
   } catch {
@@ -239,9 +248,10 @@ export async function hydrateRealTeamStats(matches, onProgress = () => {}) {
     }
   }
 
-  // Second pass: queue uncached teams for priority matches (up to 72 teams max per scan so Netlify stays fast!)
+  // Second pass: queue uncached teams for priority matches (skip ESPN sub-leagues without /statistics endpoint!)
+  const SKIP_STATS_PATHS = /(?:nba-development|basketball\/fiba|hockey\/.*college|winter-league|caribbean|college-baseball|football\/cfl|football\/ufl|rugby\/|volleyball\/|lacrosse\/|soccer\/all)/i;
   const prioritized = matches
-    .filter((m) => ELIGIBLE_SPORTS.has(m.sport) && m.leaguePath && m.leaguePath !== 'soccer/all' && m.state !== 'post')
+    .filter((m) => ELIGIBLE_SPORTS.has(m.sport) && m.leaguePath && !SKIP_STATS_PATHS.test(m.leaguePath) && m.state !== 'post')
     .sort((a, b) => {
       const score = (x) =>
         (x.state === 'in' ? 40 : 0) +
@@ -514,13 +524,35 @@ export function applySelfCalibrationToMatches(matches, selfCalModel) {
 
     const rawProbPct = m.analysis.rawUncalibratedProbPct ?? m.analysis.probPct;
     m.analysis.rawUncalibratedProbPct = rawProbPct;
-    const calProbPct = applyTemperatureCalibration(rawProbPct, activeFit);
+    let calProbPct = applyTemperatureCalibration(rawProbPct, activeFit);
+    // Respect sport volatility caps so NHL never exceeds 69.5% after calibration!
+    if (m.sport === 'nhl') calProbPct = Math.min(calProbPct, 69.5);
+    else if (m.sport === 'ncaaw' && m.analysis.marketProb === null) calProbPct = Math.min(calProbPct, 81.5);
+    calProbPct = +Math.max(50, Math.min(94.8, calProbPct)).toFixed(1);
     const deltaPct = +(calProbPct - rawProbPct).toFixed(1);
 
     if (Math.abs(deltaPct) >= 0.4) {
       calibratedCount++;
       m.analysis.probPct = calProbPct;
       m.analysis.tier = getTier(calProbPct);
+      // Keep recAction, confidence interval [probLow, probHigh], and EV 100% synchronized with calibrated probPct!
+      const favNm = m.analysis.favName || 'Favorito';
+      if (calProbPct >= 85) {
+        m.analysis.recAction = m.sport === 'soccer' ? `Gana ${favNm} (PA 90')` : m.sport === 'tennis' ? `Gana ${favNm}` : `Gana ${favNm} (ML / PA)`;
+      } else if (calProbPct >= 75) {
+        m.analysis.recAction = m.sport === 'soccer' ? `Gana ${favNm} (PA)` : `Gana ${favNm}`;
+      } else if (calProbPct >= 70) {
+        m.analysis.recAction = `Lean Sólido: ${favNm}`;
+      } else if (m.analysis.bestAltMarket) {
+        m.analysis.recAction = m.analysis.bestAltMarket.label;
+      } else {
+        m.analysis.recAction = `Ventaja Estadística: ${favNm}`;
+      }
+      if (typeof m.analysis.probLow === 'number' && typeof m.analysis.probHigh === 'number') {
+        const hw = Math.max(2.0, (m.analysis.probHigh - m.analysis.probLow) / 2);
+        m.analysis.probLow = +Math.max(5.0, calProbPct - hw).toFixed(1);
+        m.analysis.probHigh = +Math.min(98.5, calProbPct + hw).toFixed(1);
+      }
       const entPenalty = 1 - (m.analysis.entropy?.bits ?? 0.5) * 0.35;
       m.analysis.ev = computeEVandKelly(calProbPct, m.analysis.estOdds, APP_CONFIG.defaultBankroll, 0.25, entPenalty);
       m.analysis.fairOdds = m.analysis.ev.fairOdds;

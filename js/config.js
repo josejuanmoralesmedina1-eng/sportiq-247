@@ -224,13 +224,13 @@ export const SPORT_META = {
   lacrosse: { label: 'Lacrosse', emoji: '🥍' },
 };
 
-// Probability tiers
+// Probability tiers (exact integer boundaries so 84.8% NEVER appears in 85%+ and 74.6% NEVER in 75%+)
 export const TIERS = [
-  { id: '90', min: 89.5, label: '90%+ Roca Suprema', short: '90%+', color: '#a855f7', bg: 'rgba(168, 85, 247, 0.16)', border: 'rgba(168, 85, 247, 0.45)' },
-  { id: '85', min: 84.5, label: '85% Muy Sólido', short: '85%', color: '#10b981', bg: 'rgba(16, 185, 129, 0.16)', border: 'rgba(16, 185, 129, 0.45)' },
-  { id: '80', min: 79.5, label: '80% Fuerte', short: '80%', color: '#38bdf8', bg: 'rgba(56, 189, 248, 0.16)', border: 'rgba(56, 189, 248, 0.45)' },
-  { id: '75', min: 74.5, label: '75% Límite Seguro', short: '75%', color: '#f59e0b', bg: 'rgba(245, 158, 11, 0.16)', border: 'rgba(245, 158, 11, 0.45)' },
-  { id: '70', min: 69.5, label: '70% Solo Soñadora', short: '70%', color: '#fb923c', bg: 'rgba(251, 146, 60, 0.14)', border: 'rgba(251, 146, 60, 0.35)' },
+  { id: '90', min: 90, label: '90%+ Roca Suprema', short: '90%+', color: '#a855f7', bg: 'rgba(168, 85, 247, 0.16)', border: 'rgba(168, 85, 247, 0.45)' },
+  { id: '85', min: 85, label: '85% Muy Sólido', short: '85%', color: '#10b981', bg: 'rgba(16, 185, 129, 0.16)', border: 'rgba(16, 185, 129, 0.45)' },
+  { id: '80', min: 80, label: '80% Fuerte', short: '80%', color: '#38bdf8', bg: 'rgba(56, 189, 248, 0.16)', border: 'rgba(56, 189, 248, 0.45)' },
+  { id: '75', min: 75, label: '75% Límite Seguro', short: '75%', color: '#f59e0b', bg: 'rgba(245, 158, 11, 0.16)', border: 'rgba(245, 158, 11, 0.45)' },
+  { id: '70', min: 70, label: '70% Solo Soñadora', short: '70%', color: '#fb923c', bg: 'rgba(251, 146, 60, 0.14)', border: 'rgba(251, 146, 60, 0.35)' },
   { id: 'trap', min: 0, label: 'Volado / Trampa (<70%)', short: 'TRAMPA', color: '#ef4444', bg: 'rgba(239, 68, 68, 0.14)', border: 'rgba(239, 68, 68, 0.35)' },
 ];
 

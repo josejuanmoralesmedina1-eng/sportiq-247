@@ -219,7 +219,7 @@ body {
   margin: 16px auto 0;
   padding: 0 20px;
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
+  grid-template-columns: repeat(7, 1fr);
   gap: 10px;
 }
 
@@ -239,6 +239,7 @@ body {
 .kpi-85 .kpi-val { color: #34d399; }
 .kpi-80 .kpi-val { color: #38bdf8; }
 .kpi-75 .kpi-val { color: #fbbf24; }
+.kpi-70 .kpi-val { color: #fb923c; }
 .kpi-trap .kpi-val { color: #f87171; }
 
 /* FILTERS BAR */
@@ -5983,10 +5984,11 @@ body {
 /* V24 OMNI-WORLD: FLOATING CONTACT BUBBLES, MESSAGES VIEW & LAPTOP POLISH   */
 /* ========================================================================= */
 
-/* Floating Contact Bubbles Dock (Desktop: bottom-right sleek & unobtrusive; Mobile: bottom-left across from Ticket FAB) */
+/* Floating Contact Bubbles Dock (Bottom-left on desktop so it NEVER overlaps right Parlay sidebar or Mis Tickets!) */
 .contact-bubbles-dock {
   position: fixed;
-  right: 12px;
+  left: 14px;
+  right: auto;
   bottom: 14px;
   z-index: 66;
   display: flex;

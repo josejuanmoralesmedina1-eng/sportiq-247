@@ -480,21 +480,40 @@ function parseTeamEvent(ev, league, dayKey, injuriesMap, b2bSet, leagueStandings
   const away = competitors.find((c) => c.homeAway === 'away') || competitors[1];
 
   const statusObj = comp.status || ev.status || {};
+  const statusTypeName = String(statusObj.type?.name || '');
   const state = statusObj.type?.state || 'pre';
   const statusDetail = statusObj.type?.shortDetail || statusObj.type?.description || '';
 
-  // Derive accurate CDMX dayKey from actual kickoff ISO & drop offseason games > 6.5 days away (e.g. May WNBA / Feb MLB!)
+  // CRITICAL ANTI-ZOMBIE GATE v31: NEVER ingest Canceled, Postponed, Suspended or Abandoned fixtures!
+  if (/cancel|postpon|suspend|abandon|forfeit/i.test(`${statusTypeName} ${statusDetail}`)) {
+    return null;
+  }
+
+  // Derive accurate CDMX dayKey from actual kickoff ISO & strictly purge old offseason/zombie events!
   let resolvedDayKey = dayKey;
   const isoDate = comp.date || ev.date;
-  if (state === 'in') {
-    resolvedDayKey = 'today';
-  } else if (isoDate) {
-    const koMs = new Date(isoDate).getTime();
-    const nowMs = Date.now();
-    // Skip far-future offseason schedules (> 6.5 days ahead) so they NEVER pollute "Hoy" or active sport filters!
-    if (state === 'pre' && Number.isFinite(koMs) && koMs > nowMs + 6.5 * 86400 * 1000) {
+  const koMs = isoDate ? new Date(isoDate).getTime() : NaN;
+  const nowMs = Date.now();
+
+  if (Number.isFinite(koMs)) {
+    // 1) Purge zombie "pre" events already >2.5h in the past (e.g. Jan 2025 winter baseball left stuck as "pre"!)
+    //    AND far-future offseason schedules >6.5 days away!
+    if (state === 'pre' && (koMs < nowMs - 2.5 * 3600 * 1000 || koMs > nowMs + 6.5 * 86400 * 1000)) {
       return null;
     }
+    // 2) Purge stale "post" finished games older than 36h (e.g. March/June/Sep/Nov offseason finals!) or future-dated!
+    if (state === 'post' && (koMs < nowMs - 36 * 3600 * 1000 || koMs > nowMs + 2 * 3600 * 1000)) {
+      return null;
+    }
+    // 3) Purge stuck zombie "in" games whose kickoff was >14h ago!
+    if (state === 'in' && koMs < nowMs - 14 * 3600 * 1000) {
+      return null;
+    }
+  }
+
+  if (state === 'in') {
+    resolvedDayKey = 'today';
+  } else if (isoDate && Number.isFinite(koMs)) {
     try {
       const dParts = new Intl.DateTimeFormat('en-CA', {
         timeZone: APP_CONFIG.timezone,
@@ -506,10 +525,12 @@ function parseTeamEvent(ev, league, dayKey, injuriesMap, b2bSet, leagueStandings
       if (ymd === getDateYYYYMMDD(0)) resolvedDayKey = 'today';
       else if (ymd === getDateYYYYMMDD(1)) resolvedDayKey = 'tomorrow';
       else if (ymd === getDateYYYYMMDD(2)) resolvedDayKey = 'day2';
+      else if (ymd === getDateYYYYMMDD(-1)) resolvedDayKey = 'yesterday';
       else if (ymd === getDateYYYYMMDD(3) || ymd === getDateYYYYMMDD(4) || ymd === getDateYYYYMMDD(5) || ymd === getDateYYYYMMDD(6)) resolvedDayKey = 'week';
-      else if (state === 'pre' && Number.isFinite(koMs) && koMs > nowMs) resolvedDayKey = 'week';
+      else if (state === 'pre' && koMs > nowMs) resolvedDayKey = 'week';
+      else resolvedDayKey = 'past';
     } catch {
-      // Keep passed dayKey
+      resolvedDayKey = state === 'post' ? 'past' : dayKey;
     }
   }
 
@@ -950,7 +971,7 @@ function parseUfcEvents(data, league, dates) {
 // V6 DIRECTIONAL SMART TOTALS & PROPS ENGINE (Fixes Blind Over Bias!)
 // =========================================================================
 function computeSmartTotalsAndProps(match, probPct, poisson, tennisMarkov, injHome, injAway, physics) {
-  const { sport, odds, home, away, leagueId } = match;
+  const { sport, odds, home, away, leagueId, venue } = match;
   let smartTotal = null;
   let smartProps = { corners: null, cards: null };
 
@@ -1467,10 +1488,23 @@ export function analyzeMatch(match) {
 
   if (sport === 'soccer') {
     const womenBoost = /wchampions|\.w|reina|femenil|women/i.test(`${match.leagueId} ${match.leagueLabel}`) ? 0.28 : 0;
-    const totalExpBase = odds.overUnder || ((probPct >= 82 ? 2.75 : probPct >= 72 ? 2.55 : 2.35) + womenBoost);
-    const favShare = Math.min(0.78, Math.max(0.50, 0.50 + ((probPct - 50) / 100) * 0.65));
+    const leagueBaseGoals =
+      /ned\.|ger\.|aus\.|sco\.|sui\.|usa\.|ksa\.|uefa\.champions/i.test(match.leagueId)
+        ? 2.72
+        : /arg\.|gre\.|ita\.2|esp\.2|fra\.2/i.test(match.leagueId)
+        ? 2.18
+        : 2.45;
+    // Differentiate zero-odds games subtly using actual team records/form/home edge so fixtures never clone identical 1.25-1.25!
+    const recPaceAdj =
+      hRec && aRec ? +(((hRec.winPct + aRec.winPct - 1.0) * 0.36) + (Math.abs(hRec.winPct - aRec.winPct) * 0.28)).toFixed(2) : 0;
+    const totalExpBase = odds.overUnder || +((leagueBaseGoals + (probPct >= 82 ? 0.28 : probPct >= 72 ? 0.12 : 0) + womenBoost + recPaceAdj)).toFixed(2);
+    const favShare = Math.min(0.78, Math.max(0.51, 0.50 + ((probPct - 50) / 100) * 0.68));
     let lHome = favSide === 'home' ? totalExpBase * favShare : totalExpBase * (1 - favShare);
     let lAway = favSide === 'away' ? totalExpBase * favShare : totalExpBase * (1 - favShare);
+    if (!venue.neutral && Math.abs(lHome - lAway) < 0.08) {
+      lHome += 0.09;
+      lAway = Math.max(0.45, lAway - 0.06);
+    }
 
     // Blend with REAL Standings Goals For / Goals Against when available (55% market-anchored + 45% real team GF/GA!)
     if (hStand?.avgPF && hStand?.avgPA && aStand?.avgPF && aStand?.avgPA && hStand.gp >= 4 && aStand.gp >= 4) {
@@ -1573,7 +1607,7 @@ export function analyzeMatch(match) {
   } else if (bestAltMarket) {
     recAction = bestAltMarket.label;
   } else {
-    recAction = `Ventaja Estadística: ${fav.name} (${probPct}%)`;
+    recAction = `Ventaja Estadística: ${fav.name}`;
   }
 
   const baseScenario =
@@ -1589,6 +1623,20 @@ export function analyzeMatch(match) {
       ? `Empate cerrado (${poisson ? `empate ${poisson.drawPct}%` : 'varianza de 90 min'}).`
       : sport === 'tennis'
       ? `Quiebre temprano o tie-break en ${match.surface || 'pista dura'}.`
+      : sport === 'mlb'
+      ? `Volatilidad del pitcheo abridor, bullpen o racha de extrabases.`
+      : sport === 'rugby'
+      ? `Disciplina en penales, juego cerrado en scrum o clima en cancha abierta.`
+      : sport === 'nhl'
+      ? `Rendimiento de porteros y efectividad en power play.`
+      : sport === 'nfl' || sport === 'ncaaf'
+      ? `Entregas de balón (turnovers), equipos especiales o clima.`
+      : sport === 'ufc'
+      ? `Golpe decisivo, derribo temprano o tarjetas cerradas de jueces.`
+      : sport === 'volleyball'
+      ? `Rachas de saque/bloqueo o partido alargado a 5to set.`
+      : sport === 'lacrosse'
+      ? `Eficacia del portero y duelos de posesión (face-offs).`
       : `Varianza en tiros de campo o descanso de última hora.`);
 
   const searchIndex = normalizeSearchText(
@@ -1861,23 +1909,40 @@ export function buildTeamStatMarkets(match) {
   }
 
   // -----------------------------------------------------------------------
-  // BASKETBALL (NBA / NCAAB / NCAAW): Puntos, Rebotes, Asistencias, Triples (3PM)
+  // BASKETBALL (NBA / EUROLEAGUE / NCAAB / NCAAW): Puntos, Rebotes, Asistencias, Triples (3PM)
   // -----------------------------------------------------------------------
-  else if (sport === 'nba' || sport === 'ncaab' || sport === 'ncaaw') {
+  else if (sport === 'nba' || sport === 'euroleague' || sport === 'ncaab' || sport === 'ncaaw') {
     const realPtsSum = hR?.ptsPG && aR?.ptsPG ? +(hR.ptsPG + aR.ptsPG).toFixed(1) : null;
+    const fallbackBase =
+      sport === 'euroleague'
+        ? 162.5
+        : match.leagueId === 'fiba'
+        ? 164.5
+        : match.leagueId === 'wnba'
+        ? 161.5
+        : sport === 'nba'
+        ? 224.5
+        : sport === 'ncaaw'
+        ? 136
+        : 145;
+    const kpTot = analysis.kenpom?.expTotal;
+    const standingTot =
+      home.standing?.avgPF && away.standing?.avgPF
+        ? +((home.standing.avgPF + away.standing.avgPA + away.standing.avgPF + home.standing.avgPA) / 2).toFixed(1)
+        : null;
+    // Slight matchup-specific pace delta from win-rate gap so zero-odds G League/FIBA never clone identical numbers
+    const recGapAdj =
+      analysis.homeWinRatioPct != null && analysis.awayWinRatioPct != null
+        ? +(((analysis.homeWinRatioPct + analysis.awayWinRatioPct - 100) / 100) * 6.5).toFixed(1)
+        : 0;
     const baseTot =
       smartTotal?.projected ??
       (odds.overUnder && realPtsSum
         ? +(odds.overUnder * 0.72 + realPtsSum * 0.28).toFixed(1)
         : odds.overUnder ??
           realPtsSum ??
-          (home.standing?.avgPF && away.standing?.avgPF
-            ? +((home.standing.avgPF + away.standing.avgPA + away.standing.avgPF + home.standing.avgPA) / 2).toFixed(1)
-            : sport === 'nba'
-            ? 226
-            : sport === 'ncaaw'
-            ? 136
-            : 145));
+          standingTot ??
+          (kpTot && Math.abs(kpTot - fallbackBase) < 28 ? kpTot : +(fallbackBase + recGapAdj).toFixed(1)));
 
     const hasSmartPts = Boolean(smartTotal && smartTotal.line !== undefined);
     const liveProjTot = liveIntel?.projFinalTotal ?? null;
@@ -1912,7 +1977,7 @@ export function buildTeamStatMarkets(match) {
       sealable: false,
     });
 
-    const paceRatio = baseTot / (sport === 'nba' ? 226 : sport === 'ncaaw' ? 136 : 145);
+    const paceRatio = baseTot / (sport === 'euroleague' ? 162.5 : sport === 'nba' ? 225 : sport === 'ncaaw' ? 136 : 145);
     const b2bDamp = (home.isB2B || away.isB2B) ? 0.96 : 1.0;
 
     // Total Rebounds (V14 Calibrated: real D1 NCAAB avg ~65.5, NCAAW ~69.5, NBA ~86.5 + realistic safety cushion!)
@@ -2129,6 +2194,30 @@ export function buildTeamStatMarkets(match) {
       projection: `KO/Sub ${monteCarlo?.finishPct ?? 52}% vs Dec ${monteCarlo?.decisionPct ?? 48}%`,
       probPct: Math.max(monteCarlo?.finishPct ?? 52, monteCarlo?.decisionPct ?? 48),
       detail: home.splitRecord || 'MMA',
+      sealable: false,
+    });
+  } else if (sport === 'rugby' || sport === 'lacrosse' || sport === 'volleyball') {
+    const isVb = sport === 'volleyball';
+    const isLax = sport === 'lacrosse';
+    const baseTot =
+      smartTotal?.projected ??
+      odds.overUnder ??
+      analysis.kenpom?.expTotal ??
+      (isVb ? 3.8 : isLax ? 22.5 : 46.5);
+    const line = isVb ? 3.5 : Math.floor(baseTot - (isLax ? 2.0 : 3.5)) + 0.5;
+    const sd = isVb ? 0.9 : isLax ? 4.2 : 12.5;
+    const unit = isVb ? 'Sets' : isLax ? 'Goles' : 'Pts';
+    const pOver = studentTOverPct(baseTot, line, sd);
+    rows.push({
+      key: isVb ? 'sets' : 'points',
+      icon: isVb ? '🏐' : isLax ? '🥍' : '🏉',
+      name: isVb ? 'Sets Totales' : isLax ? 'Goles Totales' : 'Puntos Totales',
+      dir: pOver >= 50 ? 'over' : 'under',
+      line,
+      pickLabel: `${pOver >= 50 ? '↑' : '↓'} ${line} ${unit}`,
+      projection: `Proy. ~${Number(baseTot).toFixed(1)} ${unit.toLowerCase()}`,
+      probPct: Math.max(pOver, +(100 - pOver).toFixed(1)),
+      detail: odds.overUnder ? `Línea ${odds.overUnder}` : 'Modelo eficiencia',
       sealable: false,
     });
   }
@@ -2361,7 +2450,7 @@ const ESPN_SOCCER_UID_LEAGUE_MAP = {
   780: 'tur.1',
 };
 
-const GENERIC_STAGE_SLUG_RE = /^(?:regular[-_ ]season|first[-_ ]phase|second[-_ ]phase|group[-_ ]stage|knockout|playoffs?|finals?|apertura|clausura|club[-_ ]friendly|friendly)/i;
+const GENERIC_STAGE_SLUG_RE = /^(?:regular[-_ ]season|first[-_ ]phase|second[-_ ]phase|group[-_ ]stage|league[-_ ]stage|knockout|playoffs?|finals?|apertura|clausura|club[-_ ]friendly|friendly)/i;
 
 function extractLeagueSlugFromSoccerEvent(ev) {
   // 1) Exact numeric league ID from ESPN UID (most reliable across soccer/all!)
@@ -2609,11 +2698,15 @@ export async function loadAllMatches(onProgress = () => {}, selfCalModel = null,
       let anyOk = false;
       const extra = getScoreboardExtraParams(league);
       const sportDates = EXTENDED_SPORTS.has(league.sport) ? extendedDates : dates;
-      const fetchTasks = sportDates.map((d) => ({
-        dayKey: d.key,
-        url: `${ESPN_SITE}/${league.path}/scoreboard?dates=${d.ymd}${extra}`,
-      }));
-      if (['nba', 'ncaab', 'ncaaw', 'nhl', 'nfl', 'ncaaf', 'rugby', 'volleyball', 'lacrosse', 'mlb'].includes(league.sport)) {
+      const fetchTasks = [
+        { dayKey: 'yesterday', url: `${ESPN_SITE}/${league.path}/scoreboard?dates=${getDateYYYYMMDD(-1)}${extra}` },
+        ...sportDates.map((d) => ({
+          dayKey: d.key,
+          url: `${ESPN_SITE}/${league.path}/scoreboard?dates=${d.ymd}${extra}`,
+        })),
+      ];
+      // Only query un-dated scoreboard for in-season US major leagues (strict time-window gate in parseTeamEvent blocks any stale event!)
+      if (['nba', 'ncaab', 'ncaaw', 'nhl', 'nfl', 'ncaaf'].includes(league.sport)) {
         fetchTasks.unshift({
           dayKey: 'today',
           url: `${ESPN_SITE}/${league.path}/scoreboard?${extra.replace(/^&/, '')}`,
@@ -2626,8 +2719,12 @@ export async function loadAllMatches(onProgress = () => {}, selfCalModel = null,
           const data = await fetchJSON(url, 14000, 1);
           anyOk = true;
           for (const ev of data.events || []) {
-            const m = parseTeamEvent(ev, league, dayKey, injMap, b2bSet, bulkStandings.get(league.path) || null);
-            pushMatchUnique(m);
+            try {
+              const m = parseTeamEvent(ev, league, dayKey, injMap, b2bSet, bulkStandings.get(league.path) || null);
+              pushMatchUnique(m);
+            } catch {
+              // Isolate single malformed event so remaining league games always load!
+            }
           }
         } catch {
           // Ignore single-day miss

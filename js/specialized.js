@@ -41,9 +41,11 @@ async function fetchJsonDirectOrProxy(url, preferProxy = false, timeoutMs = 8500
   if (preferProxy && isLocalServer()) {
     try { return await tryFetch(APP_CONFIG.proxyBase + encodeURIComponent(url)); } catch { /* fallback */ }
   }
-  // Route api-web.nhle.com directly via /api/espn on Vercel (avoids browser CORS console error completely!)
-  if (isVercelPublic && /^https:\/\/api-web\.nhle\.com\//.test(url)) {
-    return await tryFetch(`/api/espn?url=${encodeURIComponent(url)}`);
+  // Route api-web.nhle.com and optional ESPN standings via /api/espn?soft=1 on Vercel (avoids browser CORS/404 console noise!)
+  if (isVercelPublic && /^https:\/\/(api-web\.nhle\.com|site(?:\.web)?\.api\.espn\.com)\//.test(url)) {
+    const d = await tryFetch(`/api/espn?soft=1&url=${encodeURIComponent(url)}`);
+    if (d && d.ok === false && d.upstreamStatus) throw new Error('soft_miss');
+    return d;
   }
   try {
     return await tryFetch(url);
