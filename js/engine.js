@@ -36,6 +36,7 @@ import {
   computeLiveMatchIntelligence,
 } from './physics.js';
 import { computeOmnisportIntelligence } from './intelligence.js';
+import { computeAdjustedEfficiencyMatchup } from './kenpom_engine.js';
 import { fetchBulkStandings, hydrateNhlGoalies, extractMlbProbablePitcher } from './specialized.js';
 import { runDeepMatchSimulation10k } from './simulator.js';
 import { fetchMatchWeather } from './weather.js';
@@ -1261,7 +1262,11 @@ export function analyzeMatch(match) {
     homeLogit += Math.max(-0.72, Math.min(0.72, injDiff * 0.11));
   }
 
-  const modelHomePct = +(logitToProb(homeLogit) * 100).toFixed(1);
+  const kpEarly = computeAdjustedEfficiencyMatchup(match, null, 'home');
+  const rawModelHomePct = +(logitToProb(homeLogit) * 100).toFixed(1);
+  // Smooth blend with Opponent-Adjusted Efficiency (eliminates erratic 90% -> 50% jumps!)
+  const kpWeight = kpEarly.home.gp >= 4 && kpEarly.away.gp >= 4 ? 0.34 : 0.16;
+  const modelHomePct = +((rawModelHomePct * (1 - kpWeight) + kpEarly.effHomePct * kpWeight)).toFixed(1);
   const modelAwayPct = +(100 - modelHomePct).toFixed(1);
 
   let modelProb;
@@ -1590,11 +1595,18 @@ export function analyzeMatch(match) {
     `${home.fullName} ${home.name} ${home.abbr} ${away.fullName} ${away.name} ${away.abbr} ${match.leagueLabel} ${venue.city} ${venue.name} ${sport} ${recAction} ${optimalPlay.label} ${ev.isPositiveEV ? '+ev valor' : ''} ${steamSignal ? 'steam sharp rlm' : ''} ${favInj.starOut.length || dogInj.starOut.length ? 'estrella baja lesion' : ''} ${fav.isB2B || dog.isB2B ? 'b2b cansancio' : ''} ${venue.indoor ? 'indoor techado' : 'outdoor'}`
   );
 
+  // V29 Opponent-Adjusted Efficiency + Calibrated 90% Probability Interval [probLow% – probHigh%]
+  const kenpom = computeAdjustedEfficiencyMatchup(match, probPct, favSide);
+
   match.analysis = {
     favSide,
     favName: fav.name,
     dogName: dog.name,
     probPct,
+    probLow: kenpom.uncertainty.probLow,
+    probHigh: kenpom.uncertainty.probHigh,
+    uncertaintyGrade: kenpom.uncertainty.grade,
+    kenpom,
     marketProb,
     marketDrawProb,
     modelProb,

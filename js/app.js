@@ -1548,7 +1548,51 @@ function renderHistoryView() {
          </table>`
       : `<p style="font-size:12px;color:#64748b">Se requieren ≥2 partidos cerrados por liga.</p>`;
 
+    const fa = roiDeep.financialAudit || {};
+    const tierRoiHtml = fa.byTier?.length
+      ? `<table class="markets-table" style="margin-top:8px">
+           <thead><tr><th>Bloque Prob.</th><th>Acierto</th><th>Cuota Prom.</th><th>Yield / ROI</th></tr></thead>
+           <tbody>
+             ${fa.byTier
+               .map(
+                 (t) => `
+               <tr>
+                 <td><strong>${escapeHtml(t.label)}</strong></td>
+                 <td>${t.winPct}% (${t.hits}/${t.total})</td>
+                 <td>${t.avgOdds ? t.avgOdds + 'x' : '—'}</td>
+                 <td style="font-weight:900;color:${t.roiPct >= 0 ? '#34d399' : '#f87171'}">${t.roiPct >= 0 ? '+' : ''}${t.roiPct}% <small>(${t.netMxn >= 0 ? '+' : '-'}$${Math.abs(t.netMxn)})</small></td>
+               </tr>`
+               )
+               .join('')}
+           </tbody>
+         </table>`
+      : '';
+
+    const finStripHtml = `
+      <div class="fin-audit-strip">
+        <div class="fin-kpi">
+          <span>Yield / ROI Real ($100/pick)</span>
+          <strong style="color:${(fa.yieldPct || 0) >= 0 ? '#34d399' : '#f87171'}">${(fa.yieldPct || 0) >= 0 ? '+' : ''}${fa.yieldPct ?? 0}%</strong>
+          <small>${(fa.netMxn || 0) >= 0 ? '+' : '-'}$${Math.abs(fa.netMxn || 0).toLocaleString('es-MX')} MXN (${fa.sampleSize || 0} juegos)</small>
+        </div>
+        <div class="fin-kpi">
+          <span>Cuota Promedio (Ganada / Perdida)</span>
+          <strong>${fa.avgOddsAll ? fa.avgOddsAll + 'x' : '—'}</strong>
+          <small>✅ ${fa.avgOddsWin ? fa.avgOddsWin + 'x' : '—'} · ❌ ${fa.avgOddsLoss ? fa.avgOddsLoss + 'x' : '—'}</small>
+        </div>
+        <div class="fin-kpi">
+          <span>CLV Real (vs Línea de Cierre)</span>
+          <strong style="color:${fa.avgClvPct == null ? '#94a3b8' : fa.avgClvPct >= 0 ? '#34d399' : '#f87171'}">${fa.avgClvPct != null ? `${fa.avgClvPct >= 0 ? '+' : ''}${fa.avgClvPct}%` : 'Registrando'}</strong>
+          <small>${fa.clvSample ? `Superó cierre: ${fa.beatClosePct}% (${fa.clvSample} cierres)` : 'Se calcula al acumular cierres 24/7'}</small>
+        </div>
+      </div>`;
+
     roiTablesWrap.innerHTML = `
+      <div class="deep-card" style="grid-column:1/-1">
+        <h4>📊 Auditoría Financiera Real: Yield, Cuota Promedio, CLV y ROI por Bloque</h4>
+        ${finStripHtml}
+        <div class="mt-table-scroll">${tierRoiHtml}</div>
+      </div>
       <div class="deep-card">
         <h4>🏆 ROI Real por Sistema y Rango de Cuota ($100/pick)</h4>
         <div class="mt-table-scroll">${sysHtml}</div>
@@ -2974,7 +3018,7 @@ async function openDeepModal(m, activeTab = 'overview') {
 
       <!-- PASO 2: APUESTAS CLARAS — MERCADOS EXACTOS DRAFTEA + LÍNEAS AJUSTABLES + FOTOS DE JUGADORES -->
       <div class="deep-card full">
-        <div class="easy-section-head">🎯 2. Apuestas: Lo Que Va a Pasar (Mercados Exactos Draftea)</div>
+        <div class="easy-section-head">🎯 2. Apuestas: Lo Que Va a Pasar (Mercados y Jugadores del Partido)</div>
         <div id="drafteaMarketsMount"></div>
         <div id="drafteaPlayersPhotoMount" class="dp-section-wrap"></div>
       </div>
@@ -3028,7 +3072,7 @@ async function openDeepModal(m, activeTab = 'overview') {
           <div style="font-size:11.5px;font-weight:800;color:${rv.refinedTier.color}">⚡ VEREDICTO SPORTIQ · ${rv.refinedTier.label}</div>
           <div style="font-size:20px;font-weight:900;margin-top:2px">${escapeHtml(analysis.optimalPlay?.label || analysis.recAction)} (~${(analysis.optimalPlay?.estOdds || analysis.estOdds).toFixed(2)}x)</div>
           <div style="font-size:12.5px;color:#cbd5e1;margin-top:4px">
-            Probabilidad IA: <strong>${rv.refinedProbPct}%</strong>
+            Probabilidad: <strong>${rv.refinedProbPct}%</strong>${analysis.probLow && analysis.probHigh ? ` <span style="color:#94a3b8">(rango ${analysis.probLow}%–${analysis.probHigh}%)</span>` : ''}
             · 🏆 Sim 10k PA: <strong style="color:#34d399">${s10.favPaPct}%</strong>
             · EV: <strong style="color:${rv.refinedEV.isPositiveEV ? '#34d399' : '#cbd5e1'}">${rv.refinedEV.evPct >= 0 ? '+' : ''}${rv.refinedEV.evPct}%</strong>
             ${deep.predictor?.homePct ? ` · ESPN: <strong>${m.home.name} ${deep.predictor.homePct}% / ${m.away.name} ${deep.predictor.awayPct}%</strong>` : ''}
@@ -3760,16 +3804,12 @@ function triggerCustomSafe() {
 
 function triggerDrafteaMax() {
   const empW = history.getEmpiricalWeights();
-  const res = parlay.autoBuildDrafteaMax(state.matches, empW);
+  const res = parlay.autoBuildDrafteaMax(state.matches, empW, 25);
   if (!res.count) {
     showToast('⚠️ No hay partidos por jugar disponibles ahora mismo.');
   } else {
-    const capNote = res.hitOddsCap
-      ? 'tope 25,000x alcanzado'
-      : res.hitLegsCap
-      ? 'máximo 25 patas Draftea'
-      : `${res.count} disponibles`;
-    showToast(`🚀 Soñador Draftea v6: ${res.count} patas · ~${formatOddsDisplay(res.totalOdds)} (${capNote})`);
+    const probNote = res.realJointProbPct ? ` · Prob. real ${res.realJointProbPct}%` : '';
+    showToast(`🚀 Optimizador 25x: ${res.count} patas seleccionadas · ~${formatOddsDisplay(res.totalOdds)}${probNote}`);
   }
   setActiveView('matches');
   renderParlay();
@@ -6327,6 +6367,18 @@ async function bootstrap() {
   updateDrafteaCalculator();
   updateTennisMarkovLab();
   await Promise.all([history.init(), bankroll.init()]);
+  // Hydrate real Closing Line Value (CLV) snapshots from 24/7 cloud monitor (non-blocking)
+  if (location.protocol === 'https:' && !isPrivateLabHost() && !location.hostname.endsWith('netlify.app')) {
+    fetch('/api/odds?mode=clv')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d?.ok && d.map) {
+          const matched = history.attachClvSnapshots(d.map);
+          if (matched > 0 && state.view === 'history') renderHistoryView();
+        }
+      })
+      .catch(() => {});
+  }
   renderBankrollView();
   updateHistoryBadge();
   startClockAndScheduler();

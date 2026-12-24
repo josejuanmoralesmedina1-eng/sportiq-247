@@ -215,10 +215,112 @@ export class HistoryManager {
 
     this.entries = Array.from(byUid.values());
     this.repairLegacyCronEntries();
+    this.deduplicateByMatchEvent();
     this.pruneOlderThan7Days();
     await this.verifyAuditIntegrity();
     this.loaded = true;
     await this.save();
+  }
+
+  // V29 CRITICAL: Strictly eliminates duplicate matches across legacy cron UIDs (`path::id`) vs frontend UIDs (`league_id`)!
+  // Keeps ONE single canonical pre-match sealed entry per (sport, espnEventId) — preferring complete frontend seal & earliest pre-KO lock!
+  deduplicateByMatchEvent() {
+    const groups = new Map();
+    const normTeam = (s) =>
+      String(s || '')
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-z0-9]/g, '');
+
+    const extractCanonicalKey = (e) => {
+      const sp = String(e.sport || 'other').toLowerCase();
+      let eid = String(e.espnEventId || '').trim();
+      if (!eid && e.uid) {
+        const m = String(e.uid).match(/(\d{6,})$/);
+        if (m) eid = m[1];
+      }
+      if (eid) return `${sp}::ev::${eid}`;
+      const day = String(e.kickoffISO || e.lockedAtISO || '').slice(0, 10);
+      return `${sp}::nm::${normTeam(e.homeName)}_${normTeam(e.awayName)}_${day}`;
+    };
+
+    const scoreCandidate = (e) => {
+      let s = 0;
+      const isLegacyCronUid = String(e.uid || '').includes('::');
+      const isCronSource = e.prediction?.source === 'github-actions-247';
+      if (!isLegacyCronUid) s += 50;
+      if (!isCronSource) s += 35;
+      if (e.context?.v) s += 20;
+      if (e.prediction?.winnerName) s += 15;
+      if (e.actual?.settled && (e.actual.checks?.length || 0) > 1) s += 12;
+      if (e.playerPicks?.length) s += 10;
+      if (e.actual?.facts) s += 8;
+      // Prefer earlier pre-kickoff seal as tiebreaker
+      const lk = e.lockedAtMs || (e.lockedAtISO ? new Date(e.lockedAtISO).getTime() : Date.now());
+      s -= Math.min(5, (lk - 1790000000000) / 1e10);
+      return s;
+    };
+
+    for (const e of this.entries) {
+      if (!e || !e.uid) continue;
+      const key = extractCanonicalKey(e);
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(e);
+    }
+
+    const deduped = [];
+    for (const list of groups.values()) {
+      if (list.length === 1) {
+        deduped.push(list[0]);
+        continue;
+      }
+      list.sort((a, b) => scoreCandidate(b) - scoreCandidate(a));
+      const best = list[0];
+      // If best isn't settled yet but a duplicate has verified official final score, adopt score & grade against best's prediction!
+      if (!best.actual?.settled) {
+        const settledDup = list.find((x) => x.actual?.settled && x.actual?.scoreStr);
+        if (settledDup) {
+          best.actual = this.evaluateChecks(best, {
+            settled: true,
+            homeScore: settledDup.actual.homeScore,
+            awayScore: settledDup.actual.awayScore,
+            scoreStr: settledDup.actual.scoreStr,
+            totalScore: settledDup.actual.totalScore,
+            winnerSide: settledDup.actual.winnerSide,
+            winnerName: settledDup.actual.winnerName,
+            totalCorners: settledDup.actual.totalCorners ?? null,
+            totalCards: settledDup.actual.totalCards ?? null,
+            settledAtISO: settledDup.actual.settledAtISO || new Date().toISOString(),
+          });
+        }
+      }
+      deduped.push(best);
+    }
+    this.entries = deduped;
+  }
+
+  attachClvSnapshots(clvMap = {}) {
+    if (!clvMap || typeof clvMap !== 'object') return 0;
+    let matched = 0;
+    for (const e of this.entries) {
+      const snap =
+        clvMap[e.uid] ||
+        (e.leaguePath && e.espnEventId ? clvMap[`${e.leaguePath}::${e.espnEventId}`] : null);
+      if (!snap || !(snap.closeOdd >= 1.01)) continue;
+      const openOdd = Number(e.prediction?.estOdds || 0);
+      const openProb = openOdd >= 1.02 ? 100 / openOdd : Number(e.prediction?.probPct || 0);
+      const closeProb = snap.closeOdd >= 1.02 ? 100 / snap.closeOdd : Number(snap.closeProbPct || 0);
+      if (openProb > 0 && closeProb > 0) {
+        // Positive CLV means closing market moved TOWARD our pick (we beat the closing line!)
+        const sameSide = !snap.closeSide || snap.closeSide === (e.prediction?.winnerSide || e.prediction?.favSide);
+        const effCloseProb = sameSide ? closeProb : 100 - closeProb;
+        e._clvPct = +(effCloseProb - openProb).toFixed(2);
+        e._closeOdd = +snap.closeOdd.toFixed(2);
+        matched++;
+      }
+    }
+    return matched;
   }
 
   // V28.1: Repairs legacy github-actions-247 entries where winnerName/winnerSide lived in favName/favSide
@@ -1294,7 +1396,71 @@ export class HistoryManager {
       .sort((a, b) => b.roiPct - a.roiPct || b.total - a.total);
     const byOddsRange = bands.filter((b) => b.total > 0).map(finalize);
 
-    return { pnlSeries, bySystem, byLeague, byOddsRange };
+    // V29 Institutional Financial Audit: Avg Odds (All / Win / Loss), Yield %, Real CLV % & Tier-by-Tier ROI!
+    let allOddsSum = 0, allOddsN = 0, winOddsSum = 0, winOddsN = 0, lossOddsSum = 0, lossOddsN = 0;
+    let totalStaked = 0, totalRet = 0;
+    let clvSum = 0, clvN = 0, clvBeatCount = 0;
+    const tierDefs = [
+      { key: '90+', label: '💎 90%+', min: 90, max: 101 },
+      { key: '85-89', label: '🟢 85–89%', min: 85, max: 89.99 },
+      { key: '80-84', label: '🔵 80–84%', min: 80, max: 84.99 },
+      { key: '75-79', label: '🟡 75–79%', min: 75, max: 79.99 },
+      { key: '70-74', label: '🟠 70–74%', min: 70, max: 74.99 },
+      { key: '<70', label: '⚪ <70%', min: 0, max: 69.99 },
+    ].map((t) => ({ ...t, hits: 0, total: 0, staked: 0, ret: 0, oddsSum: 0 }));
+
+    for (const e of settled) {
+      const wChk = (e.actual?.checks || []).find((c) => c.key === 'winner');
+      if (!wChk) continue;
+      const odds = getOdds(e);
+      if (odds < 1.02) continue;
+      const hit = Boolean(wChk.hit);
+      totalStaked += FLAT;
+      if (hit) {
+        totalRet += FLAT * odds;
+        winOddsSum += odds;
+        winOddsN++;
+      } else {
+        lossOddsSum += odds;
+        lossOddsN++;
+      }
+      allOddsSum += odds;
+      allOddsN++;
+
+      if (typeof e._clvPct === 'number') {
+        clvSum += e._clvPct;
+        clvN++;
+        if (e._clvPct > 0) clvBeatCount++;
+      }
+
+      const pr = Number(e.prediction?.probPct || 0);
+      const td = tierDefs.find((t) => pr >= t.min && pr <= t.max);
+      if (td) {
+        td.total++;
+        td.staked += FLAT;
+        td.oddsSum += odds;
+        if (hit) {
+          td.hits++;
+          td.ret += FLAT * odds;
+        }
+      }
+    }
+
+    const financialAudit = {
+      sampleSize: allOddsN,
+      yieldPct: totalStaked ? +(((totalRet - totalStaked) / totalStaked) * 100).toFixed(2) : 0,
+      netMxn: Math.round(totalRet - totalStaked),
+      totalStaked,
+      avgOddsAll: allOddsN ? +(allOddsSum / allOddsN).toFixed(2) : null,
+      avgOddsWin: winOddsN ? +(winOddsSum / winOddsN).toFixed(2) : null,
+      avgOddsLoss: lossOddsN ? +(lossOddsSum / lossOddsN).toFixed(2) : null,
+      clvSample: clvN,
+      avgClvPct: clvN ? +(clvSum / clvN).toFixed(2) : null,
+      beatClosePct: clvN ? +((clvBeatCount / clvN) * 100).toFixed(1) : null,
+      byTier: tierDefs.filter((t) => t.total > 0).map(finalize),
+    };
+
+    return { pnlSeries, bySystem, byLeague, byOddsRange, financialAudit };
   }
 
   // V11 Dedicated Accuracy Scoreboard BY STAT / MARKET TYPE (now supports Day-by-Day filtering!)
@@ -1506,6 +1672,7 @@ export class HistoryManager {
 
     this.entries = Array.from(byUid.values());
     this.repairLegacyCronEntries();
+    this.deduplicateByMatchEvent();
     this.pruneOlderThan7Days();
     await this.verifyAuditIntegrity();
     await this.save();

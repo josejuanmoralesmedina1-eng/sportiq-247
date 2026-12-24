@@ -957,6 +957,10 @@ function runTacticalMonteCarlo10k(match, homeUnit, awayUnit, matrix, styleClash,
   let sum3pm = 0, sumStl = 0, sumReb = 0, sumBlk = 0, sumTo = 0, sumAst = 0;
   let sumCorners = 0, sumCards = 0, sumShots = 0;
 
+  // V29 Full Margin / Outcome Distribution Bands across all 10,000 trials!
+  const bandThr = isBasket ? 6 : sport === 'soccer' ? 1.5 : sport === 'nhl' ? 1.5 : 7;
+  let bDogBig = 0, bDogClose = 0, bTight = 0, bFavClose = 0, bFavBig = 0;
+
   for (let t = 0; t < TRIALS; t++) {
     const zGame = randNorm(rng);
     const zThreeH = randNorm(rng);
@@ -968,9 +972,15 @@ function runTacticalMonteCarlo10k(match, homeUnit, awayUnit, matrix, styleClash,
     const margin = muHome + zGame * sigmaM * 0.93 + threeSwing;
 
     if (margin > 0) winsHome++;
-    const favWon = favIsHome ? margin > 0 : margin < 0;
-    if (favWon) winsFav++;
-    else if (Math.abs(margin) >= (isBasket ? 10 : sport === 'soccer' ? 2 : 7)) upsetRiskCount++;
+    const favMargin = favIsHome ? margin : -margin;
+    if (favMargin > 0) winsFav++;
+    else if (Math.abs(favMargin) >= (isBasket ? 10 : sport === 'soccer' ? 2 : 7)) upsetRiskCount++;
+
+    if (favMargin >= bandThr) bFavBig++;
+    else if (favMargin > 0.45) bFavClose++;
+    else if (favMargin >= -0.45) bTight++;
+    else if (favMargin > -bandThr) bDogClose++;
+    else bDogBig++;
 
     if (isBasket) {
       const paceM = Math.max(0.86, Math.min(1.16, 1 + zPace * 0.065));
@@ -1011,6 +1021,25 @@ function runTacticalMonteCarlo10k(match, homeUnit, awayUnit, matrix, styleClash,
       ]
     : [];
 
+  // V29 Lineup Sensitivity: exact Win% shift if #1 highest-impact starter on each team sits!
+  const topH = [...(homeUnit.starters || [])].sort((a, b) => (b.offScore + b.defScore) - (a.offScore + a.defScore))[0];
+  const topA = [...(awayUnit.starters || [])].sort((a, b) => (b.offScore + b.defScore) - (a.offScore + a.defScore))[0];
+  const starDeltaLogit = (p) => (p ? Math.min(0.42, Math.max(0.14, ((p.offScore + p.defScore) - 105) * 0.0085)) : 0.22);
+  const favLogit = Math.log(clampProb(simFavPct / 100, 0.05, 0.95) / (1 - clampProb(simFavPct / 100, 0.05, 0.95)));
+  const favStar = favIsHome ? topH : topA;
+  const dogStar = favIsHome ? topA : topH;
+  const ifFavStarOutPct = +(clampProb(1 / (1 + Math.exp(-(favLogit - starDeltaLogit(favStar)))), 0.08, 0.94) * 100).toFixed(1);
+  const ifDogStarOutPct = +(clampProb(1 / (1 + Math.exp(-(favLogit + starDeltaLogit(dogStar)))), 0.08, 0.96) * 100).toFixed(1);
+
+  const uLbl = isBasket ? 'pts' : sport === 'soccer' || sport === 'nhl' ? 'goles' : 'pts';
+  const marginDist = [
+    { label: `${an.dogName || 'Rival'} +${bandThr} ${uLbl}`, pct: +((bDogBig / TRIALS) * 100).toFixed(1), tone: 'dog-hi' },
+    { label: `${an.dogName || 'Rival'} 1–${Math.floor(bandThr)}`, pct: +((bDogClose / TRIALS) * 100).toFixed(1), tone: 'dog-lo' },
+    { label: sport === 'soccer' ? 'Empate' : 'Cierre / OT', pct: +((bTight / TRIALS) * 100).toFixed(1), tone: 'mid' },
+    { label: `${an.favName || 'Fav'} 1–${Math.floor(bandThr)}`, pct: +((bFavClose / TRIALS) * 100).toFixed(1), tone: 'fav-lo' },
+    { label: `${an.favName || 'Fav'} +${bandThr} ${uLbl}`, pct: +((bFavBig / TRIALS) * 100).toFixed(1), tone: 'fav-hi' },
+  ];
+
   return {
     trials: TRIALS,
     simFavPct,
@@ -1019,6 +1048,15 @@ function runTacticalMonteCarlo10k(match, homeUnit, awayUnit, matrix, styleClash,
     tacticalDeltaPct,
     outOfModeFavPct: +(outOfModeFavP * 100).toFixed(1),
     heavyUpsetRiskPct: +((upsetRiskCount / TRIALS) * 100).toFixed(1),
+    marginDist,
+    sensitivity: {
+      favStarName: favStar?.name || null,
+      ifFavStarOutPct,
+      favDropPct: +(ifFavStarOutPct - simFavPct).toFixed(1),
+      dogStarName: dogStar?.name || null,
+      ifDogStarOutPct,
+      dogGainPct: +(ifDogStarOutPct - simFavPct).toFixed(1),
+    },
     statProjections,
     drivers: {
       matrixShift: +(matrixShift * 100).toFixed(1),
@@ -1212,15 +1250,60 @@ export function renderTacticalMatchupPanel(match, tac) {
     : '';
 
   const deltaColor = sim10k.tacticalDeltaPct >= 1 ? '#34d399' : sim10k.tacticalDeltaPct <= -1 ? '#f87171' : '#94a3b8';
+  const kp = match.analysis?.kenpom || null;
+  const unc = kp?.uncertainty || null;
+
+  // G) Margin / Score Distribution Histogram (10,000 trials) + Lineup Sensitivity
+  const distHtml = sim10k.marginDist?.length
+    ? `<div class="tac-dist-block">
+         <div class="tac-sub-title" style="margin-top:10px">📊 Distribución de Resultados en 10,000 Simulaciones${match.sport === 'soccer' && match.analysis?.poisson?.topScores?.length ? ` · Top Marcadores: ${match.analysis.poisson.topScores.slice(0, 4).map((s) => `${s.score} (${s.pct}%)`).join(' · ')}` : ''}</div>
+         <div class="tac-dist-bars">
+           ${sim10k.marginDist
+             .map(
+               (b) => `
+               <div class="tac-db-col">
+                 <div class="tac-db-pct">${b.pct}%</div>
+                 <div class="tac-db-track"><div class="tac-db-fill ${b.tone}" style="height:${Math.max(6, Math.min(100, b.pct * 1.45))}%"></div></div>
+                 <div class="tac-db-lbl">${esc(b.label)}</div>
+               </div>`
+             )
+             .join('')}
+         </div>
+       </div>`
+    : '';
+
+  const sensHtml =
+    sim10k.sensitivity?.favStarName || sim10k.sensitivity?.dogStarName
+      ? `<div class="tac-sens-strip">
+           ${
+             sim10k.sensitivity.favStarName
+               ? `<div class="tac-sens-pill neg">⚡ Sensibilidad si NO juega <strong>${esc(sim10k.sensitivity.favStarName)}</strong>: ${esc(match.analysis?.favName)} baja a <strong>${sim10k.sensitivity.ifFavStarOutPct}%</strong> (${sim10k.sensitivity.favDropPct}%)</div>`
+               : ''
+           }
+           ${
+             sim10k.sensitivity.dogStarName
+               ? `<div class="tac-sens-pill pos">⚡ Sensibilidad si NO juega <strong>${esc(sim10k.sensitivity.dogStarName)}</strong>: ${esc(match.analysis?.favName)} sube a <strong>${sim10k.sensitivity.ifDogStarOutPct}%</strong> (+${sim10k.sensitivity.dogGainPct}%)</div>`
+               : ''
+           }
+         </div>`
+      : '';
+
+  const effStripHtml = kp
+    ? `<div class="tac-eff-strip">
+         <span>📐 <strong>Eficiencia Ajustada:</strong> ${esc(match.home.name)} Of. <strong>${kp.home.adjOE}</strong> / Def. <strong>${kp.home.adjDE}</strong> (Neto ${kp.home.adjEM >= 0 ? '+' : ''}${kp.home.adjEM}) vs ${esc(match.away.name)} Of. <strong>${kp.away.adjOE}</strong> / Def. <strong>${kp.away.adjDE}</strong> (Neto ${kp.away.adjEM >= 0 ? '+' : ''}${kp.away.adjEM})</span>
+         ${unc ? `<span>🎯 <strong>Intervalo Calibrado 90%:</strong> ${unc.probLow}% – ${unc.probHigh}% (${esc(unc.grade)})</span>` : ''}
+       </div>`
+    : '';
 
   return `
     <div class="tac-wrap">
-      <!-- 1. TACTICAL 10,000 SIM SUMMARY + OUT-OF-MODE STRESS TEST -->
+      <!-- 1. TACTICAL 10,000 SIM SUMMARY + OUT-OF-MODE STRESS TEST + MARGIN HISTOGRAM -->
       <div class="deep-card tac-hero-card">
         <div class="tac-sec-head">
           <h4>🎯 Simulación Táctica 10,000 Escenarios (1 vs 1 · Estilos · Suplentes · Calentamiento)</h4>
           <span class="tag-mini" style="background:rgba(56,189,248,0.16);color:#38bdf8">${homeUnit.confirmedOfficial || awayUnit.confirmedOfficial ? '✅ Titulares Oficiales' : '📋 Rotación Proyectada'}</span>
         </div>
+        ${effStripHtml}
         <div class="tac-kpi-strip">
           <div class="tac-kpi">
             <span>Probabilidad Táctica 10k</span>
@@ -1239,6 +1322,8 @@ export function renderTacticalMatchupPanel(match, tac) {
           </div>
         </div>
         ${simStatsHtml}
+        ${distHtml}
+        ${sensHtml}
       </div>
 
       <!-- 2. ZONE OF PLAY: PAPARAZZI / WARMUP RADAR + ROSTER DIFF (AUSENTES & CARAS NUEVAS) -->

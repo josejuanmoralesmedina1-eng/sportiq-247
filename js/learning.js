@@ -702,10 +702,23 @@ export async function sealPlayerPicksForUpcoming(matches, historyMgr, { maxPerRu
       const summary = await fetchEspnJson(`${ESPN_SITE}/${m.leaguePath}/summary?event=${m.espnEventId}`);
       if (new Date(m.dateISO).getTime() <= Date.now()) continue; // jamás sellar con el partido iniciado
       const pp = await analyzeMatchPlayerProps(m, summary, { home: m.home.injuries || [], away: m.away.injuries || [] });
-      const picks = buildPlayerPickList(pp.players, m.sport, { minProb: 76, maxPerPlayer: 1, max: 5 }).map((pk) => ({
-        playerId: pk.playerId, name: pk.name, teamSide: pk.teamSide, statKey: pk.statKey, statLabel: pk.statLabel,
-        line: pk.line, dir: pk.dir, probPct: pk.probPct, hitCount: pk.hitCount, n: pk.n, avg: pk.avg, text: pk.text,
-      }));
+      // V29 Anti-Padding Filter: reject trivial 0.5-rebound / 0.5-assist props! Only seal realistic sportsbook market lines!
+      const isRealisticMarketLine = (pk) => {
+        if (!pk || typeof pk.line !== 'number') return false;
+        const k = String(pk.statKey || '').toLowerCase();
+        if (k === 'pts') return pk.line >= 5.5;
+        if (k === 'reb') return pk.line >= 2.5;
+        if (k === 'ast') return pk.line >= 1.5;
+        if (k === '3pm') return pk.line >= 0.5 && (pk.avg || 0) >= 1.4;
+        if (k === 'sog') return pk.line >= 1.5;
+        return pk.line >= 1.0;
+      };
+      const picks = buildPlayerPickList(pp.players, m.sport, { minProb: 74, maxPerPlayer: 1, max: 5 })
+        .filter(isRealisticMarketLine)
+        .map((pk) => ({
+          playerId: pk.playerId, name: pk.name, teamSide: pk.teamSide, statKey: pk.statKey, statLabel: pk.statLabel,
+          line: pk.line, dir: pk.dir, probPct: pk.probPct, hitCount: pk.hitCount, n: pk.n, avg: pk.avg, text: pk.text,
+        }));
       if (picks.length) {
         entry.playerPicks = picks;
         entry.playerPicksLockedAtISO = new Date().toISOString();

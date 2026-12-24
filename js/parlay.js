@@ -494,29 +494,115 @@ export class ParlayManager {
     };
   }
 
-  // 4) SOÑADOR DRAFTEA MÁXIMO (hasta 25 patas O tope 25,000x optimizado con pesos reales de 7 días)
-  autoBuildDrafteaMax(matches, empiricalWeights = {}) {
-    const pre = matches.filter((m) => m.state === 'pre' && m.analysis);
-    const nonNhl = pre.filter((m) => m.sport !== 'nhl').sort((a, b) => sortOptimalAllGames(a, b, empiricalWeights));
-    const nhl = pre.filter((m) => m.sport === 'nhl').sort((a, b) => sortOptimalAllGames(a, b, empiricalWeights));
-    const pool = [...nonNhl, ...nhl];
+  // 4) V29 OPTIMIZADOR INTELIGENTE 20x–25x+ (Máxima Probabilidad Real por Unidad de Momio + Correlación SGP + Cero Trampas!)
+  // En lugar de amontonar 14 patas de 1.20x o volados NHL/NCAAW, selecciona los picks con mayor
+  // eficiencia matemática [log(prob) / log(odds)], consenso de eficiencia ajustada y +EV, usando el mínimo de patas!
+  autoBuildDrafteaMax(matches, empiricalWeights = {}, targetOdds = 25) {
+    const pre = (matches || []).filter((m) => m.state === 'pre' && m.analysis);
+    const candidates = [];
 
-    const res = this._pickRespectingLimits(pool, DRAFTEA_LIMITS.maxLegs, true, DRAFTEA_LIMITS.maxOdds);
-    this.legs = res.chosen;
+    for (const m of pre) {
+      const an = m.analysis;
+      // Strict anti-trap gate: NEVER put RLM-against, star-injured favorites, or high-variance NHL coinflips into 20x–25x tickets!
+      if (an.steamSignal?.type === 'against') continue;
+      if (an.starInjuryAlert?.length) continue;
+      if (m.sport === 'nhl' && an.probPct < 69) continue;
+      if (m.sport === 'ncaaw' && an.probPct < 74) continue;
+
+      const leg = makeLegFromMatch(m, true);
+      if (leg.probPct < 62 || leg.odds < 1.16 || leg.odds > 2.45) continue;
+
+      // Information-theoretic parlay efficiency: maximizes real joint hit probability for any target multiplier!
+      // Higher prob^(1/ln(odds)) + positive +EV edge + KenPom/Market consensus - uncertainty penalty
+      const logEff = Math.log(Math.max(0.1, leg.probPct / 100)) / Math.log(Math.max(1.05, leg.odds));
+      const evEdge = Math.max(-4, Math.min(12, an.ev?.evPct || 0)) * 0.018;
+      const kpCons = an.kenpom ? (Math.abs(an.probPct - an.kenpom.effFavPct) <= 8 ? 0.06 : -0.04) : 0;
+      const empEdge = (empiricalWeights[`${m.sport}:winner`] || 0) * 0.01;
+      const uncPen = an.uncertaintyGrade === 'ALTA VARIANZA' ? -0.08 : an.uncertaintyGrade === 'PRECISA' ? 0.05 : 0;
+      const effScore = logEff + evEdge + kpCons + empEdge + uncPen;
+
+      candidates.push({ m, leg, effScore });
+
+      // Positive-correlation SGP booster candidate in Soccer (e.g. Strong Favorite + Over 1.5 Goals when expected total >= 2.75!)
+      if (m.sport === 'soccer' && an.poisson && an.poisson.expectedTotal >= 2.75 && an.probPct >= 66 && an.poisson.over15Pct >= 78) {
+        const sgpProb = +Math.min(82, (an.probPct * 0.88 + an.poisson.over15Pct * 0.12) * 0.88).toFixed(1);
+        const sgpOdds = +Math.max(1.38, Math.min(2.35, (100 / sgpProb) * 1.02)).toFixed(2);
+        const tier = getTier(sgpProb);
+        candidates.push({
+          m,
+          effScore: Math.log(sgpProb / 100) / Math.log(sgpOdds) + 0.07,
+          leg: {
+            uid: `${m.uid}::sgp_win_o15`,
+            matchUid: m.uid,
+            sport: m.sport,
+            emoji: '⚽',
+            leagueLabel: m.leagueLabel,
+            matchup: `${m.home.name} vs ${m.away.name}`,
+            pick: `Combo Correlacionado: ${an.favName} + ↑1.5 Goles`,
+            marketType: 'sgp_correlated',
+            dir: 'over',
+            probPct: sgpProb,
+            odds: sgpOdds,
+            fairOdds: +(100 / sgpProb).toFixed(2),
+            customOdds: false,
+            tierShort: tier.short,
+            tierColor: tier.color,
+            timeLocal: m.timeLocal,
+          },
+        });
+      }
+    }
+
+    candidates.sort((a, b) => b.effScore - a.effScore || b.leg.probPct - a.leg.probPct);
+
+    const chosen = [];
+    const usedMatch = new Set();
+    let accOdds = 1;
+    let accProb = 1;
+
+    for (const c of candidates) {
+      if (chosen.length >= 14) break;
+      if (usedMatch.has(c.m.uid)) continue;
+      if (accOdds >= targetOdds && chosen.length >= 4) break;
+      if (accOdds * c.leg.odds > Math.min(DRAFTEA_LIMITS.maxOdds, targetOdds * 2.2)) continue;
+      usedMatch.add(c.m.uid);
+      chosen.push(c.leg);
+      accOdds *= c.leg.odds;
+      accProb *= c.leg.probPct / 100;
+    }
+
+    // Fallback if strict slate had fewer legs than needed to reach targetOdds
+    if (chosen.length < 4 || accOdds < targetOdds * 0.75) {
+      const rest = pre
+        .filter((m) => !usedMatch.has(m.uid) && m.sport !== 'nhl')
+        .sort((a, b) => sortOptimalAllGames(a, b, empiricalWeights));
+      for (const m of rest) {
+        if (chosen.length >= DRAFTEA_LIMITS.maxLegs || accOdds >= targetOdds) break;
+        const leg = makeLegFromMatch(m, true);
+        if (accOdds * leg.odds > DRAFTEA_LIMITS.maxOdds) break;
+        usedMatch.add(m.uid);
+        chosen.push(leg);
+        accOdds *= leg.odds;
+        accProb *= leg.probPct / 100;
+      }
+    }
+
+    this.legs = chosen;
     this.stake = 5;
-    this.lastAutoLabel = '🚀 Soñador Draftea Máx';
+    this.lastAutoLabel = `🚀 Optimizador ${Math.round(accOdds)}x (Máx. Prob. Real)`;
     this.save();
 
     return {
-      count: res.chosen.length,
-      totalOdds: res.totalOdds,
-      hitOddsCap: res.hitOddsCap,
-      hitLegsCap: res.hitLegsCap,
+      count: chosen.length,
+      totalOdds: +accOdds.toFixed(2),
+      realJointProbPct: +(accProb * 100).toFixed(2),
+      hitOddsCap: accOdds >= DRAFTEA_LIMITS.maxOdds,
+      hitLegsCap: chosen.length >= DRAFTEA_LIMITS.maxLegs,
     };
   }
 
   autoBuildSonadora(matches) {
-    return this.autoBuildDrafteaMax(matches);
+    return this.autoBuildDrafteaMax(matches, {}, 25);
   }
 
   // V15 CUSTOM MULTI-SPORT SAFE TICKET BUILDER (2–25 patas, elige 1 o varios deportes, estrictamente del 100% hacia abajo!)

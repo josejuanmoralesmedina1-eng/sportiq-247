@@ -44,7 +44,39 @@ module.exports = async function handler(req, res) {
     }
   }
 
-  // 2) Optional shared server-side multi-book sharp odds (if owner sets ODDS_API_KEY in Vercel)
+  // 2) Closing Line Value (CLV) latest pre-match snapshot map across last 90d
+  if (mode === 'clv') {
+    const sbUrl = supabaseUrl || 'https://nupqrnveczwkqzkgtvyv.supabase.co';
+    const sbKey =
+      serviceKey ||
+      'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im51cHFybnZlY3p3a3F6a2d0dnl2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc5ODk1MDgsImV4cCI6MjExMzU2NTUwOH0.FLdY16z0wG9qaphyy248jRzSoeRpZ76mD6Vi_lAjg7g';
+    try {
+      const url = `${sbUrl}/rest/v1/odds_snapshots?select=uid,recorded_at,fav_side,fav_odds,fav_prob_pct,over_under,spread&order=recorded_at.desc&limit=1500`;
+      const r = await fetch(url, {
+        headers: { apikey: sbKey, Authorization: `Bearer ${sbKey}` },
+      });
+      if (!r.ok) return res.status(200).json({ ok: false, map: {} });
+      const rows = await r.json();
+      const map = {};
+      for (const row of rows || []) {
+        if (!row?.uid || map[row.uid]) continue; // desc order -> first hit is latest closing snapshot
+        map[row.uid] = {
+          closeOdd: Number(row.fav_odds || 0),
+          closeProbPct: Number(row.fav_prob_pct || 0),
+          closeSide: row.fav_side || '',
+          closeOU: row.over_under != null ? Number(row.over_under) : null,
+          closeSpread: row.spread != null ? Number(row.spread) : null,
+          recordedAt: row.recorded_at,
+        };
+      }
+      res.setHeader('Cache-Control', 's-maxage=180, stale-while-revalidate=90');
+      return res.status(200).json({ ok: true, count: Object.keys(map).length, map });
+    } catch {
+      return res.status(200).json({ ok: false, map: {} });
+    }
+  }
+
+  // 3) Optional shared server-side multi-book sharp odds (if owner sets ODDS_API_KEY in Vercel)
   if (mode === 'sharp') {
     const oddsKey = process.env.ODDS_API_KEY || '';
     if (!oddsKey) {

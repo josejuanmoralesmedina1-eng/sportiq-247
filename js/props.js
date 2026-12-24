@@ -581,8 +581,23 @@ export function buildPlayerPickList(players, sport, { minProb = 72, maxPerPlayer
       const usage = ser.usageMult || 1;
       let bestOver = null;
       let bestUnder = null;
+      // V29 Realistic Market Floor: eliminate trivial 0.5-rebound / 0.5-assist padding lines!
+      const minRealisticLine =
+        ser.key === 'pts'
+          ? 5.5
+          : ser.key === 'reb'
+          ? 2.5
+          : ser.key === 'ast'
+          ? 1.5
+          : ser.key === 'sog'
+          ? 1.5
+          : ser.key === '3pm'
+          ? ser.avg >= 1.3
+            ? 0.5
+            : 1.5
+          : 0.5;
       const top = Math.ceil(ser.max) + 0.5;
-      for (let L = 0.5; L <= top; L += 1) {
+      for (let L = minRealisticLine; L <= top; L += 1) {
         const ev = evaluateCustomPlayerLine(ser, L, usage);
         if (!ev) continue;
         const underHits = ser.vals.filter((v) => v < L).length;
