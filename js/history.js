@@ -214,10 +214,55 @@ export class HistoryManager {
     }
 
     this.entries = Array.from(byUid.values());
+    this.repairLegacyCronEntries();
     this.pruneOlderThan7Days();
     await this.verifyAuditIntegrity();
     this.loaded = true;
     await this.save();
+  }
+
+  // V28.1: Repairs legacy github-actions-247 entries where winnerName/winnerSide lived in favName/favSide
+  // (fixes "Gana undefined" & restores true win/loss grading WITHOUT mutating immutable pre-match prediction seals!)
+  repairLegacyCronEntries() {
+    for (const e of this.entries) {
+      const p = e.prediction;
+      if (!p) continue;
+      const wSide = p.winnerSide || p.favSide;
+      const wName = p.winnerName || p.favName;
+      if (e.actual?.settled && Array.isArray(e.actual.checks)) {
+        for (const c of e.actual.checks) {
+          if (c.key === 'winner' && /undefined/i.test(String(c.predicted || '')) && wName) {
+            const isDC = p.winnerMode === 'double_chance';
+            c.predicted = `${p.winnerLabel || `Gana ${wName}`} (${p.probPct}%)`;
+            if (wSide && e.actual.winnerSide) {
+              c.hit = isDC
+                ? e.actual.winnerSide === wSide || e.actual.winnerSide === 'draw'
+                : e.actual.winnerSide === wSide;
+            }
+          }
+        }
+        if (Array.isArray(e.actual.autopsy?.misses)) {
+          e.actual.autopsy.misses = e.actual.autopsy.misses.filter((mm) => {
+            if (/undefined/i.test(String(mm.predicted || ''))) {
+              if (wSide && e.actual.winnerSide && e.actual.winnerSide === wSide) return false;
+              if (wName) mm.predicted = `${p.winnerLabel || `Gana ${wName}`} (${p.probPct}%)`;
+            }
+            return true;
+          });
+        }
+      } else if (e.actual && !e.actual.settled && e.verified && e.actual.winnerSide && wSide) {
+        e.actual = this.evaluateChecks(e, {
+          settled: true,
+          homeScore: e.actual.homeScore,
+          awayScore: e.actual.awayScore,
+          scoreStr: e.actual.scoreText || e.actual.scoreStr || `${e.actual.homeScore} - ${e.actual.awayScore}`,
+          totalScore: (Number(e.actual.homeScore) || 0) + (Number(e.actual.awayScore) || 0),
+          winnerSide: e.actual.winnerSide,
+          winnerName: e.actual.winnerName,
+          settledAtISO: e.verification?.verifiedAtISO || new Date().toISOString(),
+        });
+      }
+    }
   }
 
   async syncFromCloud() {
@@ -1460,6 +1505,7 @@ export class HistoryManager {
     }
 
     this.entries = Array.from(byUid.values());
+    this.repairLegacyCronEntries();
     this.pruneOlderThan7Days();
     await this.verifyAuditIntegrity();
     await this.save();

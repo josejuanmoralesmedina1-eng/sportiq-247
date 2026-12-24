@@ -1810,7 +1810,7 @@ function renderHistoryView() {
     if (state.histSport !== 'all' && e.sport !== state.histSport) return false;
     if (!entryHasMarket(e, state.histMarket)) return false;
     if (q) {
-      const hay = `${e.homeName} ${e.awayName} ${e.leagueLabel} ${e.prediction?.winnerName || ''}`.toLowerCase();
+      const hay = `${e.homeName} ${e.awayName} ${e.leagueLabel} ${e.prediction?.winnerName || e.prediction?.favName || ''}`.toLowerCase();
       if (!hay.includes(q)) return false;
     }
     return true;
@@ -1861,7 +1861,7 @@ function buildPendingPreviewRows(entry) {
     {
       key: 'winner',
       label: isDC ? '🛡️ Doble Oportunidad' : '🏆 Ganador',
-      predicted: `${p.winnerLabel || `Gana ${p.winnerName}`} (${p.probPct}% · ~${Number(p.estOdds || 1.1).toFixed(2)}x)`,
+      predicted: `${p.winnerLabel || `Gana ${p.winnerName || p.favName || 'Favorito'}`} (${p.probPct}% · ~${Number(p.estOdds || 1.1).toFixed(2)}x)`,
       real: '⏳ Esperando resultado final',
       state: 'wait',
     },

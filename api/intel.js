@@ -108,6 +108,22 @@ function matchTeamSide(textNorm, homeTokens, awayTokens) {
   const hHit = homeTokens.some((t) => textNorm.includes(t));
   const aHit = awayTokens.some((t) => textNorm.includes(t));
   if (hHit && aHit) return 'both';
+  if (!hHit && !aHit) return null;
+
+  // Filter out unrelated past-opponent headlines like "LeBron ruled out for Sixers against Rockets"
+  // or "Pelicans' Zion ruled out vs. Thunder" where our team ONLY appears as the opponent AFTER vs/against!
+  const vsMatch = textNorm.match(/\b(?:vs\.?|versus|against|contra|ante)\b/);
+  if (vsMatch && typeof vsMatch.index === 'number') {
+    const before = textNorm.slice(0, vsMatch.index);
+    const after = textNorm.slice(vsMatch.index + vsMatch[0].length);
+    const hBefore = homeTokens.some((t) => before.includes(t));
+    const aBefore = awayTokens.some((t) => before.includes(t));
+    const hAfter = homeTokens.some((t) => after.includes(t));
+    const aAfter = awayTokens.some((t) => after.includes(t));
+    if (hHit && !hBefore && hAfter) return null;
+    if (aHit && !aBefore && aAfter) return null;
+  }
+
   if (hHit) return 'home';
   if (aHit) return 'away';
   return null;

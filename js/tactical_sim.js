@@ -24,7 +24,7 @@ const ROSTER_PATHS = new Set([
   'soccer/mex.1', 'soccer/por.1', 'soccer/ned.1', 'soccer/uefa.champions', 'soccer/usa.1',
 ]);
 
-async function fetchJsonSmart(url, timeoutMs = 6500) {
+async function fetchJsonSmart(url, timeoutMs = 8000) {
   const tryFetch = async (u) => {
     const ctrl = new AbortController();
     const t = setTimeout(() => ctrl.abort(), timeoutMs);
@@ -36,14 +36,34 @@ async function fetchJsonSmart(url, timeoutMs = 6500) {
       clearTimeout(t);
     }
   };
+  const isHttpsVercel =
+    typeof location !== 'undefined' &&
+    location.protocol === 'https:' &&
+    !isLocalServer() &&
+    !location.hostname.endsWith('netlify.app');
+  const isEspnHost = /site(?:\.web)?\.api\.espn\.com/i.test(url);
+
+  // On Vercel HTTPS, route ESPN depthcharts/roster/schedule through our edge-cached /api/espn proxy FIRST (<150ms, zero CORS/throttling!)
+  if (isHttpsVercel && isEspnHost) {
+    try {
+      return await tryFetch(`/api/espn?url=${encodeURIComponent(url)}`);
+    } catch {
+      try {
+        return await tryFetch(url);
+      } catch {
+        return null;
+      }
+    }
+  }
   try {
     return await tryFetch(url);
   } catch {
     if (isLocalServer()) {
-      return await tryFetch(APP_CONFIG.proxyBase + encodeURIComponent(url));
-    }
-    if (typeof location !== 'undefined' && location.protocol === 'https:' && /site(?:\.web)?\.api\.espn\.com/i.test(url)) {
-      return await tryFetch(`/api/espn?url=${encodeURIComponent(url)}`);
+      try {
+        return await tryFetch(APP_CONFIG.proxyBase + encodeURIComponent(url));
+      } catch {
+        return null;
+      }
     }
     return null;
   }
@@ -572,8 +592,26 @@ function buildTeamTacticalLineup(team, bundle, matchSummary, paparazziItems, sid
       starters.push(enrichPlayer(lp, lp.pos, lp.starter ? 1 : 2, !lp.starter, ''));
     }
   } else if (team.topLeaders?.length) {
-    for (const ld of team.topLeaders.slice(0, 5)) {
-      starters.push(enrichPlayer({ id: ld.id || '', name: ld.name, pos: ld.pos || '', headshot: ld.headshot || '' }, ld.pos || '', 1, false, ''));
+    let idxRank = 0;
+    for (const ld of team.topLeaders) {
+      if (starters.length >= 5) break;
+      const nn = normalizeSearchText(ld.name);
+      if (!nn || usedNames.has(nn)) continue;
+      usedNames.add(nn);
+      const valNum = parseFloat(String(ld.value || ld.displayValue || '0').replace(/[^0-9.]/g, '')) || 0;
+      const pEnr = enrichPlayer(
+        { id: ld.id || '', name: ld.name, pos: ld.pos || '', headshot: ld.headshot || '' },
+        ld.pos || '',
+        idxRank === 0 ? 1 : 2,
+        false,
+        ''
+      );
+      if (valNum > 0 && !pEnr.playedLastGame) {
+        pEnr.offScore = +Math.max(48, Math.min(94, 58 + valNum * 0.85 - idxRank * 2.5)).toFixed(1);
+        pEnr.defScore = +Math.max(45, Math.min(88, 60 + (idxRank % 2 === 0 ? 4 : -2))).toFixed(1);
+      }
+      starters.push(pEnr);
+      idxRank++;
     }
   }
 

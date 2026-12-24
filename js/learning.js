@@ -537,6 +537,30 @@ export class LearningDossier {
   }
 
   ingestEntries(entries) {
+    // V28.1: Scrub any stale legacy "Gana undefined" cached in browser localStorage dossier
+    if (Array.isArray(this.data.recent) && this.data.recent.length && Array.isArray(entries)) {
+      const byUid = new Map(entries.map((x) => [x.uid, x]));
+      let dirty = false;
+      for (const rc of this.data.recent) {
+        const ref = byUid.get(rc.uid);
+        const wName = ref?.prediction?.winnerName || ref?.prediction?.favName || ref?.homeName || 'Favorito';
+        const wSide = ref?.prediction?.winnerSide || ref?.prediction?.favSide;
+        if (Array.isArray(rc.misses)) {
+          rc.misses = rc.misses.filter((mm) => {
+            if (/undefined/i.test(String(mm.predicted || ''))) {
+              dirty = true;
+              if (wSide && ref?.actual?.winnerSide && ref.actual.winnerSide === wSide) return false;
+              mm.predicted = String(mm.predicted).replace(/Gana undefined/gi, `Gana ${wName}`);
+            }
+            return true;
+          });
+        }
+      }
+      if (dirty) {
+        this.data.recent = this.data.recent.filter((rc) => rc.misses?.length);
+        this.save();
+      }
+    }
     const seen = new Set(this.data.ingested);
     let added = 0;
     for (const e of entries || []) {
