@@ -947,7 +947,7 @@ export function mountInjuryAndLast10Center(containerEl, match, deep) {
       compParts.push(
         `Últ. 3 juegos: <strong>${s.last3Avg} ${esc(s.primaryLabel)}</strong>${
           s.prev7Avg !== null
-            ? ` vs otros ${log.gamesCount - 3}: <strong>${s.prev7Avg}</strong> (${s.deltaPct >= 0 ? '+' : ''}${s.deltaPct}%)`
+            ? ` vs otros ${log.gamesCount - 3}: <strong>${s.prev7Avg}</strong>${s.deltaPct !== null && Number.isFinite(s.deltaPct) ? ` (${s.deltaPct >= 0 ? '+' : ''}${s.deltaPct}%)` : ''}`
             : ''
         }`
       );

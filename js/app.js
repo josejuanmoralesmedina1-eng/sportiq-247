@@ -3132,6 +3132,9 @@ async function openDeepModal(m, activeTab = 'overview') {
 
   const liveNow = m.state === 'in' ? (deep.liveIntel || analysis.liveIntel) : null;
   const headerProbDisplay = liveNow?.liveWinProbPct ?? rv.refinedProbPct;
+  const headerTier = liveNow
+    ? TIERS.find((t) => headerProbDisplay >= t.min) || TIERS[TIERS.length - 1]
+    : rv.refinedTier;
   const headerRecDisplay = liveNow?.liveFavName
     ? `🔴 En Vivo: ${liveNow.liveFavName} (${m.home.score || 0}-${m.away.score || 0})`
     : rv.refinedRecAction || String(analysis.recAction || '').replace(/\s*\(\d+(?:\.\d+)?%\)\s*$/, '');
@@ -3143,10 +3146,10 @@ async function openDeepModal(m, activeTab = 'overview') {
       : '';
 
   el.modalBody.innerHTML = `
-    <div class="deep-card full" style="border-color:${rv.refinedTier.border};background:${rv.refinedTier.bg}">
+    <div class="deep-card full" style="border-color:${headerTier.border};background:${headerTier.bg}">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px">
         <div>
-          <div style="font-size:11.5px;font-weight:800;color:${rv.refinedTier.color}">⚡ VEREDICTO SPORTIQ · ${rv.refinedTier.label}</div>
+          <div style="font-size:11.5px;font-weight:800;color:${headerTier.color}">⚡ VEREDICTO SPORTIQ · ${liveNow ? `EN VIVO · ${headerTier.label}` : headerTier.label}</div>
           <div style="font-size:20px;font-weight:900;margin-top:2px">${escapeHtml(headerRecDisplay)} (~${analysis.estOdds.toFixed(2)}x)</div>
           <div style="font-size:12.5px;color:#cbd5e1;margin-top:4px">
             Probabilidad: <strong>${headerProbDisplay}%</strong>${preDiffNote}${!liveNow && rv.refinedProbLow && rv.refinedProbHigh ? ` <span style="color:#94a3b8">(rango ${rv.refinedProbLow}%–${rv.refinedProbHigh}%)</span>` : ''}
