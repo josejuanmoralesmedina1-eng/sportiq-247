@@ -5018,24 +5018,21 @@ body {
     padding-left: 8px;
   }
 
-  /* Sleek touch-scrollable action buttons row */
+  /* V33: Clean wrapped action pills inside 390px viewport (zero right-edge clipping of XI 5m / Alertas!) */
   .hud-actions {
     width: 100%;
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
-    scrollbar-width: none;
-    gap: 6px;
+    flex-wrap: wrap;
+    overflow-x: visible;
+    gap: 5px;
     padding-bottom: 2px;
   }
-  .hud-actions::-webkit-scrollbar {
-    display: none;
-  }
   .hud-actions .btn {
-    flex-shrink: 0;
+    flex: 1 1 auto;
+    min-width: 0;
+    justify-content: center;
     white-space: nowrap;
-    padding: 7px 11px;
-    font-size: 11.5px;
+    padding: 6px 8px;
+    font-size: 11px;
     border-radius: 999px;
   }
   #btnFullscreen {
@@ -5130,12 +5127,13 @@ body {
     display: none;
   }
 
-  /* Float Ticket FAB cleanly above bottom nav bar */
+  /* Float Ticket FAB cleanly compact above bottom nav bar */
   .mobile-ticket-fab {
-    bottom: calc(70px + env(safe-area-inset-bottom));
-    right: 12px;
-    padding: 10px 14px;
-    font-size: 12.5px;
+    bottom: calc(64px + env(safe-area-inset-bottom));
+    right: 10px;
+    padding: 7px 12px;
+    font-size: 11.5px;
+    gap: 5px;
   }
 
   /* Compact 3x2 KPI Strip */
@@ -5553,14 +5551,16 @@ body {
     min-width: 0;
   }
 
-  /* Toast positioned safely above Bottom Nav + Ticket FAB */
+  /* V33: Toast cleanly docked at TOP on mobile so it NEVER overlaps match cards or modals */
   .toast {
     left: 12px;
     right: 12px;
-    bottom: calc(126px + env(safe-area-inset-bottom));
-    transform: translateY(14px);
+    top: calc(12px + env(safe-area-inset-top));
+    bottom: auto;
+    transform: translateY(-16px);
     text-align: center;
     max-width: none;
+    z-index: 120;
   }
   .toast.show {
     transform: translateY(0);
@@ -6191,23 +6191,36 @@ body {
   }
 }
 
-/* Mobile Responsive Polish for v24 Contact Bubbles, Messages View & 14 Sport Pills */
+/* Mobile Responsive Polish for v24/v33 Contact Bubbles, Messages View & 14 Sport Pills */
 @media (max-width: 860px) {
-  .history-view {
-    padding-bottom: 126px !important;
+  body {
+    padding-bottom: calc(130px + env(safe-area-inset-bottom)) !important;
+  }
+  .history-view,
+  #radarView,
+  .legal-footer-bar {
+    padding-bottom: 132px !important;
   }
   .contact-bubbles-dock {
     left: 10px;
     right: auto;
-    bottom: calc(68px + env(safe-area-inset-bottom));
+    bottom: calc(64px + env(safe-area-inset-bottom));
     flex-direction: row;
     gap: 6px;
-    opacity: 0.88;
+    opacity: 0.92;
   }
   .contact-bubble {
-    width: 38px;
-    height: 38px;
-    font-size: 16px;
+    width: 34px;
+    height: 34px;
+    font-size: 15px;
+  }
+  /* Hide floating dock & FAB while any modal or ticket drawer is open */
+  body:has(.modal-backdrop.open) .contact-bubbles-dock,
+  body:has(.modal-backdrop.open) .mobile-ticket-fab,
+  body.mobile-drawer-open .contact-bubbles-dock,
+  body.mobile-drawer-open .mobile-ticket-fab {
+    opacity: 0 !important;
+    pointer-events: none !important;
   }
   .contact-layout-grid,
   .cf-row-2 {

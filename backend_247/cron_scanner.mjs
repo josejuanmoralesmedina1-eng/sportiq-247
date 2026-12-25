@@ -1,8 +1,11 @@
-// SportIQ 24/7 v20 — Robot Autónomo 24/7 para GitHub Actions + Supabase
+// SportIQ 24/7 v33 — Robot Autónomo 24/7 para GitHub Actions + Supabase
 // • Corre solo cada 30 minutos en la nube ($0/mes) incluso con tu laptop apagada y sin abrir Chrome.
-// • Escanea ESPN en vivo (NBA, NCAAB, NFL, NCAAF, NHL, Fútbol Top/MX/Global), corre Monte Carlo 10,000
-//   con Antithetic Variates + Consejo del 10º Hombre, sella pre-partido con SHA-256 en Supabase,
-//   liquida partidos finalizados con resultados oficiales y actualiza los pesos aprendidos del Consejo!
+// • v33 Fixes:
+//   1) UID canónico único (`${feed.path}::${ev.id}`) idéntico al frontend => 0 duplicados en Supabase.
+//   2) Escanea HOY + AYER + HACE 2 DÍAS (`?dates=YYYYMMDD`) => liquida 100% de partidos nocturnos (0 atascados).
+//   3) Bloquea equipos fantasma "TBD / Por definir" y partidos a > 7 días.
+//   4) Calificación exacta con `favSide || winnerSide` + soporte `double_chance` + auto-reparación de filas legacy.
+//   5) Guarda pesos reales y resumen empírico en `public.council_weights` en cada corrida.
 
 import crypto from 'node:crypto';
 
@@ -46,10 +49,20 @@ const FEEDS = [
   { id: 'bra.1', sport: 'soccer', label: 'Brasileirão', path: 'soccer/bra.1' },
   { id: 'arg.1', sport: 'soccer', label: 'Liga Argentina', path: 'soccer/arg.1' },
   { id: 'ksa.1', sport: 'soccer', label: 'Saudi Pro League', path: 'soccer/ksa.1' },
+  { id: 'crc.1', sport: 'soccer', label: 'Liga Costa Rica', path: 'soccer/crc.1' },
 ];
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const sha256 = (s) => crypto.createHash('sha256').update(s).digest('hex');
+const isPlaceholderTeam = (name) => !name || /^(tbd|por definir|to be determined|winner|loser|unknown)$/i.test(String(name).trim());
+
+function formatYmdUtc(offsetDays = 0) {
+  const d = new Date(Date.now() + offsetDays * 86400 * 1000);
+  const y = d.getUTCFullYear();
+  const m = String(d.getUTCMonth() + 1).padStart(2, '0');
+  const day = String(d.getUTCDate()).padStart(2, '0');
+  return `${y}${m}${day}`;
+}
 
 function americanToProb(ml) {
   const n = Number(ml);
@@ -62,6 +75,16 @@ function parseRecordWR(recStr) {
   if (!m) return { wr: 0.5, n: 6 };
   const w = Number(m[1]), l = Number(m[2]);
   return { wr: (w + 1.5) / (w + l + 3), n: w + l };
+}
+
+function evaluateWinnerHit(prediction, actualWinnerSide) {
+  if (!prediction || !actualWinnerSide) return null;
+  const pickedSide = prediction.favSide || prediction.winnerSide;
+  if (!pickedSide) return null;
+  if (prediction.winnerMode === 'double_chance') {
+    return actualWinnerSide === pickedSide || actualWinnerSide === 'draw';
+  }
+  return actualWinnerSide === pickedSide;
 }
 
 function runQuickAntithetic10k(uid, prob, sport) {
@@ -106,50 +129,84 @@ async function sbFetch(path, opts = {}) {
   return ct.includes('application/json') ? await r.json() : null;
 }
 
+async function fetchFeedEvents(feedPath, dateParam = '') {
+  const q = dateParam ? `?dates=${dateParam}&limit=200` : '?limit=200';
+  const url = `https://site.api.espn.com/apis/site/v2/sports/${feedPath}/scoreboard${q}`;
+  const r = await fetch(url);
+  if (!r.ok) return [];
+  const data = await r.json().catch(() => null);
+  return Array.isArray(data?.events) ? data.events : [];
+}
+
 async function scanAndSeal() {
   const nowMs = Date.now();
-  const sealedNew = [];
+  const maxSealHorizonMs = 7 * 86400 * 1000; // Never seal bowls/matches > 7 days away
+  const sealedMap = new Map();
   const oddsSnapshots = [];
   const finishedMap = new Map();
 
+  // Scan default (current slate) + yesterday + 2 days ago so overnight games NEVER get stuck pending!
+  const settleDates = [formatYmdUtc(-1), formatYmdUtc(-2)];
+
   for (const feed of FEEDS) {
     try {
-      const url = `https://site.api.espn.com/apis/site/v2/sports/${feed.path}/scoreboard`;
-      const r = await fetch(url);
-      if (!r.ok) continue;
-      const data = await r.json();
-      for (const ev of data.events || []) {
+      const [todayEvents, yestEvents, prev2Events] = await Promise.all([
+        fetchFeedEvents(feed.path, ''),
+        fetchFeedEvents(feed.path, settleDates[0]),
+        fetchFeedEvents(feed.path, settleDates[1]),
+      ]);
+
+      // 1) Collect ALL finished results from the 3-day window into finishedMap (under BOTH canonical & legacy UIDs!)
+      for (const ev of [...todayEvents, ...yestEvents, ...prev2Events]) {
+        const comp = ev.competitions?.[0];
+        if (!comp) continue;
+        const home = comp.competitors?.find((c) => c.homeAway === 'home');
+        const away = comp.competitors?.find((c) => c.homeAway === 'away');
+        if (!home || !away) continue;
+        const state = ev.status?.type?.state || 'pre';
+        const statusDesc = String(ev.status?.type?.description || ev.status?.type?.name || '');
+        if (/cancel|postpon|abandon/i.test(statusDesc)) continue;
+        if (state !== 'post') continue;
+
+        const hs = parseInt(home.score, 10);
+        const as = parseInt(away.score, 10);
+        if (Number.isNaN(hs) || Number.isNaN(as)) continue;
+
+        const canonicalUid = `${feed.path}::${ev.id}`;
+        const legacyUid = `${feed.id}_${ev.id}`;
+        const resObj = {
+          homeScore: hs,
+          awayScore: as,
+          scoreText: `${hs} - ${as}`,
+          winnerSide: hs > as ? 'home' : as > hs ? 'away' : 'draw',
+          winnerName: hs > as ? home.team.displayName : as > hs ? away.team.displayName : 'Empate',
+        };
+        finishedMap.set(canonicalUid, resObj);
+        finishedMap.set(legacyUid, resObj);
+      }
+
+      // 2) Seal strictly PRE-MATCH events (5 min .. 7 days ahead, zero TBD placeholders!)
+      for (const ev of todayEvents) {
         const comp = ev.competitions?.[0];
         if (!comp) continue;
         const home = comp.competitors?.find((c) => c.homeAway === 'home');
         const away = comp.competitors?.find((c) => c.homeAway === 'away');
         if (!home || !away) continue;
 
-        const uid = `${feed.id}_${ev.id}`;
-        const legacyUid = `${feed.path}::${ev.id}`;
+        const homeName = home.team.shortDisplayName || home.team.displayName || '';
+        const awayName = away.team.shortDisplayName || away.team.displayName || '';
+        if (isPlaceholderTeam(homeName) || isPlaceholderTeam(awayName)) continue;
+
+        const statusDesc = String(ev.status?.type?.description || ev.status?.type?.name || '');
+        if (/cancel|postpon|abandon/i.test(statusDesc)) continue;
+
         const state = ev.status?.type?.state || 'pre';
         const kickoffISO = ev.date || new Date().toISOString();
         const kickoffMs = new Date(kickoffISO).getTime();
+        if (state !== 'pre' || kickoffMs - nowMs < 5 * 60 * 1000 || kickoffMs - nowMs > maxSealHorizonMs) continue;
 
-        if (state === 'post') {
-          const hs = parseInt(home.score, 10);
-          const as = parseInt(away.score, 10);
-          if (!Number.isNaN(hs) && !Number.isNaN(as)) {
-            const resObj = {
-              homeScore: hs,
-              awayScore: as,
-              scoreText: `${hs} - ${as}`,
-              winnerSide: hs > as ? 'home' : as > hs ? 'away' : 'draw',
-              winnerName: hs > as ? home.team.displayName : as > hs ? away.team.displayName : 'Empate',
-            };
-            finishedMap.set(uid, resObj);
-            finishedMap.set(legacyUid, resObj);
-          }
-          continue;
-        }
-
-        // Only seal strictly PRE-MATCH (>= 5 min before kickoff)
-        if (state !== 'pre' || kickoffMs - nowMs < 5 * 60 * 1000) continue;
+        const uid = `${feed.path}::${ev.id}`;
+        if (sealedMap.has(uid)) continue;
 
         const odds0 = comp.odds?.[0] || {};
         const pHml = americanToProb(odds0.homeTeamOdds?.moneyLine);
@@ -161,7 +218,6 @@ async function scanAndSeal() {
         if (pHml && pAml) {
           pHome = pHml / (pHml + pAml);
         } else if (typeof odds0.spread === 'number' && Math.abs(odds0.spread) > 0) {
-          // Canonical ESPN spread sign: negative (<0) favors home, positive (>0) favors away!
           const sd = feed.sport === 'soccer' ? 1.35 : feed.sport === 'nhl' ? 1.85 : feed.sport === 'nba' ? 12.1 : feed.sport === 'ncaaf' ? 15.0 : 13.4;
           const z = (-odds0.spread) / sd;
           pHome = clamp(1 / (1 + Math.exp(-1.702 * z)), 0.06, 0.94);
@@ -174,7 +230,7 @@ async function scanAndSeal() {
         let favProb = clamp(Math.max(pHome, 1 - pHome), 0.5, 0.94);
         if (feed.sport === 'nhl') favProb = Math.min(favProb, 0.695);
         if (feed.sport === 'ncaaw' && !(pHml && pAml)) favProb = Math.min(favProb, 0.815);
-        const favName = favSide === 'home' ? home.team.shortDisplayName || home.team.displayName : away.team.shortDisplayName || away.team.displayName;
+        const favName = favSide === 'home' ? homeName : awayName;
         const mc10kPct = runQuickAntithetic10k(uid, favProb, feed.sport);
         const finalPct = +((favProb * 100 * 0.65 + mc10kPct * 0.35)).toFixed(1);
         const tenthAlert = finalPct >= 78 && Math.abs(hRec.wr - aRec.wr) < 0.12 ? 'YELLOW' : 'GREEN';
@@ -213,7 +269,7 @@ async function scanAndSeal() {
         const canonical = `v7|${uid}|${kickoffISO}|${lockedAtISO}|${stableJson(prediction)}`;
         const sealHash = sha256(canonical);
 
-        sealedNew.push({
+        sealedMap.set(uid, {
           uid,
           sport: feed.sport,
           league_label: feed.label,
@@ -228,8 +284,8 @@ async function scanAndSeal() {
             leaguePath: feed.path,
             leagueLabel: feed.label,
             sport: feed.sport,
-            homeName: home.team.shortDisplayName || home.team.displayName,
-            awayName: away.team.shortDisplayName || away.team.displayName,
+            homeName,
+            awayName,
             kickoffISO,
             lockedAtISO,
             sealHash,
@@ -244,7 +300,8 @@ async function scanAndSeal() {
     }
   }
 
-  console.log(`Scanned ${FEEDS.length} feeds -> ${sealedNew.length} pre-match ready, ${finishedMap.size} finished today.`);
+  const sealedNew = Array.from(sealedMap.values());
+  console.log(`Scanned ${FEEDS.length} feeds (3-day settle window) -> ${sealedNew.length} pre-match ready, ${finishedMap.size} finished keys.`);
   if (DRY_RUN) {
     console.log('DRY_RUN active (SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY not set). Exiting cleanly.');
     return;
@@ -274,14 +331,21 @@ async function scanAndSeal() {
     }
   }
 
-  // 2) Settle pending verified entries whose ESPN match finished
-  const pending = await sbFetch('sealed_predictions?verified=eq.false&select=uid,payload&limit=300');
+  // 2) Settle ALL pending entries whose ESPN match finished (up to 500)
+  const pending = await sbFetch('sealed_predictions?verified=eq.false&select=uid,payload&limit=500');
   let settledCount = 0;
   for (const row of pending || []) {
-    const res = finishedMap.get(row.uid);
-    if (!res) continue;
     const entry = row.payload || {};
-    const hit = res.winnerSide === entry.prediction?.favSide;
+    const res =
+      finishedMap.get(row.uid) ||
+      (entry.leaguePath && entry.espnEventId ? finishedMap.get(`${entry.leaguePath}::${entry.espnEventId}`) : null);
+    if (!res) continue;
+
+    const hit = evaluateWinnerHit(entry.prediction, res.winnerSide);
+    if (hit === null) continue;
+    const pickedName = entry.prediction?.favName || entry.prediction?.winnerName || 'Favorito';
+    const pickedPct = entry.prediction?.probPct || 50;
+
     entry.verified = true;
     entry.actual = res;
     entry.verification = { winnerHit: hit, verifiedAtISO: new Date().toISOString() };
@@ -299,19 +363,75 @@ async function scanAndSeal() {
         uid: row.uid,
         sport: entry.sport,
         match_label: `${entry.homeName} vs ${entry.awayName}`,
-        fav_pct: entry.prediction?.probPct || 50,
+        fav_pct: pickedPct,
         winner_hit: hit,
         tenth_man_alert: entry.prediction?.tenthManAlert || 'GREEN',
         tenth_man_right: entry.prediction?.tenthManAlert !== 'GREEN' && !hit,
         why_summary: hit
-          ? `✅ Acierto ${entry.prediction?.favName} (${entry.prediction?.probPct}%) — Marcador ${res.scoreText}`
-          : `❌ Sorpresa: cayó ${entry.prediction?.favName} (${entry.prediction?.probPct}%) — Ganó ${res.winnerName} (${res.scoreText})`,
+          ? `✅ Acierto ${pickedName} (${pickedPct}%) — Marcador ${res.scoreText}`
+          : `❌ Sorpresa: cayó ${pickedName} (${pickedPct}%) — Ganó ${res.winnerName} (${res.scoreText})`,
         detail_json: { actual: res, prediction: entry.prediction },
       }),
     });
     settledCount++;
   }
   console.log(`Settled ${settledCount} completed matches & saved autopsies in Supabase.`);
+
+  // 2B) Auto-repair any previously mis-graded rows (from legacy favSide=undefined bug) + sync council_weights
+  try {
+    const recentVerified = await sbFetch('sealed_predictions?verified=eq.true&select=uid,sport,winner_hit,payload&order=kickoff_iso.desc&limit=500');
+    let repairedCount = 0;
+    const bySportStats = {};
+    for (const row of recentVerified || []) {
+      const entry = row.payload || {};
+      const actualSide = entry.actual?.winnerSide;
+      const expectedHit = evaluateWinnerHit(entry.prediction, actualSide);
+      let finalHit = row.winner_hit;
+      if (expectedHit !== null && expectedHit !== row.winner_hit) {
+        finalHit = expectedHit;
+        entry.verification = { ...(entry.verification || {}), winnerHit: expectedHit, repairedAtISO: new Date().toISOString() };
+        await sbFetch(`sealed_predictions?uid=eq.${encodeURIComponent(row.uid)}`, {
+          method: 'PATCH',
+          headers: { Prefer: 'return=minimal' },
+          body: JSON.stringify({ winner_hit: expectedHit, payload: entry, updated_at: new Date().toISOString() }),
+        });
+        repairedCount++;
+      }
+      if (typeof finalHit === 'boolean') {
+        const sp = row.sport || 'other';
+        if (!bySportStats[sp]) bySportStats[sp] = { total: 0, hits: 0 };
+        bySportStats[sp].total += 1;
+        if (finalHit) bySportStats[sp].hits += 1;
+      }
+    }
+    if (repairedCount > 0) console.log(`Auto-repaired ${repairedCount} previously mis-graded rows in Supabase.`);
+
+    const totalDecided = Object.values(bySportStats).reduce((s, x) => s + x.total, 0);
+    const totalHits = Object.values(bySportStats).reduce((s, x) => s + x.hits, 0);
+    await sbFetch('council_weights?on_conflict=id', {
+      method: 'POST',
+      headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+      body: JSON.stringify({
+        id: 'global_v20',
+        weights_json: {
+          version: 'v33',
+          updatedBy: 'github-actions-247',
+          overallWinRate: totalDecided ? +((100 * totalHits) / totalDecided).toFixed(1) : 0,
+          bySport: bySportStats,
+        },
+        experience_json: {
+          totalReviewed: totalDecided,
+          totalHits,
+          bySport: bySportStats,
+          lastSyncISO: new Date().toISOString(),
+        },
+        updated_at: new Date().toISOString(),
+      }),
+    });
+    console.log(`Updated council_weights (global_v20): ${totalHits}/${totalDecided} verified.`);
+  } catch (err) {
+    console.log(`council_weights/repair note: ${err.message.slice(0, 120)}`);
+  }
 
   // 3) Settle silent visitor_match_interest records (graceful skip if table not yet created)
   try {

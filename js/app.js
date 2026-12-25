@@ -959,10 +959,17 @@ function renderCompactMatchCard(m) {
     if (s.length > 15) s = s.slice(0, 14).replace(/[\s(+\-]+$/, '').trim();
     return s;
   };
-  const secondShort = secondMarket
+  const isFinished = m.state === 'post';
+  const secondShort = isFinished
+    ? 'Final'
+    : secondMarket
     ? formatCompactPill(secondMarket.pickLabel)
     : 'Cuota Est.';
-  const secondProb = secondMarket ? `${secondMarket.probPct}%` : `~${analysis.estOdds.toFixed(2)}x`;
+  const secondProb = isFinished
+    ? `${home.score !== '' ? home.score : '-'} - ${away.score !== '' ? away.score : '-'}`
+    : secondMarket
+    ? `${secondMarket.probPct}%`
+    : `~${analysis.estOdds.toFixed(2)}x`;
   const cleanRecAction = String(analysis.recAction || `Favorito: ${analysis.favName}`).replace(/\s*\(\d+(?:\.\d+)?%\)\s*$/, '');
 
   const teamLine = (t, side) => `
@@ -2258,11 +2265,63 @@ async function openDeepModal(m, activeTab = 'overview') {
     `
     : `<p style="font-size:12.5px;color:#94a3b8">${escapeHtml(w?.summary || 'Clima no disponible para esta sede.')}</p>`;
 
-  // V7 Live In-Game Super-Inteligencia Banner + Full Official Live Box-Score inside Modal!
+  // V7 / V33 Live In-Game Super-Inteligencia Banner + Quarter/Half Linescores + Official Live Boxscore + Top Live Players!
+  const buildLiveLinescoresHtml = () => {
+    const comps = deep.rawSummary?.header?.competitions?.[0]?.competitors;
+    if (!Array.isArray(comps) || comps.length < 2) return '';
+    const cH = comps.find((c) => c.homeAway === 'home') || comps[0];
+    const cA = comps.find((c) => c.homeAway === 'away') || comps[1];
+    const lsH = Array.isArray(cH?.linescores) ? cH.linescores : [];
+    const lsA = Array.isArray(cA?.linescores) ? cA.linescores : [];
+    const cols = Math.max(lsH.length, lsA.length);
+    if (!cols) return '';
+    const pPrefix = m.sport === 'nhl' ? 'P' : m.sport === 'mlb' ? 'I' : m.sport === 'soccer' ? 'T' : 'Q';
+    return `<div style="margin-top:8px;overflow-x:auto">
+      <table class="markets-table">
+        <thead><tr><th>Parciales En Vivo</th>${Array.from({ length: cols }, (_, i) => `<th>${pPrefix}${i + 1}</th>`).join('')}<th>Total</th></tr></thead>
+        <tbody>
+          <tr><td><strong>🏠 ${escapeHtml(m.home.name)}</strong></td>${Array.from({ length: cols }, (_, i) => `<td>${escapeHtml(lsH[i]?.displayValue ?? lsH[i]?.value ?? '—')}</td>`).join('')}<td><strong>${escapeHtml(m.home.score || cH?.score || '0')}</strong></td></tr>
+          <tr><td><strong>✈️ ${escapeHtml(m.away.name)}</strong></td>${Array.from({ length: cols }, (_, i) => `<td>${escapeHtml(lsA[i]?.displayValue ?? lsA[i]?.value ?? '—')}</td>`).join('')}<td><strong>${escapeHtml(m.away.score || cA?.score || '0')}</strong></td></tr>
+        </tbody>
+      </table>
+    </div>`;
+  };
+
+  const buildLivePlayersBoxHtml = () => {
+    const bp = deep.rawSummary?.boxscore?.players;
+    if (!Array.isArray(bp) || !bp.length) return '';
+    const blocks = [];
+    for (const tm of bp.slice(0, 2)) {
+      const tmName = tm.team?.shortDisplayName || tm.team?.displayName || '';
+      const cat = (tm.statistics || []).find((st) => Array.isArray(st.athletes) && st.athletes.length) || null;
+      if (!cat) continue;
+      const labels = (cat.labels || []).slice(0, 6);
+      const topAth = cat.athletes.filter((a) => Array.isArray(a.stats) && a.stats.length).slice(0, 5);
+      if (!topAth.length) continue;
+      blocks.push(`<div style="margin-top:8px;overflow-x:auto">
+        <div style="font-size:11px;font-weight:800;color:#7dd3fc;margin-bottom:4px">🏀 Boxscore En Vivo · ${escapeHtml(tmName)} (${escapeHtml(cat.text || cat.name || 'Jugadores')})</div>
+        <table class="markets-table">
+          <thead><tr><th>Jugador</th>${labels.map((lb) => `<th>${escapeHtml(lb)}</th>`).join('')}</tr></thead>
+          <tbody>
+            ${topAth
+              .map(
+                (a) =>
+                  `<tr><td><strong>${escapeHtml(a.athlete?.shortName || a.athlete?.displayName || '')}</strong></td>${labels
+                    .map((_, idx) => `<td>${escapeHtml(a.stats[idx] ?? '—')}</td>`)
+                    .join('')}</tr>`
+              )
+              .join('')}
+          </tbody>
+        </table>
+      </div>`);
+    }
+    return blocks.join('');
+  };
+
   const liveModalHtml =
-    m.state === 'in' && (deep.liveIntel || deep.liveBoxStats?.length)
+    m.state === 'in'
       ? `<div class="deep-card full live-deep-box">
-          <h4>🔴 Super-Inteligencia en Tiempo Real · ${escapeHtml(m.statusDetail || 'EN VIVO')} (${escapeHtml(m.home.name)} ${escapeHtml(m.home.score)} - ${escapeHtml(m.away.score)} ${escapeHtml(m.away.name)})</h4>
+          <h4>🔴 Marcador y Telemetría en Tiempo Real · ${escapeHtml(m.statusDetail || 'EN VIVO')} (${escapeHtml(m.home.name)} ${escapeHtml(m.home.score || '0')} - ${escapeHtml(m.away.score || '0')} ${escapeHtml(m.away.name)})</h4>
           ${
             deep.liveIntel
               ? `<p style="font-size:12.5px;margin-bottom:10px;color:#fecdd3;font-weight:700">${escapeHtml(deep.liveIntel.liveVerdict)}</p>
@@ -2279,8 +2338,9 @@ async function openDeepModal(m, activeTab = 'overview') {
                      )
                      .join('')}
                  </div>`
-              : ''
+              : `<p style="font-size:12px;color:#fecdd3;margin-bottom:8px">Partido en curso · Marcador oficial sincronizado en tiempo real.</p>`
           }
+          ${buildLiveLinescoresHtml()}
           ${
             deep.liveBoxStats?.length
               ? `<div style="margin-top:10px;overflow-x:auto">
@@ -2297,6 +2357,7 @@ async function openDeepModal(m, activeTab = 'overview') {
                  </div>`
               : ''
           }
+          ${buildLivePlayersBoxHtml()}
         </div>`
       : '';
 
@@ -2327,7 +2388,6 @@ async function openDeepModal(m, activeTab = 'overview') {
 
   const tabOverview = `
     <div class="deep-grid">
-      ${liveModalHtml}
       ${omniModalHtml}
       <div class="deep-card full" style="border-color:rgba(139,92,246,0.4);background:rgba(124,58,237,0.08)">
         <h4>🧠 Razonamiento Inteligente (Veredicto Refinado con Datos Reales)</h4>
@@ -2944,6 +3004,7 @@ async function openDeepModal(m, activeTab = 'overview') {
 
   const tabEasyFlow = `
     <div class="easy-detail-flow">
+      ${liveModalHtml}
       <!-- PASO 1: TODA LA INFO CLAVE (FAVORITO, RESUMEN, DROPPING ODDS, CLIMA/LLUVIA, BAJAS, CANCHA, WHAT-IF) -->
       <div class="deep-card full">
         <div class="easy-section-head">🌤️ 1. Información Clave del Partido</div>
@@ -3069,14 +3130,26 @@ async function openDeepModal(m, activeTab = 'overview') {
     </div>
   `;
 
+  const liveNow = m.state === 'in' ? (deep.liveIntel || analysis.liveIntel) : null;
+  const headerProbDisplay = liveNow?.liveWinProbPct ?? rv.refinedProbPct;
+  const headerRecDisplay = liveNow?.liveFavName
+    ? `🔴 En Vivo: ${liveNow.liveFavName} (${m.home.score || 0}-${m.away.score || 0})`
+    : rv.refinedRecAction || String(analysis.recAction || '').replace(/\s*\(\d+(?:\.\d+)?%\)\s*$/, '');
+  const preDiffNote =
+    liveNow
+      ? ` <span style="color:#94a3b8">(Pre-partido: ${rv.refinedProbPct}%)</span>`
+      : Math.abs((rv.refinedProbPct || 0) - (analysis.probPct || 0)) >= 1.0
+      ? ` <span style="color:#94a3b8">(Base tarjeta: ${analysis.probPct}% · ajustado con bajas/H2H)</span>`
+      : '';
+
   el.modalBody.innerHTML = `
     <div class="deep-card full" style="border-color:${rv.refinedTier.border};background:${rv.refinedTier.bg}">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px">
         <div>
           <div style="font-size:11.5px;font-weight:800;color:${rv.refinedTier.color}">⚡ VEREDICTO SPORTIQ · ${rv.refinedTier.label}</div>
-          <div style="font-size:20px;font-weight:900;margin-top:2px">${escapeHtml(rv.refinedRecAction || String(analysis.recAction || '').replace(/\s*\(\d+(?:\.\d+)?%\)\s*$/, ''))} (~${analysis.estOdds.toFixed(2)}x)</div>
+          <div style="font-size:20px;font-weight:900;margin-top:2px">${escapeHtml(headerRecDisplay)} (~${analysis.estOdds.toFixed(2)}x)</div>
           <div style="font-size:12.5px;color:#cbd5e1;margin-top:4px">
-            Probabilidad: <strong>${rv.refinedProbPct}%</strong>${rv.refinedProbLow && rv.refinedProbHigh ? ` <span style="color:#94a3b8">(rango ${rv.refinedProbLow}%–${rv.refinedProbHigh}%)</span>` : ''}
+            Probabilidad: <strong>${headerProbDisplay}%</strong>${preDiffNote}${!liveNow && rv.refinedProbLow && rv.refinedProbHigh ? ` <span style="color:#94a3b8">(rango ${rv.refinedProbLow}%–${rv.refinedProbHigh}%)</span>` : ''}
             · 🏆 Sim 10k PA: <strong style="color:#34d399">${s10.favPaPct}%</strong>
             · EV: <strong style="color:${rv.refinedEV.isPositiveEV ? '#34d399' : '#cbd5e1'}">${rv.refinedEV.evPct >= 0 ? '+' : ''}${rv.refinedEV.evPct}%</strong>
             ${deep.predictor?.homePct ? ` · ESPN: <strong>${m.home.name} ${deep.predictor.homePct}% / ${m.away.name} ${deep.predictor.awayPct}%</strong>` : ''}
@@ -4883,7 +4956,7 @@ function renderMoneyView() {
                       <div class="whale-split-bar"><div class="whale-split-a" style="width:${w.side0SharePct}%"></div><div class="whale-split-b" style="width:${w.side1SharePct}%"></div></div>
                     </td>
                     <td>
-                      <strong style="font-family:'JetBrains Mono',monospace;font-size:14px;color:#fbbf24">${w.strongGainUsersTotal} usuarios</strong>
+                      <strong style="font-family:'JetBrains Mono',monospace;font-size:14px;color:#fbbf24">${w.strongGainUsersTotal} ${w.strongGainUsersTotal === 1 ? 'usuario' : 'usuarios'}</strong>
                       <div style="font-size:10.5px;color:#94a3b8">${escapeHtml(w.out0)}: <strong>${w.side0StrongUsers}</strong> · ${escapeHtml(w.out1)}: <strong>${w.side1StrongUsers}</strong></div>
                       <div style="font-size:10px;color:#64748b">${w.recentUniqueTraders} cuentas activas recientes</div>
                     </td>
@@ -4943,7 +5016,7 @@ function renderMoneyView() {
                     <td>${alignHtml}</td>
                     <td style="text-align:right">
                       <button type="button" class="mt-add-btn ${it.whales ? 'added' : ''}" data-audit-whale="${escapeHtml(it.conditionId)}">
-                        ${it.whales ? `🦈 ${it.whales.strongGainUsersTotal} fuertes` : '🦈 Auditar'}
+                        ${it.whales ? `🦈 ${it.whales.strongGainUsersTotal} ${it.whales.strongGainUsersTotal === 1 ? 'fuerte' : 'fuertes'}` : '🦈 Auditar'}
                       </button>
                     </td>
                   </tr>`;

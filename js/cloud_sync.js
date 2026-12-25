@@ -94,29 +94,11 @@ export async function fetchGlobalHistoryFromCloud(days = 90) {
 }
 
 export async function pushSealedEntryToCloud(entry) {
-  const cfg = getCloudConfig();
-  if (!cfg.url || !cfg.anonKey || !entry?.uid) return { ok: false };
-  try {
-    const body = {
-      uid: entry.uid,
-      sport: entry.sport || 'other',
-      league_label: entry.leagueLabel || '',
-      kickoff_iso: entry.kickoffISO || new Date().toISOString(),
-      locked_at_iso: entry.lockedAtISO || new Date().toISOString(),
-      seal_hash: entry.sealHash || '',
-      verified: Boolean(entry.verified),
-      winner_hit: typeof entry.verification?.winnerHit === 'boolean' ? entry.verification.winnerHit : null,
-      payload: entry,
-    };
-    const r = await fetch(`${cfg.url}/rest/v1/sealed_predictions?on_conflict=uid`, {
-      method: 'POST',
-      headers: buildHeaders(cfg.anonKey, { Prefer: 'resolution=merge-duplicates,return=minimal' }),
-      body: JSON.stringify(body),
-    });
-    return { ok: r.ok };
-  } catch {
-    return { ok: false };
-  }
+  // V33 Security Hardening: Browser client is strictly READ-ONLY against Supabase public.sealed_predictions
+  // (all authoritative SHA-256 writes & grading happen 24/7 via GitHub Actions with service_role).
+  // Skipping anonymous POST prevents 401/403 console noise once RLS write lock is enabled and eliminates duplicate UIDs.
+  if (!entry?.uid) return { ok: false };
+  return { ok: true, skipped: 'readonly_browser_rls' };
 }
 
 export async function fetchGlobalCouncilWeightsFromCloud() {

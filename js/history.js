@@ -247,12 +247,13 @@ export class HistoryManager {
 
     const scoreCandidate = (e) => {
       let s = 0;
-      const isLegacyCronUid = String(e.uid || '').includes('::');
+      const isCanonicalPathUid = String(e.uid || '').includes('::');
       const isCronSource = e.prediction?.source === 'github-actions-247';
-      if (!isLegacyCronUid) s += 50;
-      if (!isCronSource) s += 35;
+      if (isCanonicalPathUid) s += 55;
+      if (!isCronSource) s += 30;
+      if (e.actual?.settled || e.verified) s += 25;
       if (e.context?.v) s += 20;
-      if (e.prediction?.winnerName) s += 15;
+      if (e.prediction?.winnerName || e.prediction?.favName) s += 15;
       if (e.actual?.settled && (e.actual.checks?.length || 0) > 1) s += 12;
       if (e.playerPicks?.length) s += 10;
       if (e.actual?.facts) s += 8;
@@ -323,7 +324,7 @@ export class HistoryManager {
     return matched;
   }
 
-  // V28.1: Repairs legacy github-actions-247 entries where winnerName/winnerSide lived in favName/favSide
+  // V28.1 / V33: Repairs legacy github-actions-247 entries where winnerName/winnerSide lived in favName/favSide
   // (fixes "Gana undefined" & restores true win/loss grading WITHOUT mutating immutable pre-match prediction seals!)
   repairLegacyCronEntries() {
     for (const e of this.entries) {
@@ -333,14 +334,14 @@ export class HistoryManager {
       const wName = p.winnerName || p.favName;
       if (e.actual?.settled && Array.isArray(e.actual.checks)) {
         for (const c of e.actual.checks) {
-          if (c.key === 'winner' && /undefined/i.test(String(c.predicted || '')) && wName) {
+          if (c.key === 'winner' && wSide && e.actual.winnerSide) {
             const isDC = p.winnerMode === 'double_chance';
-            c.predicted = `${p.winnerLabel || `Gana ${wName}`} (${p.probPct}%)`;
-            if (wSide && e.actual.winnerSide) {
-              c.hit = isDC
-                ? e.actual.winnerSide === wSide || e.actual.winnerSide === 'draw'
-                : e.actual.winnerSide === wSide;
+            if (/undefined/i.test(String(c.predicted || '')) && wName) {
+              c.predicted = `${p.winnerLabel || `Gana ${wName}`} (${p.probPct}%)`;
             }
+            c.hit = isDC
+              ? e.actual.winnerSide === wSide || e.actual.winnerSide === 'draw'
+              : e.actual.winnerSide === wSide;
           }
         }
         if (Array.isArray(e.actual.autopsy?.misses)) {
@@ -377,7 +378,9 @@ export class HistoryManager {
 
   pruneOlderThan7Days() {
     const cutoff = Date.now() - NINETY_DAYS_MS;
+    const isTbd = (n) => /^(tbd|por definir|to be determined|winner|loser)$/i.test(String(n || '').trim());
     this.entries = this.entries.filter((e) => {
+      if (isTbd(e.homeName) || isTbd(e.awayName)) return false;
       const refMs = e.kickoffISO ? new Date(e.kickoffISO).getTime() : e.lockedAtMs;
       return !Number.isFinite(refMs) || refMs >= cutoff;
     });
@@ -514,9 +517,10 @@ export class HistoryManager {
       if (kickoffMs > 0 && nowMs > kickoffMs) continue;
       const hoursToKickoff = kickoffMs > 0 ? (kickoffMs - nowMs) / 3600000 : 0;
 
-      // V14 Precision & Horizon Fix:
-      // 1) Never seal matches > 36h in the future (stops NCAAF Bowl games 2 weeks away from polluting the 7-day history!)
+      // V14 / V33 Precision & Horizon Fix:
+      // 1) Never seal placeholder TBD teams or matches > 36h in the future
       // 2) Skip blind matches without sportsbook odds > 4h away
+      if (/^(tbd|por definir|to be determined)$/i.test(String(m.home?.name || '').trim()) || /^(tbd|por definir|to be determined)$/i.test(String(m.away?.name || '').trim())) continue;
       if (hoursToKickoff > 36) continue;
       if (analysis.marketProb === null && (hoursToKickoff > 4.0 || analysis.confidencePct < 56)) continue;
       if (m.leaguePath === 'soccer/all') continue;
