@@ -222,28 +222,31 @@ export class HistoryManager {
     await this.save();
   }
 
-  // V29 CRITICAL: Strictly eliminates duplicate matches across legacy cron UIDs (`path::id`) vs frontend UIDs (`league_id`)!
-  // Keeps ONE single canonical pre-match sealed entry per (sport, espnEventId) — preferring complete frontend seal & earliest pre-KO lock!
-  deduplicateByMatchEvent() {
-    const groups = new Map();
+  // V29 / V34 CRITICAL: Strictly eliminates duplicate matches across legacy cron UIDs (`league_id`) vs canonical UIDs (`path::id`)!
+  // Keeps ONE single canonical pre-match sealed entry per (sport, espnEventId) or normalized (sport, home, away, day)!
+  getCanonicalMatchKey(e) {
     const normTeam = (s) =>
       String(s || '')
         .toLowerCase()
         .normalize('NFD')
         .replace(/[\u0300-\u036f]/g, '')
         .replace(/[^a-z0-9]/g, '');
+    const sp = String(e?.sport || 'other').toLowerCase();
+    let eid = String(e?.espnEventId || '').trim();
+    if (!eid && e?.uid) {
+      const m = String(e.uid).match(/(\d{6,})$/);
+      if (m) eid = m[1];
+    }
+    if (eid) return `${sp}::ev::${eid}`;
+    const hNm = e?.homeName || e?.home?.name || '';
+    const aNm = e?.awayName || e?.away?.name || '';
+    const day = String(e?.kickoffISO || e?.dateISO || e?.lockedAtISO || '').slice(0, 10);
+    return `${sp}::nm::${normTeam(hNm)}_${normTeam(aNm)}_${day}`;
+  }
 
-    const extractCanonicalKey = (e) => {
-      const sp = String(e.sport || 'other').toLowerCase();
-      let eid = String(e.espnEventId || '').trim();
-      if (!eid && e.uid) {
-        const m = String(e.uid).match(/(\d{6,})$/);
-        if (m) eid = m[1];
-      }
-      if (eid) return `${sp}::ev::${eid}`;
-      const day = String(e.kickoffISO || e.lockedAtISO || '').slice(0, 10);
-      return `${sp}::nm::${normTeam(e.homeName)}_${normTeam(e.awayName)}_${day}`;
-    };
+  deduplicateByMatchEvent() {
+    const groups = new Map();
+    const extractCanonicalKey = (e) => this.getCanonicalMatchKey(e);
 
     const scoreCandidate = (e) => {
       let s = 0;
@@ -388,6 +391,7 @@ export class HistoryManager {
   }
 
   async save() {
+    this.deduplicateByMatchEvent();
     this.pruneOlderThan7Days();
     // Strip transient _integrity runtime flags before persisting
     const cleanEntries = this.entries.map(({ _integrity, _preKickoffOk, ...rest }) => rest);
@@ -506,10 +510,12 @@ export class HistoryManager {
     let added = 0;
     const nowMs = Date.now();
     const existingUids = new Set(this.entries.map((e) => e.uid));
+    const existingKeys = new Set(this.entries.map((e) => this.getCanonicalMatchKey(e)));
 
     for (const m of matches) {
       if (m.state !== 'pre') continue;
-      if (existingUids.has(m.uid)) continue; // ALREADY SEALED — IMMUTABLE!
+      const mKey = this.getCanonicalMatchKey(m);
+      if (existingUids.has(m.uid) || existingKeys.has(mKey)) continue; // ALREADY SEALED — IMMUTABLE & NO DUPLICATES!
 
       const { analysis, sport } = m;
       const kickoffMs = m.dateISO ? new Date(m.dateISO).getTime() : 0;
@@ -660,6 +666,7 @@ export class HistoryManager {
 
       this.entries.unshift(entry);
       existingUids.add(m.uid);
+      existingKeys.add(mKey);
       added++;
       if (isCloudSyncConfigured()) {
         pushSealedEntryToCloud(entry).catch(() => {});

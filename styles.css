@@ -5551,16 +5551,17 @@ body {
     min-width: 0;
   }
 
-  /* V33: Toast cleanly docked at TOP on mobile so it NEVER overlaps match cards or modals */
+  /* V34: Toast cleanly docked below brand header on mobile with pointer-events none so it NEVER blocks header or ticket drawer */
   .toast {
     left: 12px;
     right: 12px;
-    top: calc(12px + env(safe-area-inset-top));
+    top: calc(58px + env(safe-area-inset-top));
     bottom: auto;
     transform: translateY(-16px);
     text-align: center;
     max-width: none;
-    z-index: 120;
+    z-index: 90;
+    pointer-events: none;
   }
   .toast.show {
     transform: translateY(0);

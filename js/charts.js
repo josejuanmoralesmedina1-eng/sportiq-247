@@ -45,8 +45,11 @@ export function computeMatchVisualProfile(match) {
   const hR = home.realStats || {};
   const aR = away.realStats || {};
 
-  const hWinProb = analysis.favSide === 'home' ? analysis.probPct : +(100 - analysis.probPct).toFixed(1);
-  const aWinProb = analysis.favSide === 'away' ? analysis.probPct : +(100 - analysis.probPct).toFixed(1);
+  const isLive = match.state === 'in' && liveIntel?.liveWinProbPct && liveIntel?.liveFavSide;
+  const effFavSide = isLive ? liveIntel.liveFavSide : analysis.favSide;
+  const effProbPct = isLive ? liveIntel.liveWinProbPct : analysis.probPct;
+  const hWinProb = effFavSide === 'home' ? effProbPct : +(100 - effProbPct).toFixed(1);
+  const aWinProb = effFavSide === 'away' ? effProbPct : +(100 - effProbPct).toFixed(1);
 
   const hForm = parseFormPct(home.form) || winPctFromTeam(home, Math.round(hWinProb));
   const aForm = parseFormPct(away.form) || winPctFromTeam(away, Math.round(aWinProb));

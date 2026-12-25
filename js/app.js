@@ -568,7 +568,8 @@ async function runScan(isAuto = false) {
 }
 
 function updateHistoryBadge() {
-  el.historyNavBadge.textContent = history.entries.length;
+  const validCount = history.entries.filter((e) => e && e.uid && e.prediction).length;
+  el.historyNavBadge.textContent = validCount;
   const liveMatches = state.matches.filter((m) => m.state === 'in');
   const liveCnt = liveMatches.length;
   const preCnt = state.matches.filter((m) => m.state === 'pre').length;
@@ -996,7 +997,7 @@ function renderCompactMatchCard(m) {
         </div>
 
         <div class="dc-boxes">
-          <div class="dc-pill-box" style="border-color:${tier.border};background:${tier.bg}" title="Favorito IA: ${escapeHtml(analysis.favName)}">
+          <div class="dc-pill-box" style="border-color:${tier.border};background:${tier.bg}" title="${liveIntel ? `En vivo: ${escapeHtml(displayFavSide === 'home' ? home.name : away.name)}` : `Favorito IA: ${escapeHtml(analysis.favName)}`}">
             <span>${escapeHtml(displayFavShort)}</span>
             <strong style="color:${tier.color}">${displayProb}%</strong>
           </div>
@@ -1240,7 +1241,11 @@ function renderMatchCard(m) {
 
       <div class="mc-rec">
         <div class="mc-rec-row">
-          <span class="rec-pick">${escapeHtml(analysis.recAction)}</span>
+          <span class="rec-pick">${
+            m.state === 'in' && liveIntel
+              ? `🔴 En vivo: ${escapeHtml(displayFavSide === 'home' ? home.name : away.name)} (${displayProb}%)`
+              : escapeHtml(analysis.recAction)
+          }</span>
           <span class="rec-odds">~${analysis.estOdds.toFixed(2)}x</span>
         </div>
         ${analysis.totalsHint ? `<div class="rec-totals">🎯 ${escapeHtml(analysis.totalsHint.range)} · ${escapeHtml(analysis.totalsHint.safePick)}</div>` : ''}
@@ -1371,17 +1376,22 @@ function renderMatchTableCard(m) {
             ${statRows
               .map((r) => {
                 const statAdded = parlay.hasStatLeg(m.uid, r.key);
+                const isLiveWinnerRow = r.key === 'winner' && m.state === 'in' && liveIntel?.liveFavName;
+                const rowPick = isLiveWinnerRow ? `🔴 En Vivo: ${liveIntel.liveFavName}` : r.pickLabel;
+                const rowRec = isLiveWinnerRow ? `🔴 ${liveIntel.liveFavName}` : (r.recommendedPick || r.pickLabel);
+                const rowProb = isLiveWinnerRow ? displayProb : r.probPct;
+                const rowDetail = isLiveWinnerRow ? `Pre-partido: ${r.pickLabel} (${r.probPct}%)` : (r.detail || '');
                 return `
               <tr class="${r.key === 'winner' ? 'mt-row-main' : ''}">
                 <td class="mt-market-name">${r.icon} ${escapeHtml(r.name)}</td>
-                <td class="mt-pick-strong">${escapeHtml(r.pickLabel)}</td>
+                <td class="mt-pick-strong">${escapeHtml(rowPick)}</td>
                 <td class="mt-proj-text">${escapeHtml(r.projection)}</td>
                 <td class="rec-cell">
-                  <span class="rec-pill rec-${escapeHtml(r.recTone || 'pick')}">${escapeHtml(r.recommendedPick || r.pickLabel)}</span>
-                  ${r.recSub ? `<span class="rec-sub">${escapeHtml(r.recSub)}</span>` : ''}
+                  <span class="rec-pill rec-${escapeHtml(r.recTone || 'pick')}">${escapeHtml(rowRec)}</span>
+                  ${r.recSub && !isLiveWinnerRow ? `<span class="rec-sub">${escapeHtml(r.recSub)}</span>` : ''}
                 </td>
-                <td><span class="mt-prob-badge ${probClass(r.probPct)}">${r.probPct}%</span></td>
-                <td style="font-size:11px;color:#94a3b8">${escapeHtml(r.detail || '')}</td>
+                <td><span class="mt-prob-badge ${probClass(rowProb)}">${rowProb}%</span></td>
+                <td style="font-size:11px;color:#94a3b8">${escapeHtml(rowDetail)}</td>
                 <td style="text-align:right">
                   ${
                     isNonBettableTeamTotal(m.sport, r.key)
@@ -2299,7 +2309,7 @@ async function openDeepModal(m, activeTab = 'overview') {
       const topAth = cat.athletes.filter((a) => Array.isArray(a.stats) && a.stats.length).slice(0, 5);
       if (!topAth.length) continue;
       blocks.push(`<div style="margin-top:8px;overflow-x:auto">
-        <div style="font-size:11px;font-weight:800;color:#7dd3fc;margin-bottom:4px">🏀 Boxscore En Vivo · ${escapeHtml(tmName)} (${escapeHtml(cat.text || cat.name || 'Jugadores')})</div>
+        <div style="font-size:11px;font-weight:800;color:#7dd3fc;margin-bottom:4px">${m.emoji} Boxscore En Vivo · ${escapeHtml(tmName)} (${escapeHtml(cat.text || cat.name || 'Jugadores')})</div>
         <table class="markets-table">
           <thead><tr><th>Jugador</th>${labels.map((lb) => `<th>${escapeHtml(lb)}</th>`).join('')}</tr></thead>
           <tbody>
@@ -4552,7 +4562,11 @@ function renderChartsView() {
               </div>
             </div>
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-              <span class="s-pill" style="margin:0;color:#34d399;border-color:rgba(16,185,129,0.4)">🏆 ${escapeHtml(String(m.analysis.recAction || '').replace(/\s*\(\d+(?:\.\d+)?%\)\s*$/, ''))} (${getEffectiveProb(m)}%)</span>
+              <span class="s-pill" style="margin:0;color:#34d399;border-color:rgba(16,185,129,0.4)">${
+                isLive && m.analysis.liveIntel?.liveFavName
+                  ? `🔴 En Vivo: ${escapeHtml(m.analysis.liveIntel.liveFavName)} (${getEffectiveProb(m)}%)`
+                  : `🏆 ${escapeHtml(String(m.analysis.recAction || '').replace(/\s*\(\d+(?:\.\d+)?%\)\s*$/, ''))} (${getEffectiveProb(m)}%)`
+              }</span>
               <span class="s-pill" style="margin:0;color:#c4b5fd">Contribución Neta: ${prof.homeRating.netContribution >= 0 ? '+' : ''}${prof.homeRating.netContribution} vs ${prof.awayRating.netContribution >= 0 ? '+' : ''}${prof.awayRating.netContribution}</span>
             </div>
           </div>
