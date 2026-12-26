@@ -88,6 +88,10 @@ import {
   buildPersonalBankrollDiagnosisHtml,
   buildKellyAndMarketRoiHtml,
   backtestSlidersOn3YearSample,
+  GLOBAL_MARKET_META,
+  buildGlobalTeamMarketRows,
+  scanGlobalPlayersAllSports,
+  filterGlobalPlayerRowsByMarket,
 } from './v37_intel.js';
 import { fetchTacticalMatchIntel, renderTacticalMatchupPanel } from './tactical_sim.js';
 import { runFiveMinuteLineupSweep } from './lineups.js';
@@ -127,6 +131,10 @@ const state = {
   leagueId: 'all',
   tier: 'all',
   proSystem: 'all',
+  globalMarket: 'all',
+  globalMarketDir: 'all',
+  globalMarketMin75: false,
+  globalUnderStat: 'all',
   slidersKey: JSON.stringify(getUserModelSliders()),
   status: 'pre',
   query: '',
@@ -868,9 +876,323 @@ function handleToggleLeg(m) {
   renderParlay();
 }
 
+function renderGlobalMarketView(filteredList) {
+  const mKey = state.globalMarket;
+  const meta = GLOBAL_MARKET_META[mKey] || { label: mKey, icon: '📊', hasPlayers: false };
+  const teamRows = meta.playersOnly
+    ? []
+    : buildGlobalTeamMarketRows(filteredList, mKey, {
+        dirFilter: state.globalMarketDir,
+        minProb: state.globalMarketMin75 ? 75 : 0,
+      });
+
+  el.feedTitle.textContent = `${meta.icon} ${meta.label} · Hoy → +6 días`;
+  el.feedCount.textContent = meta.playersOnly
+    ? `Escáner global de jugadores activos`
+    : `${teamRows.length} selección(es) en ${filteredList.length} partido(s)`;
+
+  const showDirBtns = ['goals', 'btts', 'points', 'shots', 'rebounds', 'threes', 'assists', 'combos'].includes(mKey);
+  const ovLbl = mKey === 'btts' ? '✅ SÍ' : '↑ Más (Over)';
+  const unLbl = mKey === 'btts' ? '🛡️ NO' : '↓ Menos (Seguros)';
+
+  const underSubBar =
+    mKey === 'unders'
+      ? `<div class="v38-gm-subrow">
+           <span style="font-size:11px;color:#94a3b8;font-weight:700">Estadística:</span>
+           ${[
+             ['all', '🌐 Todas'],
+             ['sot_sh', '🥅 Tiros / Al Arco'],
+             ['3pm', '🌀 Triples'],
+             ['reb', '💪 Rebotes'],
+             ['ast', '🤝 Asistencias'],
+             ['pts', '🏀 Puntos'],
+             ['combos', '🔥 Combos PRA'],
+             ['saves', '🧤 Atajadas'],
+           ]
+             .map(
+               ([k, lb]) =>
+                 `<button type="button" class="pill ${state.globalUnderStat === k ? 'active' : ''}" data-gm-ustat="${k}">${lb}</button>`
+             )
+             .join('')}
+         </div>`
+      : '';
+
+  const probCls = (p) => (p >= 80 ? 'p-hi' : p >= 70 ? 'p-mid' : p >= 60 ? 'p-warn' : 'p-low');
+
+  const teamSectionHtml = !meta.playersOnly
+    ? `
+      <div class="v38-gm-section">
+        <div class="v38-gm-sec-head">
+          <strong>🏟️ Partidos del día hasta +6 días (${teamRows.length})</strong>
+          <span>Ordenado de mayor a menor probabilidad</span>
+        </div>
+        ${
+          teamRows.length
+            ? `<div class="mt-table-scroll">
+                 <table class="mt-table v38-gm-table">
+                   <thead>
+                     <tr>
+                       <th>Partido / Día</th>
+                       <th>Selección</th>
+                       <th>Proyección</th>
+                       <th>Prob. / Justa</th>
+                       <th style="text-align:right">Acciones</th>
+                     </tr>
+                   </thead>
+                   <tbody>
+                     ${teamRows
+                       .slice(0, 120)
+                       .map((r, idx) => {
+                         const inTk = parlay.has(r.uid);
+                         return `
+                           <tr>
+                             <td>
+                               <strong>${r.emoji} ${escapeHtml(r.matchup)}</strong>
+                               <div style="font-size:10.5px;color:#94a3b8">${escapeHtml(r.leagueLabel)} · <span style="color:#7dd3fc">${escapeHtml(r.when)}</span></div>
+                             </td>
+                             <td class="mt-pick-strong">${escapeHtml(r.pick)}</td>
+                             <td>
+                               <div style="font-size:11.5px;color:#e2e8f0">${escapeHtml(r.projection)}</div>
+                               <div style="font-size:10.5px;color:#94a3b8">${escapeHtml(r.detail)}</div>
+                             </td>
+                             <td>
+                               <span class="mt-prob-badge ${probCls(r.probPct)}">${r.probPct}%</span>
+                               <div style="font-size:10px;color:#94a3b8;font-family:'JetBrains Mono',monospace">~${r.fairOdds}x</div>
+                             </td>
+                             <td style="text-align:right;white-space:nowrap">
+                               <button type="button" class="mt-add-btn ${inTk ? 'added' : ''}" data-gm-add-team="${idx}">${inTk ? '✅ Ticket' : '➕ Ticket'}</button>
+                               <button type="button" class="mt-add-btn" data-gm-open="${escapeHtml(r.matchUid)}" title="Abrir partido">🔍</button>
+                             </td>
+                           </tr>`;
+                       })
+                       .join('')}
+                   </tbody>
+                 </table>
+               </div>`
+            : `<div class="empty-state" style="padding:22px"><p>No hay partidos para <strong>${escapeHtml(meta.label)}</strong> con los filtros actuales (prueba cambiar a <strong>🌐 Todos los Deportes</strong> o quitar el filtro ≥75%).</p></div>`
+        }
+      </div>`
+    : '';
+
+  const playerSectionHtml = meta.hasPlayers
+    ? `<div class="v38-gm-section" id="v38GlobalPlayersSection">
+         <div class="v38-gm-sec-head">
+           <strong>${mKey === 'unders' ? '🛡️ Jugadores con Bajo Volumen Real — MENOS Seguros (L10/L20 Oficial ESPN)' : `🧑‍🎤 Jugadores en ${escapeHtml(meta.label)} (Más y Menos Seguros)`}</strong>
+           <button type="button" class="btn btn-ghost btn-sm" id="btnRefreshGlobalPlayers">🔄 Re-escanear Jugadores</button>
+         </div>
+         <div id="v38GlobalPlayersMount" style="font-size:12px;color:#7dd3fc;padding:12px 0">⏳ Analizando historiales reales de jugadores (Hoy → +6 días)...</div>
+       </div>`
+    : '';
+
+  el.matchesContainer.innerHTML = `
+    <div class="v38-gm-board">
+      <div class="v38-gm-topbar">
+        <div>
+          <strong style="font-size:14.5px;color:#f8fafc">${meta.icon} ${escapeHtml(meta.label)}</strong>
+          <div style="font-size:11.5px;color:#94a3b8">Vista global desde Hoy hasta +6 días · respeta tus filtros de día, horario, deporte y búsqueda</div>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+          ${
+            showDirBtns
+              ? `<button type="button" class="pill ${state.globalMarketDir === 'all' ? 'active' : ''}" data-gm-dir="all">Todos</button>
+                 <button type="button" class="pill ${state.globalMarketDir === 'over' ? 'active' : ''}" data-gm-dir="over">${ovLbl}</button>
+                 <button type="button" class="pill ${state.globalMarketDir === 'under' ? 'active' : ''}" data-gm-dir="under">${unLbl}</button>`
+              : ''
+          }
+          <button type="button" class="pill ${state.globalMarketMin75 ? 'active' : ''}" id="btnGmMin75">✅ Solo ≥75%</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="btnGmBackMatches">✕ Volver a Partidos</button>
+        </div>
+      </div>
+      ${underSubBar}
+      ${mKey === 'unders' ? playerSectionHtml : `${teamSectionHtml}${playerSectionHtml}`}
+    </div>
+  `;
+
+  el.matchesContainer.querySelectorAll('[data-gm-dir]').forEach((b) => {
+    b.addEventListener('click', () => {
+      state.globalMarketDir = b.dataset.gmDir || 'all';
+      renderMatches();
+    });
+  });
+  el.matchesContainer.querySelectorAll('[data-gm-ustat]').forEach((b) => {
+    b.addEventListener('click', () => {
+      state.globalUnderStat = b.dataset.gmUstat || 'all';
+      renderMatches();
+    });
+  });
+  el.matchesContainer.querySelector('#btnGmMin75')?.addEventListener('click', () => {
+    state.globalMarketMin75 = !state.globalMarketMin75;
+    renderMatches();
+  });
+  el.matchesContainer.querySelector('#btnGmBackMatches')?.addEventListener('click', () => {
+    state.globalMarket = 'all';
+    document.querySelectorAll('#globalMarketPills [data-gmarket]').forEach((b) => b.classList.toggle('active', b.dataset.gmarket === 'all'));
+    renderMatches();
+  });
+  el.matchesContainer.querySelectorAll('[data-gm-open]').forEach((b) => {
+    b.addEventListener('click', () => {
+      const m = state.matches.find((x) => x.uid === b.dataset.gmOpen);
+      if (m) openDeepModal(m);
+    });
+  });
+  el.matchesContainer.querySelectorAll('[data-gm-add-team]').forEach((b) => {
+    b.addEventListener('click', () => {
+      const r = teamRows[Number(b.dataset.gmAddTeam)];
+      if (!r?.matchRef) return;
+      const res = parlay.toggleCustomLeg(r.matchRef, {
+        uid: r.uid,
+        pick: r.pick,
+        marketType: r.marketType,
+        dir: r.dir,
+        probPct: r.probPct,
+        emoji: r.emoji,
+      });
+      if (res.action === 'added') showToast(`✅ Agregado (${res.leg.probPct}%): ${res.leg.pick}`);
+      else if (res.action === 'removed') showToast('🗑️ Quitado del ticket');
+      renderMatches();
+      renderParlay();
+    });
+  });
+
+  if (meta.hasPlayers) {
+    const mountPlayers = async (forceRefresh = false) => {
+      const pMount = document.getElementById('v38GlobalPlayersMount');
+      if (!pMount) return;
+      const board = await scanGlobalPlayersAllSports(state.matches, {
+        forceRefresh,
+        onProgress: (d, tot) => {
+          const elNow = document.getElementById('v38GlobalPlayersMount');
+          if (elNow && state.globalMarket === mKey) {
+            elNow.innerHTML = `⏳ Analizando jugadores titulares y bajo volumen (${d}/${tot} partidos · Hoy → +6 días)...`;
+          }
+        },
+      });
+      if (!pMount.isConnected || state.globalMarket !== mKey) return;
+
+      const allowedUids = new Set(filteredList.map((m) => m.uid));
+      let pRows = filterGlobalPlayerRowsByMarket(board, mKey, {
+        dirFilter: mKey === 'unders' ? 'under' : state.globalMarketDir,
+        allowedMatchUids: allowedUids.size ? allowedUids : null,
+        sportFilter: state.sport,
+        queryNorm: normalizeSearchText(state.query),
+      });
+
+      if (mKey === 'unders' && state.globalUnderStat !== 'all') {
+        const sub = state.globalUnderStat;
+        pRows = pRows.filter((r) => {
+          const sk = String(r.statKey || '').toLowerCase();
+          const ck = String(r.catKey || '').toLowerCase();
+          if (sub === 'sot_sh') return sk === 'st' || sk === 'sh' || sk === 'sog' || ck === 'sot' || ck === 'shots';
+          if (sub === '3pm') return sk === '3pm';
+          if (sub === 'reb') return sk === 'reb';
+          if (sub === 'ast') return sk === 'ast';
+          if (sub === 'pts') return sk === 'pts';
+          if (sub === 'combos') return ['pra', 'pr', 'pa', 'ra'].includes(sk) || ck === 'combos';
+          if (sub === 'saves') return sk === 'sv' || ck === 'saves';
+          return true;
+        });
+      }
+      if (state.globalMarketMin75) {
+        pRows = pRows.filter((r) => r.probPct >= 75);
+      }
+
+      if (mKey === 'unders') {
+        el.feedCount.textContent = `${pRows.length} jugador(es) MENOS seguros encontrados`;
+      }
+
+      if (!pRows.length) {
+        pMount.innerHTML = `<div class="empty-state" style="padding:18px"><p>No se encontraron jugadores para este filtro exacto en los partidos escaneados (prueba cambiar deporte a <strong>🌐 Todos</strong> o pulsar <strong>🔄 Re-escanear</strong>).</p></div>`;
+        return;
+      }
+
+      pMount.innerHTML = `
+        <div class="mt-table-scroll">
+          <table class="mt-table v38-gm-table">
+            <thead>
+              <tr>
+                <th>Jugador / Partido</th>
+                <th>Selección (Más / Menos)</th>
+                <th>Racha L10 &amp; Motivo</th>
+                <th>Prob.</th>
+                <th style="text-align:right">Acciones</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${pRows
+                .map((r, idx) => {
+                  const inTk = parlay.has(r.uid);
+                  const isUn = r.dir === 'under';
+                  const when = r.dayOffset === 0 ? `Hoy ${r.timeLocal || ''}` : r.dayOffset === 1 ? `Mañana ${r.timeLocal || ''}` : `${r.dateShort || ''} ${r.timeLocal || ''}`;
+                  return `
+                    <tr>
+                      <td>
+                        <div style="display:flex;align-items:center;gap:8px">
+                          ${r.headshot ? `<img src="${escapeHtml(r.headshot)}" alt="" class="v38-pl-img" onerror="this.remove()" />` : ''}
+                          <div>
+                            <strong>${escapeHtml(r.playerName)}</strong>${r.pos ? ` <small style="color:#a78bfa">${escapeHtml(r.pos)}</small>` : ''}
+                            <div style="font-size:10.5px;color:#94a3b8">${r.emoji} ${escapeHtml(r.matchLabel)} · <span style="color:#7dd3fc">${escapeHtml(when.trim())}</span></div>
+                          </div>
+                        </div>
+                      </td>
+                      <td>
+                        <span class="v38-pick-pill ${isUn ? 'is-under' : 'is-over'}">${escapeHtml(r.btnTop)} ${escapeHtml(r.statLabel)}</span>
+                        <div style="font-size:10.5px;color:#94a3b8;margin-top:2px">Prom. real: <strong>${r.avg}</strong> · Cuota ${escapeHtml(r.estOdds)}</div>
+                      </td>
+                      <td>
+                        <div style="font-family:'JetBrains Mono',monospace;font-size:11.5px;color:${isUn ? '#7dd3fc' : '#6ee7b7'};font-weight:800">${escapeHtml(r.hitTxt)}</div>
+                        <div style="font-size:10.5px;color:#cbd5e1">${escapeHtml(r.reason || '')}</div>
+                      </td>
+                      <td><span class="mt-prob-badge ${probCls(r.probPct)}">${r.probPct}%</span></td>
+                      <td style="text-align:right;white-space:nowrap">
+                        <button type="button" class="mt-add-btn ${inTk ? 'added' : ''}" data-gm-add-pl="${idx}">${inTk ? '✅ Ticket' : '➕ Ticket'}</button>
+                        <button type="button" class="mt-add-btn" data-gm-open-pl="${escapeHtml(r.matchUid)}" title="Abrir partido">🔍</button>
+                      </td>
+                    </tr>`;
+                })
+                .join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+
+      pMount.querySelectorAll('[data-gm-open-pl]').forEach((b) => {
+        b.addEventListener('click', () => {
+          const m = state.matches.find((x) => x.uid === b.dataset.gmOpenPl);
+          if (m) openDeepModal(m);
+        });
+      });
+      pMount.querySelectorAll('[data-gm-add-pl]').forEach((b) => {
+        b.addEventListener('click', () => {
+          const r = pRows[Number(b.dataset.gmAddPl)];
+          if (!r?.matchRef) return;
+          const res = parlay.toggleCustomLeg(r.matchRef, {
+            uid: r.uid,
+            pick: r.pickLabel,
+            marketType: 'player_prop',
+            dir: r.dir,
+            probPct: r.probPct,
+            emoji: r.emoji,
+          });
+          if (res.action === 'added') showToast(`✅ Agregado (${res.leg.probPct}%): ${res.leg.pick}`);
+          else if (res.action === 'removed') showToast('🗑️ Quitado del ticket');
+          mountPlayers(false);
+          renderParlay();
+        });
+      });
+    };
+
+    el.matchesContainer.querySelector('#btnRefreshGlobalPlayers')?.addEventListener('click', () => mountPlayers(true));
+    mountPlayers(false);
+  }
+}
+
 function renderMatches() {
   updateKPIs();
   const list = getFilteredMatches();
+  if (state.globalMarket && state.globalMarket !== 'all') {
+    renderGlobalMarketView(list);
+    return;
+  }
   const lgObj = state.leagueId !== 'all' ? LEAGUES.find((l) => l.id === state.leagueId) : null;
   const titleLabel = lgObj ? `${lgObj.emoji} ${lgObj.label}` : SPORT_META[state.sport]?.label || 'Todos';
   const statusHeading =
@@ -6106,6 +6428,17 @@ function bindEvents() {
     updateHistoryBadge();
     renderHistoryView();
     showToast(`☁️ ¡Nube Global 24/7 conectada! (${synced.cloudTotal || 0} pronósticos sincronizados)`);
+  });
+
+  // V38: Global Market Explorer Bar (0–6 days + Safe Player UNDERS!)
+  document.querySelectorAll('#globalMarketPills [data-gmarket]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.globalMarket = btn.dataset.gmarket || 'all';
+      state.globalMarketDir = 'all';
+      state.globalUnderStat = 'all';
+      document.querySelectorAll('#globalMarketPills [data-gmarket]').forEach((b) => b.classList.toggle('active', b === btn));
+      renderMatches();
+    });
   });
 
   // V21: PRO Systems (Action Network) + Sliders (Rithmm) + 50-Book +EV / Arbitrage Scanner

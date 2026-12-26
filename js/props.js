@@ -544,7 +544,9 @@ function collectCandidateStars(match, summary, injuries) {
           'POR'
         );
       }
-      const attackers = starters.filter((r) => /^(f|fw|st|cf|lw|rw|m|am|cm)$/i.test(r.position?.abbreviation || '')).slice(0, 3);
+      const attackers = starters
+        .filter((r) => /^(f|fw|st|cf|lw|rw|m|am|cm|cdm|dm|lm|rm|d|cb|lb|rb)$/i.test(r.position?.abbreviation || ''))
+        .slice(0, 5);
       for (const att of attackers) {
         if (att?.athlete) {
           const aid = att.athlete.id;
@@ -552,7 +554,7 @@ function collectCandidateStars(match, summary, injuries) {
             { ...att.athlete, headshot: att.athlete.headshot || (aid ? { href: `https://a.espncdn.com/i/headshots/soccer/players/full/${aid}.png` } : null) },
             side,
             tName,
-            att.position?.abbreviation || 'DEL'
+            att.position?.abbreviation || 'TIT'
           );
         }
       }
@@ -591,7 +593,7 @@ function collectCandidateStars(match, summary, injuries) {
   }
 
   // Balance up to 5 home + 5 away (NBA/NFL/Soccer)
-  const perSide = match.sport === 'nfl' || match.sport === 'nba' ? 5 : 4;
+  const perSide = match.sport === 'nfl' || match.sport === 'nba' || match.sport === 'soccer' ? 5 : 4;
   const homeStars = stars.filter((s) => s.teamSide === 'home').slice(0, perSide);
   const awayStars = stars.filter((s) => s.teamSide === 'away').slice(0, perSide);
   return [...homeStars, ...awayStars];
@@ -715,13 +717,15 @@ export async function analyzeMatchPlayerProps(match, summary, injuries) {
           ],
         });
       } else {
-        // Forward / Midfielder from ESPN leaders or starting XI
+        // Forward / Midfielder / Defender from ESPN leaders or starting XI
         const isTopScorerHint = /goal|gol/i.test(st.roleHint || '');
-        const share = isTopScorerHint ? 0.34 : /^f|st|cf|lw|rw|del/i.test(st.pos || '') ? 0.26 : 0.14;
+        const isDef = /^(d|cb|lb|rb|wb|cdm|dm)$/i.test(st.pos || '');
+        const isFwd = /^(f|fw|st|cf|lw|rw|del)$/i.test(st.pos || '');
+        const share = isTopScorerHint ? 0.34 : isFwd ? 0.25 : isDef ? 0.05 : 0.13;
         const expG = +(teamLam * share).toFixed(2);
         const pGoal = +((1 - Math.exp(-expG)) * 100).toFixed(1);
-        const expShots = +(Math.max(0.9, expG * 6.5)).toFixed(1);
-        const expSot = +(Math.max(0.4, expG * 2.8)).toFixed(1);
+        const expShots = +(Math.max(isDef ? 0.45 : 0.85, expG * 6.4)).toFixed(1);
+        const expSot = +(Math.max(isDef ? 0.15 : 0.35, expG * 2.75)).toFixed(1);
         const pShot1 = negBinomOverProb(expShots, 0.5, 0.08);
         const pSot1 = negBinomOverProb(expSot, 0.5, 0.08);
         players.push({
@@ -1011,8 +1015,131 @@ export function computeProjectedBoxScore(pl, match, usageBumpMult = 1.0) {
 }
 
 // =========================================================================
-// V18/V21: TARJETAS DE JUGADORES POR CATEGORÍA CON HIT RATES L5/L10/L20,
-// DEFENSA VS POSICIÓN (DvP), BOX SCORE PROYECTADO Y USAGE BUMP EN WHAT-IF
+// V38: MOTOR DE "JUGADORES MENOS SEGUROS" (BAJO VOLUMEN REAL — UNDERS)
+// Detecta jugadores titulares/activos que NO producen una estadística concreta
+// (ej. Menos de 1.5 Tiros al Arco, Menos de 1.5 Triples, Menos de 4.5 Rebotes,
+// Menos de 3.5 Asistencias, Menos de 15.5 Puntos) con respaldo real L10/L20.
+// =========================================================================
+export function computeSafePlayerUnderForStat(pl, pr, match, totalMult = 1.0) {
+  if (!pl || !pr || pr.isBinary) return null;
+  if (pr.key === 'dd' || pr.key === 'td' || pr.key === 'g' || pr.key === 'tds_any') return null;
+
+  const hasVals = Array.isArray(pr.vals) && pr.vals.length > 0;
+  if (hasVals && pr.n < 5) return null; // Never pad with 1-4 game benchwarmers!
+
+  const adjAvg = Math.max(0.05, Number(pr.avg || 0) * totalMult);
+  // Build realistic sportsbook Under line candidates above adjAvg (tightest first!)
+  let candidates = [];
+  if (['pass_yds', 'rush_yds', 'rec_yds'].includes(pr.key)) {
+    const base = Math.ceil((adjAvg + 12) / 5) * 5 - 0.5;
+    candidates = [base, base + 10, base + 20, base + 30];
+  } else if (['pts', 'pra', 'pr', 'pa'].includes(pr.key)) {
+    const start = Math.max(4.5, Math.ceil(adjAvg + 2.5) - 0.5);
+    candidates = [start, start + 2, start + 4, start + 6];
+  } else if (['reb', 'ast', 'ra', 'rec', 'sh', 'sv'].includes(pr.key)) {
+    const start = Math.max(1.5, Math.ceil(adjAvg + 0.6) - 0.5);
+    candidates = [start, start + 1, start + 2, start + 3];
+  } else {
+    // 3pm, st (Tiros al Arco), sog, blk, stl
+    const start = Math.max(1.5, Math.ceil(adjAvg + 0.4) - 0.5);
+    candidates = [start, start + 1, start + 2];
+  }
+
+  for (const L of candidates) {
+    let underPct = 0;
+    let underHits = 0;
+    let n = pr.n || 10;
+    if (hasVals) {
+      const ev = evaluateCustomPlayerLine(pr, L, totalMult);
+      if (!ev) continue;
+      underPct = ev.underPct;
+      underHits = pr.vals.filter((v) => v < L).length;
+      const empPct = (underHits / Math.max(1, n)) * 100;
+      if (empPct < 75) continue; // Must have actually stayed UNDER in >=75% of real games!
+    } else {
+      const ov = negBinomOverProb(Math.max(0.12, adjAvg), L, 0.08);
+      underPct = +(100 - ov).toFixed(1);
+      underHits = Math.min(10, Math.round((underPct / 100) * 10));
+    }
+
+    if (underPct >= 74 && underPct <= 96.5) {
+      const isLowProducer = adjAvg <= L * 0.52;
+      const fairOdds = +Math.max(1.04, (100 / Math.max(6, underPct)) * 0.94).toFixed(2);
+      return {
+        line: L,
+        underPct: +underPct.toFixed(1),
+        underHits,
+        n,
+        empPct: Math.round((underHits / Math.max(1, n)) * 100),
+        adjAvg: +adjAvg.toFixed(1),
+        isLowProducer,
+        fairOdds,
+        reason: isLowProducer
+          ? `🧊 Bajo volumen real (prom. ${adjAvg.toFixed(1)} vs línea <${L})`
+          : `🛡️ Techo sólido (prom. ${adjAvg.toFixed(1)} · ${underHits}/${n} bajo ${L})`,
+      };
+    }
+  }
+  return null;
+}
+
+export function extractSafePlayerUndersFromMatch(players, match) {
+  if (!Array.isArray(players) || !players.length || !match) return [];
+  const out = [];
+  for (const pl of players) {
+    const isHomeToday = pl.teamSide === 'home';
+    for (const pr of pl.props || []) {
+      const dvp = computeOpponentDvP(match, pl.teamSide, pl.pos, pr.key);
+      const totalMult = +((pr.usageMult || 1) * dvp.mult).toFixed(3);
+      const su = computeSafePlayerUnderForStat(pl, pr, match, totalMult);
+      if (!su) continue;
+      const hitRates = pr.vals?.length ? computePlayerHitRates(pr, su.line, isHomeToday, 'under') : null;
+      const catKey = pr.cat || pr.key;
+      out.push({
+        uid: `${match.uid}::su::${pl.id}:${pr.key}:u:${su.line}`,
+        matchUid: match.uid,
+        sport: match.sport,
+        emoji: match.emoji,
+        leagueLabel: match.leagueLabel,
+        matchLabel: `${match.home.name} vs ${match.away.name}`,
+        dayOffset: match.dayOffset ?? 0,
+        timeLocal: match.timeLocal,
+        dateShort: match.dateShort || '',
+        playerId: String(pl.id),
+        playerName: pl.name,
+        pos: pl.pos || '',
+        headshot: pl.headshot || '',
+        teamName: pl.teamName,
+        statKey: pr.key,
+        catKey,
+        statLabel: pr.label,
+        dir: 'under',
+        line: su.line,
+        pickLabel: `${pl.name} · Menos de ${su.line} ${pr.label}`,
+        btnTop: `↓ Menos ${su.line}`,
+        estOdds: `~${su.fairOdds.toFixed(2)}x`,
+        probPct: su.underPct,
+        avg: su.adjAvg,
+        isLowProducer: su.isLowProducer,
+        reason: su.reason,
+        hitTxt: hitRates?.l10
+          ? `${hitRates.l10.hits}/${hitRates.l10.n} (${hitRates.l10.pct}%)`
+          : pr.vals?.length
+          ? `${su.underHits}/${su.n} (${su.empPct}%)`
+          : `Proy. ${su.adjAvg}/pj`,
+        l10: hitRates?.l10 || null,
+        dvp,
+        matchRef: match,
+      });
+    }
+  }
+  out.sort((a, b) => (b.isLowProducer ? 1 : 0) - (a.isLowProducer ? 1 : 0) || b.probPct - a.probPct);
+  return out;
+}
+
+// =========================================================================
+// V18/V21/V38: TARJETAS DE JUGADORES POR CATEGORÍA CON HIT RATES L5/L10/L20,
+// DEFENSA VS POSICIÓN (DvP), BOX SCORE PROYECTADO, USAGE BUMP Y MENOS SEGUROS
 // =========================================================================
 export function buildDrafteaPlayerCategories(players, match, { whatIfOutPlayers = [] } = {}) {
   const sport = match?.sport || '';
@@ -1044,6 +1171,7 @@ export function buildDrafteaPlayerCategories(players, match, { whatIfOutPlayers 
           { key: '3pm', icon: '🌀', label: '3PT Metidos (+-)' },
           { key: 'blk', icon: '🖐️', label: 'Bloqueos (+-)' },
           { key: 'stl', icon: '⚡', label: 'Robos (+-)' },
+          { key: 'unders', icon: '🛡️', label: 'Menos Seguros (Bajo Volumen)' },
           { key: 'specials', icon: '👑', label: 'Doble / Triple Doble' },
         ]
       : sport === 'nfl'
@@ -1052,13 +1180,15 @@ export function buildDrafteaPlayerCategories(players, match, { whatIfOutPlayers 
           { key: 'passing', icon: '🎯', label: 'Passing (Yds / TD / Comp)' },
           { key: 'rushing', icon: '🏃', label: 'Rushing (Yds / Acarreos)' },
           { key: 'receiving', icon: '🙌', label: 'Receiving (Yds / Rec)' },
+          { key: 'unders', icon: '🛡️', label: 'Menos Seguros (Bajo Volumen)' },
           { key: 'fg', icon: '🥾', label: 'Field Goals (Kicker)' },
         ]
       : [
           { key: 'scorers', icon: '⚽', label: 'Anotadores (SÍ / NO)' },
-          { key: 'shots', icon: '🎯', label: 'Tiros (1.0+ / 2.0+)' },
-          { key: 'sot', icon: '🥅', label: 'Tiros al Arco (1.0+)' },
+          { key: 'shots', icon: '🎯', label: 'Tiros (Más / Menos)' },
+          { key: 'sot', icon: '🥅', label: 'Tiros al Arco (Más / Menos)' },
           { key: 'saves', icon: '🧤', label: 'Atajadas Portero (+-)' },
+          { key: 'unders', icon: '🛡️', label: 'Menos Seguros (Bajo Volumen)' },
         ];
 
   const buckets = new Map(CAT_DEFS.map((c) => [c.key, { ...c, cards: [] }]));
@@ -1182,6 +1312,19 @@ export function buildDrafteaPlayerCategories(players, match, { whatIfOutPlayers 
           pickText: `${pl.name} · 2.0+ ${pr.label}`,
           dir: 'over',
         });
+        const suInline = computeSafePlayerUnderForStat(pl, pr, match, totalMult);
+        if (suInline) {
+          options.push({
+            uid: `dp::${pl.id}:${pr.key}:under:${suInline.line}`,
+            btnTop: `↓ Menos ${suInline.line}`,
+            btnOdds: `~${suInline.fairOdds.toFixed(2)}x`,
+            probPct: suInline.underPct,
+            recommended: suInline.underPct >= 78 && p1 < 75,
+            tone: 'under',
+            pickText: `${pl.name} · Menos de ${suInline.line} ${pr.label}`,
+            dir: 'under',
+          });
+        }
       } else {
         const line = pr.safeLine;
         const ev = pr.vals?.length ? evaluateCustomPlayerLine(pr, line, totalMult) || pr.evalSafe : pr.evalSafe;
@@ -1237,6 +1380,49 @@ export function buildDrafteaPlayerCategories(players, match, { whatIfOutPlayers 
         recNote: bestOpt ? `${bestOpt.btnTop} (${bestOpt.probPct}%)` : '',
         options,
       });
+
+      // V38: Also populate dedicated "🛡️ Menos Seguros (Bajo Volumen)" category for players who DON'T produce this stat!
+      if (buckets.has('unders')) {
+        const su = computeSafePlayerUnderForStat(pl, pr, match, totalMult);
+        if (su) {
+          const underHR = pr.vals?.length ? computePlayerHitRates(pr, su.line, isHomeToday, 'under') : null;
+          buckets.get('unders').cards.push({
+            playerId: pl.id,
+            name: pl.name,
+            pos: pl.pos || '',
+            headshot: pl.headshot || '',
+            teamName: pl.teamName,
+            matchTag,
+            statKey: pr.key,
+            statLabel: `${pr.label} (Bajo Vol.)`,
+            avg: su.adjAvg,
+            rawAvg: pr.avg,
+            avg5: pr.avg5,
+            avg20: pr.avg20 ?? pr.avg,
+            gamesSampled: pr.n20 || pl.gamesSampled || 0,
+            sourceTag: su.reason,
+            hotTrend: su.isLowProducer ? '🧊 Bajo Volumen' : '🛡️ Techo Seguro',
+            dvp,
+            hitRates: underHR,
+            projectedBox,
+            usageBumpNote: statBumpNote,
+            bestProbPct: su.underPct,
+            recNote: `Menos de ${su.line} (${su.underPct}%)`,
+            options: [
+              {
+                uid: `dp::${pl.id}:${pr.key}:safe_u:${su.line}`,
+                btnTop: `↓ Menos ${su.line}`,
+                btnOdds: `~${su.fairOdds.toFixed(2)}x`,
+                probPct: su.underPct,
+                recommended: true,
+                tone: 'under',
+                pickText: `${pl.name} · Menos de ${su.line} ${pr.label}`,
+                dir: 'under',
+              },
+            ],
+          });
+        }
+      }
     }
   }
 

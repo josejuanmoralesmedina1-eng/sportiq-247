@@ -9,6 +9,7 @@
 
 import { normalizeSearchText, clampProb, computeEVandKelly } from './math.js';
 import { DEFAULT_MODEL_SLIDERS } from './council.js';
+import { analyzeMatchPlayerProps, buildDrafteaPlayerCategories, extractSafePlayerUndersFromMatch } from './props.js';
 
 function esc(s) {
   return String(s ?? '')
@@ -1301,3 +1302,424 @@ export async function backtestSlidersOn3YearSample(sport = 'all', sliders = DEFA
     range: data.meta?.range || '2025-01 a 2026-12',
   };
 }
+
+// =========================================================================
+// 12) V38: EXPLORADOR GLOBAL DE MERCADOS (HOY -> +6 DÍAS) +
+//     ESCÁNER GLOBAL DE JUGADORES MENOS SEGUROS (BAJO VOLUMEN REAL)
+// =========================================================================
+const ESPN_SITE_V38 = 'https://site.api.espn.com/apis/site/v2/sports';
+let globalPlayerBoardCache = { ts: 0, overs: [], unders: [] };
+
+export const GLOBAL_MARKET_META = {
+  all:        { label: 'Vista Partidos', icon: '🌐', hasPlayers: false },
+  unders:     { label: 'Jugadores MENOS (Bajo Volumen Seguro)', icon: '🛡️', hasPlayers: true, playersOnly: true },
+  corners:    { label: 'Tiros de Esquina (Córners)', icon: '🚩', hasPlayers: false },
+  cards:      { label: 'Tarjetas Totales', icon: '🟨', hasPlayers: false },
+  goals:      { label: 'Goles (+1.5 / +2.5 / -3.5)', icon: '⚽', hasPlayers: false },
+  btts:       { label: 'Ambos Anotan (BTTS Sí / No)', icon: '🤝', hasPlayers: false },
+  cleansheet: { label: 'Portería a Cero (Clean Sheet)', icon: '🧤', hasPlayers: false },
+  points:     { label: 'Puntos Totales (NBA / NFL / NCAAB)', icon: '🏀', hasPlayers: true },
+  shots:      { label: 'Tiros y Tiros al Arco (Equipo + Jugadores)', icon: '🏹', hasPlayers: true },
+  rebounds:   { label: 'Rebotes (Equipo + Jugadores)', icon: '💪', hasPlayers: true },
+  threes:     { label: 'Triples 3PM (Equipo + Jugadores)', icon: '🌀', hasPlayers: true },
+  assists:    { label: 'Asistencias y Pases (Equipo + Jugadores)', icon: '🤝', hasPlayers: true },
+  combos:     { label: 'Combos (1X+Goles / P+R+A Jugadores)', icon: '🔥', hasPlayers: true },
+};
+
+function dayTagEs(m) {
+  if (m.state === 'in') return '🔴 VIVO';
+  if (m.dayOffset === 0) return `Hoy ${m.timeLocal || ''}`.trim();
+  if (m.dayOffset === 1) return `Mañana ${m.timeLocal || ''}`.trim();
+  return `${m.dateShort || `+${m.dayOffset}d`} ${m.timeLocal || ''}`.trim();
+}
+
+export function buildGlobalTeamMarketRows(matches = [], marketKey = 'corners', { dirFilter = 'all', minProb = 0 } = {}) {
+  const rows = [];
+  for (const m of matches || []) {
+    if (!m?.analysis) continue;
+    const a = m.analysis;
+    const stats = a.statMarkets || [];
+    const when = dayTagEs(m);
+    const matchup = `${m.home.name} vs ${m.away.name}`;
+
+    const pushRow = (r) => {
+      if (minProb && r.probPct < minProb) return;
+      if (dirFilter === 'over' && r.dir !== 'over') return;
+      if (dirFilter === 'under' && r.dir !== 'under') return;
+      rows.push({
+        ...r,
+        matchUid: m.uid,
+        sport: m.sport,
+        emoji: m.emoji,
+        leagueLabel: m.leagueLabel,
+        matchup,
+        when,
+        dayOffset: m.dayOffset ?? 0,
+        kickoffMs: m.kickoffMs || 0,
+        matchRef: m,
+      });
+    };
+
+    if (marketKey === 'corners' && m.sport === 'soccer') {
+      const c = stats.find((x) => x.key === 'corners');
+      if (c) {
+        pushRow({
+          uid: `${m.uid}::gm_corners`,
+          marketType: 'corners',
+          dir: c.dir || 'over',
+          pick: c.pickLabel,
+          projection: c.projection,
+          detail: c.detail || 'Tiros de esquina',
+          probPct: c.probPct,
+          fairOdds: +(100 / Math.max(8, c.probPct)).toFixed(2),
+        });
+      }
+    } else if (marketKey === 'cards' && m.sport === 'soccer') {
+      const k = stats.find((x) => x.key === 'cards');
+      if (k) {
+        pushRow({
+          uid: `${m.uid}::gm_cards`,
+          marketType: 'cards',
+          dir: k.dir || 'over',
+          pick: k.pickLabel,
+          projection: k.projection,
+          detail: k.detail || 'Tarjetas',
+          probPct: k.probPct,
+          fairOdds: +(100 / Math.max(8, k.probPct)).toFixed(2),
+        });
+      }
+    } else if (marketKey === 'goals' && (m.sport === 'soccer' || m.sport === 'nhl')) {
+      if (m.sport === 'soccer' && a.poisson) {
+        const p = a.poisson;
+        const u35 = +(100 - p.over35Pct).toFixed(1);
+        const picks = [
+          { id: 'o15', dir: 'over', pick: '↑ 1.5 Goles (Más de 1 gol)', prob: p.over15Pct, det: `↑2.5: ${p.over25Pct}% · 0-0: ${p.zeroZeroPct}%` },
+          { id: 'o25', dir: 'over', pick: '↑ 2.5 Goles', prob: p.over25Pct, det: `Proy. ~${p.expectedTotal} goles` },
+          { id: 'u35', dir: 'under', pick: '↓ 3.5 Goles', prob: u35, det: `Partido controlado (~${p.expectedTotal} goles)` },
+        ];
+        // Pick strongest matching direction (or best overall when dirFilter === 'all')
+        const pool = dirFilter === 'under' ? [picks[2]] : dirFilter === 'over' ? [picks[0], picks[1]] : picks;
+        const best = [...pool].sort((x, y) => y.prob - x.prob)[0];
+        if (best) {
+          pushRow({
+            uid: `${m.uid}::gm_goals_${best.id}`,
+            marketType: 'goals',
+            dir: best.dir,
+            pick: best.pick,
+            projection: `Dixon-Coles ~${p.expectedTotal} goles`,
+            detail: best.det,
+            probPct: best.prob,
+            fairOdds: +(100 / Math.max(8, best.prob)).toFixed(2),
+          });
+        }
+      } else {
+        const g = stats.find((x) => x.key === 'goals');
+        if (g) {
+          pushRow({
+            uid: `${m.uid}::gm_goals`,
+            marketType: 'goals',
+            dir: g.dir || 'over',
+            pick: g.pickLabel,
+            projection: g.projection,
+            detail: g.detail || 'Goles totales',
+            probPct: g.probPct,
+            fairOdds: +(100 / Math.max(8, g.probPct)).toFixed(2),
+          });
+        }
+      }
+    } else if (marketKey === 'btts' && m.sport === 'soccer' && a.poisson) {
+      const yesP = a.poisson.bttsPct;
+      const noP = +(100 - yesP).toFixed(1);
+      const wantYes = dirFilter === 'over' ? true : dirFilter === 'under' ? false : yesP >= noP;
+      const pVal = wantYes ? yesP : noP;
+      pushRow({
+        uid: `${m.uid}::gm_btts_${wantYes ? 'y' : 'n'}`,
+        marketType: 'btts',
+        dir: wantYes ? 'over' : 'under',
+        pick: wantYes ? 'Ambos Anotan — SÍ' : 'Ambos Anotan — NO',
+        projection: `Sí ${yesP}% / No ${noP}%`,
+        detail: `Proy. ~${a.poisson.expectedTotal} goles · 0-0: ${a.poisson.zeroZeroPct}%`,
+        probPct: pVal,
+        fairOdds: +(100 / Math.max(8, pVal)).toFixed(2),
+      });
+    } else if (marketKey === 'cleansheet' && m.sport === 'soccer' && a.poisson) {
+      const p = a.poisson;
+      const homeCs = +(Math.exp(-Math.max(0.15, p.lambdaAway || 1.1)) * 100).toFixed(1);
+      const awayCs = +(Math.exp(-Math.max(0.15, p.lambdaHome || 1.3)) * 100).toFixed(1);
+      const eitherCs = +(100 - p.bttsPct).toFixed(1);
+      const bestTeam =
+        homeCs >= awayCs
+          ? { lbl: `Portería a Cero: ${m.home.name}`, pct: homeCs, det: `λ rival ${p.lambdaAway} · Alguno CS: ${eitherCs}%` }
+          : { lbl: `Portería a Cero: ${m.away.name}`, pct: awayCs, det: `λ rival ${p.lambdaHome} · Alguno CS: ${eitherCs}%` };
+      // Show whichever is strongest & clearest (either clean sheet or dominant team clean sheet)
+      const useEither = eitherCs >= 56 && bestTeam.pct < 48;
+      const finalPct = useEither ? eitherCs : bestTeam.pct;
+      pushRow({
+        uid: `${m.uid}::gm_cs_${useEither ? 'any' : 'team'}`,
+        marketType: 'cleansheet',
+        dir: 'under',
+        pick: useEither ? `Al menos 1 Portería a Cero (BTTS No)` : bestTeam.lbl,
+        projection: `🏠 ${m.home.name} CS ${homeCs}% · ✈️ ${m.away.name} CS ${awayCs}%`,
+        detail: bestTeam.det,
+        probPct: finalPct,
+        fairOdds: +(100 / Math.max(8, finalPct)).toFixed(2),
+      });
+    } else if (marketKey === 'points') {
+      const pt = stats.find((x) => x.key === 'points');
+      if (pt) {
+        pushRow({
+          uid: `${m.uid}::gm_points`,
+          marketType: 'points',
+          dir: pt.dir || 'over',
+          pick: pt.pickLabel,
+          projection: pt.projection,
+          detail: pt.detail || 'Puntos totales',
+          probPct: pt.probPct,
+          fairOdds: +(100 / Math.max(8, pt.probPct)).toFixed(2),
+        });
+      }
+    } else if (marketKey === 'shots') {
+      const sot = stats.find((x) => x.key === 'sot');
+      const sh = stats.find((x) => x.key === 'shots');
+      const pick = sot || sh;
+      if (pick) {
+        pushRow({
+          uid: `${m.uid}::gm_${pick.key}`,
+          marketType: pick.key,
+          dir: pick.dir || 'over',
+          pick: pick.pickLabel,
+          projection: pick.projection,
+          detail: sh && sot ? `${sh.pickLabel} (${sh.probPct}%)` : pick.detail || 'Tiros',
+          probPct: pick.probPct,
+          fairOdds: +(100 / Math.max(8, pick.probPct)).toFixed(2),
+        });
+      }
+    } else if (marketKey === 'rebounds') {
+      const rb = stats.find((x) => x.key === 'rebounds');
+      if (rb) {
+        pushRow({
+          uid: `${m.uid}::gm_reb`,
+          marketType: 'rebounds',
+          dir: rb.dir || 'over',
+          pick: rb.pickLabel,
+          projection: rb.projection,
+          detail: rb.detail || 'Rebotes totales',
+          probPct: rb.probPct,
+          fairOdds: +(100 / Math.max(8, rb.probPct)).toFixed(2),
+        });
+      }
+    } else if (marketKey === 'threes') {
+      const t3 = stats.find((x) => x.key === 'threes');
+      if (t3) {
+        pushRow({
+          uid: `${m.uid}::gm_3pm`,
+          marketType: 'threes',
+          dir: t3.dir || 'over',
+          pick: t3.pickLabel,
+          projection: t3.projection,
+          detail: t3.detail || 'Triples totales',
+          probPct: t3.probPct,
+          fairOdds: +(100 / Math.max(8, t3.probPct)).toFixed(2),
+        });
+      }
+    } else if (marketKey === 'assists') {
+      const as = stats.find((x) => x.key === 'assists' || x.key === 'passes');
+      if (as) {
+        pushRow({
+          uid: `${m.uid}::gm_ast`,
+          marketType: as.key,
+          dir: as.dir || 'over',
+          pick: as.pickLabel,
+          projection: as.projection,
+          detail: as.detail || 'Asistencias / Pases',
+          probPct: as.probPct,
+          fairOdds: +(100 / Math.max(8, as.probPct)).toFixed(2),
+        });
+      }
+    } else if (marketKey === 'combos' && m.sport === 'soccer' && a.poisson) {
+      const p = a.poisson;
+      const isHomeFav = a.favSide === 'home';
+      const dcPct = isHomeFav ? p.doubleChance1XPct : p.doubleChanceX2Pct;
+      const dcLbl = isHomeFav ? `1X (${m.home.name} o Empate)` : `X2 (${m.away.name} o Empate)`;
+      // Correlated combo probability (DC & +1.5 Goals — subtracting 0-0 & opponent win)
+      const comboPct = +Math.max(40, Math.min(89, (dcPct / 100) * (p.over15Pct / 100) * 100 + 3.2)).toFixed(1);
+      pushRow({
+        uid: `${m.uid}::gm_combo_dc15`,
+        marketType: 'combo',
+        dir: 'over',
+        pick: `${dcLbl} + ↑ 1.5 Goles`,
+        projection: `DC ${dcPct}% · ↑1.5 Goles ${p.over15Pct}%`,
+        detail: `Proy. ~${p.expectedTotal} goles · Combo correlacionado`,
+        probPct: comboPct,
+        fairOdds: +(100 / Math.max(8, comboPct)).toFixed(2),
+      });
+    }
+  }
+
+  rows.sort((a, b) => b.probPct - a.probPct || a.kickoffMs - b.kickoffMs);
+  return rows;
+}
+
+export async function scanGlobalPlayersAllSports(matches = [], { forceRefresh = false, onProgress = null } = {}) {
+  const now = Date.now();
+  if (!forceRefresh && (globalPlayerBoardCache.overs.length || globalPlayerBoardCache.unders.length) && now - globalPlayerBoardCache.ts < 6 * 60 * 1000) {
+    return globalPlayerBoardCache;
+  }
+
+  const eligible = (matches || []).filter(
+    (m) =>
+      m.state !== 'post' &&
+      ['nba', 'soccer', 'nfl', 'ncaab'].includes(m.sport) &&
+      m.leagueId !== 'nba-development' &&
+      m.leaguePath &&
+      m.leaguePath !== 'soccer/all' &&
+      (m.espnEventId || m.espnId)
+  );
+
+  const topSoc = new Set(['eng.1', 'esp.1', 'ita.1', 'ger.1', 'fra.1', 'uefa.champions', 'mex.1', 'eng.2', 'bel.1', 'aus.1', 'sco.1', 'por.1', 'ned.1']);
+  const sorter = (a, b) => {
+    const as = a.sport === 'soccer' && topSoc.has(a.leagueId) ? 1 : 0;
+    const bs = b.sport === 'soccer' && topSoc.has(b.leagueId) ? 1 : 0;
+    if (bs !== as) return bs - as;
+    return (a.kickoffMs || 0) - (b.kickoffMs || 0);
+  };
+
+  // Pull a balanced sample spanning Today through +6 days across NBA, Soccer, NFL & NCAAB!
+  const pool = [
+    ...eligible.filter((m) => m.sport === 'nba').sort(sorter).slice(0, 6),
+    ...eligible.filter((m) => m.sport === 'soccer').sort(sorter).slice(0, 7),
+    ...eligible.filter((m) => m.sport === 'nfl').sort(sorter).slice(0, 4),
+    ...eligible.filter((m) => m.sport === 'ncaab').sort(sorter).slice(0, 2),
+  ].slice(0, 18);
+
+  const overs = [];
+  const unders = [];
+  let done = 0;
+
+  const isVercelPublic =
+    location.protocol === 'https:' &&
+    location.hostname !== '127.0.0.1' &&
+    location.hostname !== 'localhost' &&
+    !location.hostname.endsWith('netlify.app');
+
+  for (let i = 0; i < pool.length; i += 3) {
+    const batch = pool.slice(i, i + 3);
+    await Promise.allSettled(
+      batch.map(async (m) => {
+        try {
+          const evId = m.espnEventId || m.espnId;
+          const sumUrl = `${ESPN_SITE_V38}/${m.leaguePath}/summary?event=${evId}`;
+          let res = await fetch(sumUrl).catch(() => null);
+          if ((!res || !res.ok) && isVercelPublic) {
+            res = await fetch(`/api/espn?url=${encodeURIComponent(sumUrl)}`).catch(() => null);
+          }
+          if (!res || !res.ok) return;
+          const summary = await res.json();
+          const pp = await analyzeMatchPlayerProps(m, summary, {
+            home: m.home?.injuries || [],
+            away: m.away?.injuries || [],
+          });
+          const players = pp.players || [];
+          // 1) Collect ALL Safe Player UNDERS (Bajo Volumen Real!)
+          const matchUnders = extractSafePlayerUndersFromMatch(players, m);
+          unders.push(...matchUnders);
+
+          // 2) Collect Strong Player OVERS
+          const cats = buildDrafteaPlayerCategories(players, m, {});
+          for (const cat of cats.categories || []) {
+            if (cat.key === 'unders' || cat.key === 'specials') continue;
+            for (const card of cat.cards || []) {
+              const bestOv = (card.options || []).find((o) => o.dir === 'over' && o.probPct >= 62);
+              if (!bestOv) continue;
+              const hr = card.hitRates || {};
+              const sampleN = hr.l10?.n ?? hr.l5?.n ?? 0;
+              if (sampleN > 0 && sampleN < 5) continue;
+              overs.push({
+                uid: `${m.uid}::ov::${bestOv.uid}`,
+                matchUid: m.uid,
+                sport: m.sport,
+                emoji: m.emoji,
+                leagueLabel: m.leagueLabel,
+                matchLabel: `${m.home.name} vs ${m.away.name}`,
+                dayOffset: m.dayOffset ?? 0,
+                timeLocal: m.timeLocal,
+                dateShort: m.dateShort || '',
+                playerId: String(card.playerId),
+                playerName: card.name,
+                pos: card.pos,
+                headshot: card.headshot,
+                teamName: card.teamName,
+                statKey: card.statKey,
+                catKey: cat.key,
+                statLabel: card.statLabel,
+                dir: 'over',
+                pickLabel: bestOv.pickText,
+                btnTop: bestOv.btnTop,
+                estOdds: bestOv.btnOdds,
+                probPct: bestOv.probPct,
+                avg: card.avg,
+                hitTxt: hr.l10 ? `${hr.l10.hits}/${hr.l10.n} (${hr.l10.pct}%)` : `Prom. ${card.avg}`,
+                reason: `🔥 Prom. ${card.avg} · ${card.hotTrend || 'Tendencia'}`,
+                dvp: card.dvp,
+                matchRef: m,
+              });
+            }
+          }
+        } catch {
+          // skip
+        } finally {
+          done++;
+          if (onProgress) onProgress(done, pool.length);
+        }
+      })
+    );
+  }
+
+  overs.sort((a, b) => b.probPct - a.probPct);
+  unders.sort((a, b) => (b.isLowProducer ? 1 : 0) - (a.isLowProducer ? 1 : 0) || b.probPct - a.probPct);
+  globalPlayerBoardCache = { ts: Date.now(), overs, unders };
+  return globalPlayerBoardCache;
+}
+
+export function filterGlobalPlayerRowsByMarket(board, marketKey, { dirFilter = 'all', allowedMatchUids = null, sportFilter = 'all', queryNorm = '' } = {}) {
+  const src =
+    marketKey === 'unders'
+      ? board.unders || []
+      : dirFilter === 'under'
+      ? board.unders || []
+      : dirFilter === 'over'
+      ? board.overs || []
+      : [...(board.overs || []), ...(board.unders || [])];
+
+  const matchesMarket = (r) => {
+    if (marketKey === 'unders') return true;
+    const sk = String(r.statKey || '').toLowerCase();
+    const ck = String(r.catKey || '').toLowerCase();
+    if (marketKey === 'points') return sk === 'pts' || ck === 'pts';
+    if (marketKey === 'shots') return sk === 'sh' || sk === 'st' || sk === 'sog' || ck === 'shots' || ck === 'sot';
+    if (marketKey === 'rebounds') return sk === 'reb' || ck === 'reb';
+    if (marketKey === 'threes') return sk === '3pm' || ck === '3pm';
+    if (marketKey === 'assists') return sk === 'ast' || sk === 'pass_yds' || ck === 'ast' || ck === 'passing';
+    if (marketKey === 'combos') return ['pra', 'pr', 'pa', 'ra'].includes(sk) || ck === 'combos';
+    return false;
+  };
+
+  const out = [];
+  const seenKey = new Set();
+  for (const r of src) {
+    if (!matchesMarket(r)) continue;
+    if (sportFilter !== 'all' && r.sport !== sportFilter) continue;
+    if (allowedMatchUids && !allowedMatchUids.has(r.matchUid)) continue;
+    if (queryNorm) {
+      const hay = normalizeSearchText(`${r.playerName} ${r.teamName} ${r.matchLabel} ${r.leagueLabel} ${r.statLabel}`);
+      if (!hay.includes(queryNorm)) continue;
+    }
+    const dedup = `${r.playerId}:${r.statKey}:${r.dir}`;
+    if (seenKey.has(dedup)) continue;
+    seenKey.add(dedup);
+    out.push(r);
+  }
+  out.sort((a, b) => b.probPct - a.probPct);
+  return out.slice(0, 60);
+}
+

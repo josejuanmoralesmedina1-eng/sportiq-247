@@ -16,7 +16,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css?v=39" />
+  <link rel="stylesheet" href="./styles.css?v=40" />
 </head>
 <body>
   <!-- TOP 24/7 LIVE HUD -->
@@ -248,6 +248,26 @@
           <button class="btn btn-primary btn-sm" id="btnToggleApexHub" type="button">🔥 Props y Rachas</button>
           <button class="btn btn-violet btn-sm" id="btnToggleRithmmSliders" type="button">🎛️ Ajustar Análisis</button>
           <button class="btn btn-emerald btn-sm" id="btnToggleMispricedEv" type="button">💎 Escáner (+EV)</button>
+        </div>
+      </div>
+
+      <!-- V38: EXPLORADOR GLOBAL POR MERCADO (HOY -> +6 DÍAS) + JUGADORES MENOS SEGUROS -->
+      <div class="v38-global-market-bar" id="globalMarketBar">
+        <span class="v38-gm-lbl">🌍 Mercado Global (0–6d):</span>
+        <div class="filter-group v38-gm-pills" id="globalMarketPills">
+          <button class="pill active" data-gmarket="all" type="button">🌐 Partidos</button>
+          <button class="pill v38-pill-under" data-gmarket="unders" type="button" title="Jugadores activos que NO producen esa estadística (Menos de tiros al arco, triples, rebotes, asistencias, puntos)">🛡️ Jugadores MENOS</button>
+          <button class="pill" data-gmarket="corners" type="button">🚩 Córners</button>
+          <button class="pill" data-gmarket="cards" type="button">🟨 Tarjetas</button>
+          <button class="pill" data-gmarket="goals" type="button">⚽ +1.5 / Goles</button>
+          <button class="pill" data-gmarket="btts" type="button">🤝 Ambos Anotan</button>
+          <button class="pill" data-gmarket="cleansheet" type="button">🧤 Portería a Cero</button>
+          <button class="pill" data-gmarket="points" type="button">🏀 Puntos</button>
+          <button class="pill" data-gmarket="shots" type="button">🏹 Tiros / Al Arco</button>
+          <button class="pill" data-gmarket="rebounds" type="button">💪 Rebotes</button>
+          <button class="pill" data-gmarket="threes" type="button">🌀 Triples</button>
+          <button class="pill" data-gmarket="assists" type="button">🤝 Asistencias</button>
+          <button class="pill" data-gmarket="combos" type="button">🔥 Combos</button>
         </div>
       </div>
 
@@ -1348,6 +1368,6 @@
   <!-- TOAST NOTIFICATION -->
   <div class="toast" id="toast"></div>
 
-  <script type="module" src="./js/app.js?v=42"></script>
+  <script type="module" src="./js/app.js?v=43"></script>
 </body>
 </html>
