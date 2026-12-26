@@ -6576,9 +6576,18 @@ function bindEvents() {
           </div>
         `;
       };
-      ['midSport', 'midLineA', 'midOddsA', 'midLineB', 'midOddsB', 'midStake'].forEach((id) => {
+      ['midLineA', 'midOddsA', 'midLineB', 'midOddsB', 'midStake'].forEach((id) => {
         document.getElementById(id)?.addEventListener('input', runMiddleCalc);
         document.getElementById(id)?.addEventListener('change', runMiddleCalc);
+      });
+      document.getElementById('midSport')?.addEventListener('change', (e) => {
+        const presets = { nfl: [44.5, 47.5], soccer: [1.5, 2.5], nba: [221.5, 225.5], nhl: [5.5, 6.5] };
+        const [la, lb] = presets[e.target.value] || [44.5, 47.5];
+        const inpA = document.getElementById('midLineA');
+        const inpB = document.getElementById('midLineB');
+        if (inpA) inpA.value = String(la);
+        if (inpB) inpB.value = String(lb);
+        runMiddleCalc();
       });
       runMiddleCalc();
     }

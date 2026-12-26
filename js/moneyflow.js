@@ -83,32 +83,43 @@ function pickPrimaryMoneylineMarket(ev) {
   return exactTitle || sorted[0];
 }
 
-function matchEventToSportIQ(title, outcomes, allMatches) {
+function matchEventToSportIQ(title, outcomes, allMatches, sportCode = 'other') {
   if (!allMatches || !allMatches.length) return null;
-  const tokens = normalizeSearchText(`${title} ${(outcomes || []).join(' ')}`)
-    .split(/\s+/)
-    .filter((w) => w.length >= 4 && !['more', 'over', 'under', 'spread', 'total', 'will', 'game', 'match', 'club', 'city', 'state', 'united', 'real', 'athletic'].includes(w));
-  if (!tokens.length) return null;
+  const STOP = new Set([
+    'more', 'over', 'under', 'spread', 'total', 'will', 'game', 'match', 'club', 'city', 'state',
+    'united', 'real', 'athletic', 'sport', 'team', 'south', 'north', 'east', 'west', 'central',
+    'saint', 'santa', 'san', 'new', 'los', 'las', 'the', 'and', 'for', 'win', 'wins', 'women', 'mens',
+  ]);
+  const fullNorm = normalizeSearchText(`${title} ${(outcomes || []).join(' ')}`);
+  const tokens = fullNorm.split(/\s+/).filter((w) => w.length >= 4 && !STOP.has(w));
+  if (tokens.length < 2) return null;
+
+  const teamHits = (teamObj) => {
+    const tName = normalizeSearchText(teamObj?.name || '');
+    const tFull = normalizeSearchText(teamObj?.fullName || '');
+    if (tName.length >= 4 && !STOP.has(tName) && fullNorm.includes(tName)) return 2;
+    const parts = `${tName} ${tFull}`.split(/\s+/).filter((w) => w.length >= 4 && !STOP.has(w));
+    const uniqueParts = Array.from(new Set(parts));
+    const matched = uniqueParts.filter((p) => tokens.includes(p));
+    return matched.length >= 2 ? 2 : matched.length === 1 && uniqueParts.length === 1 ? 1 : 0;
+  };
 
   let best = null;
   let bestScore = 0;
   for (const m of allMatches) {
     if (m.state === 'post') continue;
-    const hNorm = normalizeSearchText(`${m.home.name} ${m.home.fullName || ''}`);
-    const aNorm = normalizeSearchText(`${m.away.name} ${m.away.fullName || ''}`);
-    let hHit = false;
-    let aHit = false;
-    for (const tk of tokens) {
-      if (hNorm.includes(tk)) hHit = true;
-      if (aNorm.includes(tk)) aHit = true;
-    }
-    const sc = (hHit ? 1 : 0) + (aHit ? 1 : 0);
-    if (sc === 2 && sc > bestScore) {
-      bestScore = sc;
-      best = m;
+    if (sportCode !== 'other' && m.sport !== sportCode) continue;
+    const hSc = teamHits(m.home);
+    const aSc = teamHits(m.away);
+    if (hSc > 0 && aSc > 0) {
+      const sc = hSc + aSc;
+      if (sc > bestScore) {
+        bestScore = sc;
+        best = m;
+      }
     }
   }
-  return best;
+  return bestScore >= 3 ? best : null;
 }
 
 export function formatUsdCompact(n) {
@@ -286,7 +297,7 @@ export async function loadRealMoneyFlowBoard(allMatches = [], { minStrongGainUsd
     const isSeriousBet = impliedOdds >= 1.15 && impliedOdds <= 3.3 && (vol >= 10000 || vol24 >= 2500);
     if (seriousOnly && !isSeriousBet) continue;
     const sportMeta = detectSportFromEvent(ev);
-    const matched = matchEventToSportIQ(ev.title, outcomes, allMatches);
+    const matched = matchEventToSportIQ(ev.title, outcomes, allMatches, sportMeta.code);
 
     // Also inspect sub-markets (Spreads / Totals) with real volume!
     const hotSubMarkets = (ev.markets || [])
