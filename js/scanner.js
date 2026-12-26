@@ -665,7 +665,12 @@ export function parseTicketText(rawText) {
         const rawTeam = cleanTeamCrestNoise(spreadPickLine.replace(/[+-]\d{1,2}(?:[.,]5)?.*$/, '').trim());
         pickTarget = expandAbbrevCode(rawTeam) || rawTeam;
       } else {
-        const cleanedHdr = cleanTeamCrestNoise(cleanBadgeNoise(cleanNoiseTokens(hdrLine)));
+        // V35.1: Isolate the picked team BEFORE any "· TeamA vs TeamB" matchup suffix so underdog picks never flip to home!
+        const hdrBeforeSep = hdrLine.split(/\s*[·•|—]\s*/)[0] || hdrLine;
+        const hdrPickOnly = /\b(?:vs\.?|@)\b/i.test(hdrBeforeSep)
+          ? hdrBeforeSep.split(/\b(?:vs\.?|@)\b/i)[0]
+          : hdrBeforeSep;
+        const cleanedHdr = cleanTeamCrestNoise(cleanBadgeNoise(cleanNoiseTokens(hdrPickOnly)));
         if (cleanedHdr && cleanedHdr.length >= 3 && !/^(?:pa|90|si|no|empate|total|goles|spread|puntos|puntos\s+totales|handicap)$/i.test(cleanedHdr)) {
           const prefix = cleanedHdr.replace(/\.+$/, '').trim();
           const fullFromStack = teamCandidateLines.find((tl) => {

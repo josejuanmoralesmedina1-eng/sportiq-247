@@ -483,8 +483,8 @@ export function calculateAltLineProbability({ sport = 'nba', marketType = 'total
   const underPct = +(probUnder * 100).toFixed(1);
   const fairOver = +(100 / Math.max(2, overPct)).toFixed(2);
   const fairUnder = +(100 / Math.max(2, underPct)).toFixed(2);
-  const evOver = odds >= 1.02 ? computeEVandKelly(probOver, odds, 100) : null;
-  const evUnder = odds >= 1.02 ? computeEVandKelly(probUnder, odds, 100) : null;
+  const evOver = odds >= 1.02 ? computeEVandKelly(overPct, odds, 100) : null;
+  const evUnder = odds >= 1.02 ? computeEVandKelly(underPct, odds, 100) : null;
 
   return {
     overPct,

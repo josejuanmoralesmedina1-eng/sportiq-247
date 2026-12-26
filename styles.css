@@ -6008,12 +6008,12 @@ body {
 /* V24 OMNI-WORLD: FLOATING CONTACT BUBBLES, MESSAGES VIEW & LAPTOP POLISH   */
 /* ========================================================================= */
 
-/* Floating Contact Bubbles Dock (Sleek compact pill at bottom-right corner — 0 overlap with cards or Mis Tickets!) */
+/* Floating Contact Bubbles Dock (Sleek compact pill at bottom-left corner — 0 overlap with Ticket Sidebar or Money Flow!) */
 .contact-bubbles-dock {
   position: fixed;
-  right: 16px;
-  left: auto;
-  bottom: 8px;
+  left: 16px;
+  right: auto;
+  bottom: 12px;
   z-index: 66;
   display: flex;
   flex-direction: row;
@@ -6025,6 +6025,23 @@ body {
   box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45);
   opacity: 0.9;
   transition: opacity 0.18s ease;
+}
+
+/* V35.1: Modo Monitor 24/7 (full-width live wallboard fallback when fullscreen API is restricted) */
+body.monitor-247-mode .topbar-inner,
+body.monitor-247-mode .main-layout,
+body.monitor-247-mode .kpi-strip,
+body.monitor-247-mode .filters-bar {
+  max-width: 100% !important;
+}
+body.monitor-247-mode .brand-sub,
+body.monitor-247-mode .legal-footer-bar {
+  display: none !important;
+}
+#btnFullscreen.active {
+  background: rgba(16, 185, 129, 0.22);
+  border-color: rgba(16, 185, 129, 0.65);
+  color: #6ee7b7;
 }
 .contact-bubbles-dock:hover {
   opacity: 1;

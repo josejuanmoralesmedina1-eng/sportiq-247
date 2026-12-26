@@ -394,8 +394,12 @@ function scoreTeamInjuryImpact(injuries, leaderNames = [], sport = 'nba') {
     if (isOut) outCount++;
 
     const normName = normalizeSearchText(inj.name);
+    const detailTxt = `${inj.detail || ''} ${inj.shortComment || ''}`;
+    const isBackupNote = /\b(backup|reserve|third-string|second-string|practice squad|suplente|emergenc)\b/i.test(detailTxt);
     const isTeamLeader = leaderNames.some((ln) => ln && (normName.includes(ln) || ln.includes(normName)));
-    const isStarComment = /\b(all-star|mvp|leading scorer|starting|starter|captain|goalkeeper|quarterback|ace)\b/i.test(inj.detail || '');
+    const isStarComment =
+      !isBackupNote &&
+      /\b(all-star|mvp|pro bowl|franchise|leading scorer|starting qb|starting quarterback|starting goalkeeper|starting pitcher|captain|ace)\b/i.test(detailTxt);
     const isKeyPos = keyPositions.has(String(inj.pos || '').toUpperCase());
 
     let w = 0.75; // bench player baseline

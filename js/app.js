@@ -668,8 +668,10 @@ function renderSportDropdownMenu() {
           ...l,
           count: spMatches.filter((m) => m.leagueId === l.id).length,
         }))
-        .filter((l) => l.count > 0 || (spMatches.length === 0 && LEAGUES.some((base) => base.id === l.id && base.priority <= 1)))
+        .filter((l) => l.count > 0)
         .sort((a, b) => b.count - a.count);
+
+      if (!leagueCounts.length) return '';
 
       return `
         <div class="dd-sport-col">
@@ -683,7 +685,7 @@ function renderSportDropdownMenu() {
                 (l) => `
               <button class="dd-league-btn ${state.leagueId === l.id ? 'active' : ''}" type="button" data-dd-league="${l.id}" data-dd-parent="${sp}">
                 <span>${escapeHtml(l.label)}</span>
-                <span class="dd-count" style="${l.count === 0 ? 'opacity:.35' : ''}">${l.count}</span>
+                <span class="dd-count">${l.count}</span>
               </button>`
               )
               .join('')}
@@ -691,6 +693,7 @@ function renderSportDropdownMenu() {
         </div>
       `;
     })
+    .filter(Boolean)
     .join('');
 
   el.sportDropdownGrid.innerHTML = html;
@@ -3160,16 +3163,23 @@ async function openDeepModal(m, activeTab = 'overview') {
       ? ` <span style="color:#94a3b8">(Base tarjeta: ${analysis.probPct}% · ajustado con bajas/H2H)</span>`
       : '';
 
+  const liveFairOdds = liveNow ? +Math.max(1.01, 100 / Math.max(4, headerProbDisplay)).toFixed(2) : null;
+  const headerOddsBadge = liveNow
+    ? `Justa en vivo ~${liveFairOdds.toFixed(2)}x`
+    : `~${analysis.estOdds.toFixed(2)}x`;
+  const evStatsHtml = liveNow
+    ? `· Cuota pre-partido: <strong style="color:#94a3b8">~${analysis.estOdds.toFixed(2)}x</strong>`
+    : `· 🏆 Sim 10k PA: <strong style="color:#34d399">${s10.favPaPct}%</strong> · EV: <strong style="color:${rv.refinedEV.isPositiveEV ? '#34d399' : '#cbd5e1'}">${rv.refinedEV.evPct >= 0 ? '+' : ''}${rv.refinedEV.evPct}%</strong>`;
+
   el.modalBody.innerHTML = `
     <div class="deep-card full" style="border-color:${headerTier.border};background:${headerTier.bg}">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px">
         <div>
           <div style="font-size:11.5px;font-weight:800;color:${headerTier.color}">⚡ VEREDICTO SPORTIQ · ${liveNow ? `EN VIVO · ${headerTier.label}` : headerTier.label}</div>
-          <div style="font-size:20px;font-weight:900;margin-top:2px">${escapeHtml(headerRecDisplay)} (~${analysis.estOdds.toFixed(2)}x)</div>
+          <div style="font-size:20px;font-weight:900;margin-top:2px">${escapeHtml(headerRecDisplay)} (${headerOddsBadge})</div>
           <div style="font-size:12.5px;color:#cbd5e1;margin-top:4px">
             Probabilidad: <strong>${headerProbDisplay}%</strong>${preDiffNote}${!liveNow && rv.refinedProbLow && rv.refinedProbHigh ? ` <span style="color:#94a3b8">(rango ${rv.refinedProbLow}%–${rv.refinedProbHigh}%)</span>` : ''}
-            · 🏆 Sim 10k PA: <strong style="color:#34d399">${s10.favPaPct}%</strong>
-            · EV: <strong style="color:${rv.refinedEV.isPositiveEV ? '#34d399' : '#cbd5e1'}">${rv.refinedEV.evPct >= 0 ? '+' : ''}${rv.refinedEV.evPct}%</strong>
+            ${evStatsHtml}
             ${deep.predictor?.homePct ? ` · ESPN: <strong>${m.home.name} ${deep.predictor.homePct}% / ${m.away.name} ${deep.predictor.awayPct}%</strong>` : ''}
           </div>
           ${
@@ -6225,10 +6235,27 @@ function bindEvents() {
   });
   updateCustomBuilderUI();
 
-  document.getElementById('btnFullscreen').addEventListener('click', () => {
-    if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
-    else document.exitFullscreen?.();
-  });
+  const btnFs = document.getElementById('btnFullscreen');
+  if (btnFs) {
+    btnFs.setAttribute('aria-pressed', 'false');
+    btnFs.addEventListener('click', () => {
+      const isOn = document.body.classList.toggle('monitor-247-mode');
+      btnFs.classList.toggle('active', isOn);
+      btnFs.setAttribute('aria-pressed', isOn ? 'true' : 'false');
+      if (isOn) {
+        try {
+          const p = document.documentElement.requestFullscreen?.();
+          if (p && typeof p.catch === 'function') p.catch(() => {});
+        } catch { /* fallback CSS monitor mode active */ }
+        showToast('📺 Modo Monitor 24/7 activado (pantalla amplia en vivo)');
+      } else {
+        try {
+          if (document.fullscreenElement) document.exitFullscreen?.().catch?.(() => {});
+        } catch { /* ignore */ }
+        showToast('📺 Modo Monitor 24/7 desactivado');
+      }
+    });
+  }
 
   // Parlay events
   el.stakeInput.addEventListener('input', (e) => {
