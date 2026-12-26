@@ -57,18 +57,67 @@ const LEAGUE_CARD_PROFILE = {
   'esp.1': 1.16,
   'arg.1': 1.22,
   'bra.1': 1.16,
+  'col.1': 1.20,
+  'chi.1': 1.18,
   'ita.1': 1.10,
   'por.1': 1.15,
+  'tur.1': 1.17,
+  'bel.1': 1.06,
+  'aus.1': 1.04,
+  'sco.1': 1.02,
   'uefa.champions': 1.06,
   'uefa.europa': 1.08,
   'uefa.europa.conf': 1.08,
   'eng.1': 0.98,
   'eng.2': 1.00,
+  'eng.3': 0.96,
+  'eng.4': 0.95,
   'ger.1': 0.96,
   'fra.1': 0.98,
   'ned.1': 0.82, // Eredivisie historically lower card counts
   'usa.1': 0.88, // MLS moderate-low cards
+  'sau.1': 0.92,
 };
+
+// V37: Team-differentiated soccer intensity helper (eliminates flat 72.7%-73.9% cards & identical corners in main table!)
+function computeSoccerMatchTempoModifiers(match, poisson, probPct, omnisport) {
+  const hSt = match.home?.standing || {};
+  const aSt = match.away?.standing || {};
+  const hPF = Number(hSt.avgPF || 1.35);
+  const aPF = Number(aSt.avgPF || 1.2);
+  const hPA = Number(hSt.avgPA || 1.25);
+  const aPA = Number(aSt.avgPA || 1.35);
+  const rankH = Number(hSt.rank || 10);
+  const rankA = Number(aSt.rank || 10);
+  const rankGap = Math.abs(rankH - rankA);
+  const isParity = probPct < 60;
+  const isRelegationBattle = rankH >= 14 && rankA >= 14;
+  const isTopClash = rankH <= 5 && rankA <= 5;
+  const isDerby = Boolean(omnisport?.isDerby);
+
+  // Corner modifier: high attacking volume & big home favorites attacking low blocks generate more corners
+  const attackTempo = ((hPF + aPF) - 2.55) * 0.85;
+  const siegeBoost = probPct >= 72 ? 0.65 : probPct >= 62 ? 0.25 : -0.15;
+  const defOpenness = ((hPA + aPA) - 2.6) * 0.45;
+  const cornerAdj = Math.max(-1.8, Math.min(2.4, attackTempo + siegeBoost + defOpenness));
+
+  // Card modifier: tight parity, relegation battles, top clashes & derbies produce significantly more yellows;
+  // heavy lopsided blowouts in clean leagues produce far fewer cards!
+  let cardAdj = 0;
+  if (isDerby) cardAdj += 0.95;
+  if (isRelegationBattle) cardAdj += 0.55;
+  else if (isTopClash) cardAdj += 0.45;
+  if (isParity) cardAdj += 0.38;
+  else if (probPct >= 76) cardAdj -= 0.55;
+  else if (probPct >= 68) cardAdj -= 0.25;
+  if (rankGap <= 3) cardAdj += 0.22;
+  else if (rankGap >= 11) cardAdj -= 0.30;
+  // Defensive grind (low expected goals + tight odds) increases tactical fouls
+  if ((poisson?.expectedTotal || 2.5) <= 2.25 && isParity) cardAdj += 0.30;
+  cardAdj = Math.max(-1.15, Math.min(1.65, cardAdj));
+
+  return { cornerAdj: +cornerAdj.toFixed(2), cardAdj: +cardAdj.toFixed(2), isRelegationBattle, isTopClash };
+}
 
 let hasLocalProxy = false;
 
@@ -996,15 +1045,18 @@ function computeSmartTotalsAndProps(match, probPct, poisson, tennisMarkov, injHo
       smartTotal = { key: 'goals', dir: 'over', line: 1.5, probPct: poisson.over15Pct, label: '↑ 1.5 Goles' };
     }
 
-    // Selective corners & cards gating (audited: corners hit 89.7%, cards 79.3% — avoid ultra-low leagues!)
-    const cornerProb = Math.min(91, Math.round(74 + Math.min(15, poisson.expectedTotal * 5.2)));
-    if (cornerProb >= 80) {
+    // Selective corners & cards gating differentiated per team profile (no flat 73.9% copies!)
+    const tMod = computeSoccerMatchTempoModifiers(match, poisson, probPct, null);
+    const estCornQuick = 9.2 + (poisson.expectedTotal - 2.4) * 1.1 + tMod.cornerAdj;
+    const cornerProb = Math.max(54, Math.min(91, Math.round(62 + (estCornQuick - 7.5) * 8.2)));
+    if (cornerProb >= 78) {
       smartProps.corners = { dir: 'over', line: 7.5, probPct: cornerProb, label: '↑ 7.5 Córners' };
     }
 
-    const cardMult = LEAGUE_CARD_PROFILE[leagueId] ?? 1.0;
-    const cardProb = Math.min(89, Math.round(78 * cardMult + (probPct < 65 ? 3 : 0)));
-    if (cardProb >= 78) {
+    const cardMult = LEAGUE_CARD_PROFILE[leagueId] ?? 0.98;
+    const estCardQuick = Math.max(2.3, 4.05 * cardMult + tMod.cardAdj);
+    const cardProb = Math.max(52, Math.min(89, Math.round(56 + (estCardQuick - 2.5) * 13.5)));
+    if (cardProb >= 75) {
       smartProps.cards = { dir: 'over', line: 2.5, probPct: cardProb, label: '↑ 2.5 Tarjetas' };
     }
   } else if (sport === 'tennis' && tennisMarkov) {
@@ -1859,8 +1911,9 @@ export function buildTeamStatMarkets(match) {
       sealable: true,
     });
 
-    // Corners (Real Per-Team ESPN Corners + Exact Negative Binomial!)
-    const priorCorn = 9.4 + (expG - 2.4) * 1.15;
+    // Corners (Real Per-Team ESPN Corners + Match-Differentiated Tempo Prior + Exact Negative Binomial!)
+    const tModCard = computeSoccerMatchTempoModifiers(match, poisson, analysis.probPct, omnisport);
+    const priorCorn = Math.max(6.8, Math.min(13.2, 9.2 + (expG - 2.4) * 1.15 + tModCard.cornerAdj));
     const blCorn = blendRealTeamSum(hR?.cornersPG, aR?.cornersPG, priorCorn, 17, 5);
     const expCorn = blCorn.val;
     const cornLine = smartProps?.corners?.line ?? Math.max(6.5, Math.floor(expCorn - 2.0) + 0.5);
@@ -1875,17 +1928,24 @@ export function buildTeamStatMarkets(match) {
       pickLabel: `↑ ${cornLine} Córners`,
       projection: curCorn !== null ? `VIVO: ${curCorn} córners (${liveIntel.cornH}-${liveIntel.cornA})` : `Est. ~${expCorn} córners${blCorn.isReal ? ` (${blCorn.breakdown})` : ''}`,
       probPct: pCorn,
-      detail: blCorn.isReal ? '📡 Stats reales · NegBinom' : 'Volumen ofensivo · NegBinom',
+      detail: blCorn.isReal ? '📡 Stats reales · NegBinom' : 'Ritmo equipo/liga · NegBinom',
       sealable: false,
     });
 
-    // Cards (Real Team Yellows + Exact Overdispersed Negative Binomial!)
-    const cardMult = (LEAGUE_CARD_PROFILE[leagueId] ?? 1.0) * (omnisport?.isDerby ? 1.22 : 1.0);
-    const priorCards = 4.15 * cardMult;
+    // Cards (Real Team Yellows + Context-Differentiated Intensity + Exact Overdispersed Negative Binomial!)
+    const cardMult = LEAGUE_CARD_PROFILE[leagueId] ?? 0.98;
+    const priorCards = Math.max(2.3, Math.min(6.6, 4.05 * cardMult + tModCard.cardAdj));
     const blCards = blendRealTeamSum(hR?.yellowsPG, aR?.yellowsPG, priorCards, 8.5, 1.8);
     const expCards = blCards.val;
     const cardLine = smartProps?.cards?.line ?? 2.5;
     const pCards = negBinomOverProb(expCards, cardLine, 0.095);
+    const cardCtxTag = omnisport?.isDerby
+      ? ' (🔥 Clásico)'
+      : tModCard.isRelegationBattle
+      ? ' (🆘 Descenso)'
+      : tModCard.isTopClash
+      ? ' (🏆 Choque Top)'
+      : '';
     rows.push({
       key: 'cards',
       icon: '🟨',
@@ -1893,9 +1953,9 @@ export function buildTeamStatMarkets(match) {
       dir: 'over',
       line: cardLine,
       pickLabel: `↑ ${cardLine} Tarjetas`,
-      projection: `Est. ~${expCards} tarjetas${omnisport?.isDerby ? ' (🔥 Clásico)' : ''}`,
+      projection: `Est. ~${expCards} tarjetas${cardCtxTag}`,
       probPct: pCards,
-      detail: blCards.isReal ? '📡 Disciplina real · NegBinom' : 'Disciplina liga · NegBinom',
+      detail: blCards.isReal ? '📡 Disciplina real · NegBinom' : 'Contexto/liga · NegBinom',
       sealable: false,
     });
 

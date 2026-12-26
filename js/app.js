@@ -75,6 +75,20 @@ const runLocalPrivateLabsIfAvailable = (matches) => {
     .catch(() => {});
 };
 import { getSavedOddsApiKey, syncPinnacleMultiBookConsensus } from './oddsapi.js';
+import {
+  lookupMatch3YearIntel,
+  buildMatchTimelineHtml,
+  buildBenchedStarterAlertHtml,
+  buildExactScoresAndPeriodSplitsHtml,
+  buildPeriodCheatSheet,
+  buildHardMathAndH2HPanelHtml,
+  mountMultiMarketDroppingOdds,
+  buildContrarianClashes,
+  calculateMiddleAndKeyNumbers,
+  buildPersonalBankrollDiagnosisHtml,
+  buildKellyAndMarketRoiHtml,
+  backtestSlidersOn3YearSample,
+} from './v37_intel.js';
 import { fetchTacticalMatchIntel, renderTacticalMatchupPanel } from './tactical_sim.js';
 import { runFiveMinuteLineupSweep } from './lineups.js';
 import {
@@ -1715,6 +1729,7 @@ function renderHistoryView() {
         <h4>🌍 ROI Real por Liga Exacta (Dónde Gana y Dónde Pierde)</h4>
         <div class="mt-table-scroll">${lgHtml}</div>
       </div>
+      ${buildKellyAndMarketRoiHtml(roiDeep, history.getSportScoreboards(onlyRec, dayFilter))}
     `;
   }
 
@@ -3297,6 +3312,10 @@ async function openDeepModal(m, activeTab = 'overview') {
   const isAwayFav = favTeamsNow.some((f) => f.toLowerCase() === m.away.name.toLowerCase());
   const pitchHtml = m.sport === 'soccer' ? renderSoccerPitchFormationSvg(m, deep.rawSummary || null) : '';
   const goalMinHtml = m.sport === 'soccer' ? renderGoalMinutesChartHtml(m) : '';
+  const benchedStarterHtml = buildBenchedStarterAlertHtml(m, deep);
+  const timelineHtml = buildMatchTimelineHtml(m, deep.rawSummary || null);
+  const exactAndSplitsHtml = buildExactScoresAndPeriodSplitsHtml(m, deep);
+  const hardMathInitHtml = buildHardMathAndH2HPanelHtml(m, deep, null);
 
   const tabEasyFlow = `
     <div class="easy-detail-flow">
@@ -3304,10 +3323,14 @@ async function openDeepModal(m, activeTab = 'overview') {
       <!-- PASO 1: TODA LA INFO CLAVE (FAVORITO, RESUMEN, DROPPING ODDS, CLIMA/LLUVIA, BAJAS, CANCHA, WHAT-IF) -->
       <div class="deep-card full">
         <div class="easy-section-head">🌤️ 1. Información Clave del Partido</div>
+        ${benchedStarterHtml}
         ${editorialTxt ? `<div class="editorial-preview-box">📝 ${escapeHtml(editorialTxt)}</div>` : ''}
+        ${timelineHtml}
         <div id="modalDroppingOddsMount" style="margin-bottom:10px">${renderDroppingOddsSvg(m.droppingOdds?.points || [], analysis.favName)}</div>
         ${pitchHtml}
         ${goalMinHtml}
+        ${exactAndSplitsHtml}
+        <div id="modalHardMathH2HMount">${hardMathInitHtml}</div>
         <div class="easy-info-grid">
           <div class="easy-info-box">
             <strong class="eib-title">🏆 Favorito &amp; Probabilidad Real</strong>
@@ -4130,14 +4153,31 @@ async function openDeepModal(m, activeTab = 'overview') {
   bindFavBtn('btnFavHomeTeam', m.home.name);
   bindFavBtn('btnFavAwayTeam', m.away.name);
 
-  // Enrich Dropping Odds sparkline with 24/7 Supabase snapshots on Vercel
+  // V37: Mount interactive Multi-Market Dropping Odds (ML / O-U / Spread + Injury cross-link)
+  const initDropMount = document.getElementById('modalDroppingOddsMount');
+  if (initDropMount) {
+    mountMultiMarketDroppingOdds(initDropMount, m, m.droppingOdds?.points || [], deep.injuries);
+  }
+  // V37: Lazy-load 3-Year Historical H2H + SOS + Luck (2024-2026 read-only index) without blocking modal open!
+  const hmMount = document.getElementById('modalHardMathH2HMount');
+  if (hmMount) {
+    lookupMatch3YearIntel(m)
+      .then((intel3y) => {
+        if (intel3y && hmMount.isConnected) {
+          hmMount.innerHTML = buildHardMathAndH2HPanelHtml(m, deep, intel3y);
+        }
+      })
+      .catch(() => {});
+  }
+
+  // Enrich Dropping Odds sparkline with 24/7 Supabase snapshots on Vercel (ML + O/U + Spread)
   if (location.protocol === 'https:' && location.hostname !== '127.0.0.1' && location.hostname !== 'localhost') {
     fetch(`/api/odds?mode=history&uid=${encodeURIComponent(m.uid)}`)
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
         if (d?.ok && Array.isArray(d.points) && d.points.length >= 2) {
           const mount = document.getElementById('modalDroppingOddsMount');
-          if (mount) mount.innerHTML = renderDroppingOddsSvg(d.points, analysis.favName);
+          if (mount && mount.isConnected) mountMultiMarketDroppingOdds(mount, m, d.points, deep.injuries);
         }
       })
       .catch(() => {});
@@ -5402,13 +5442,41 @@ function renderMoneyView() {
       </div>`
     : `<div class="empty-state"><p>No hay mercados deportivos con ese filtro ahora mismo.</p></div>`;
 
+  const contrarianClashes = buildContrarianClashes(state.matches, d);
+  const contrarianHtml = contrarianClashes.length
+    ? `<div class="money-section-card v37-contrarian-card">
+         <h3>⚔️ Choques del Día: SportIQ IA vs Dinero Público (Motor Contrarian · Top ${contrarianClashes.length})</h3>
+         <div class="v37-contrarian-grid">
+           ${contrarianClashes
+             .map(
+               (c) => `
+               <div class="v37-clash-item ${c.isFullOpposite ? 'opposite' : ''}">
+                 <div class="v37-ci-top">
+                   <strong>${c.emoji} ${escapeHtml(c.title)}</strong>
+                   <span class="mt-prob-badge ${c.isFullOpposite ? 'p-low' : 'p-warn'}">Brecha ${c.gapPct}%</span>
+                 </div>
+                 <div class="v37-ci-row">💵 Público: <strong>${escapeHtml(c.publicPick)}</strong></div>
+                 <div class="v37-ci-row">🧠 Modelo: <strong style="color:#34d399">${escapeHtml(c.iaPick)}</strong></div>
+                 <div style="display:flex;justify-content:space-between;align-items:center;margin-top:5px">
+                   <small style="color:#94a3b8">${escapeHtml(c.league)} · ${escapeHtml(c.source)}</small>
+                   <button type="button" class="mt-add-btn" data-open-clash="${escapeHtml(c.uid)}">🔍 Auditar</button>
+                 </div>
+               </div>`
+             )
+             .join('')}
+         </div>
+       </div>`
+    : '';
+
   el.moneyContent.innerHTML = `
     <div class="money-kpi-grid">
       <div class="money-kpi"><span>Total Dinero Apostado (Top ${d.items.length})</span><strong style="color:#34d399">${formatUsdCompact(d.totalVolumeAllUsd)}</strong><small>USD reales en mercado abierto</small></div>
       <div class="money-kpi"><span>Dinero Movido Últimas 24h</span><strong style="color:#7dd3fc">${formatUsdCompact(d.totalVol24hAllUsd)}</strong><small>Flujo activo reciente</small></div>
       <div class="money-kpi"><span>Usuarios c/ Ganancia Fuerte (Top ${whaleRows.length})</span><strong style="color:#fbbf24">${whaleRows.reduce((s, r) => s + (r.whales?.strongGainUsersTotal || 0), 0)}</strong><small>Solo posiciones ≥ ${formatUsdCompact(minG)} ganancia</small></div>
-      <div class="money-kpi"><span>Partidos Cruzados c/ SportIQ IA</span><strong style="color:#c4b5fd">${d.items.filter((x) => x.aiAlignment).length}</strong><small>Comparados contra nuestro motor</small></div>
+      <div class="money-kpi"><span>Choques IA vs Público</span><strong style="color:#c4b5fd">${contrarianClashes.length}</strong><small>Brecha ≥ 11% contra el mercado</small></div>
     </div>
+
+    ${contrarianHtml}
 
     <div class="money-section-card">
       <h3>🦈 1. Grandes Sumas de Dinero &amp; Usuarios con Ganancias Fuertes (≥ ${formatUsdCompact(minG)} USD)</h3>
@@ -5420,6 +5488,13 @@ function renderMoneyView() {
       ${allTableHtml}
     </div>
   `;
+
+  el.moneyContent.querySelectorAll('[data-open-clash]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const mObj = state.matches.find((x) => x.uid === btn.dataset.openClash);
+      if (mObj) openDeepModal(mObj);
+    });
+  });
 
   el.moneyContent.querySelectorAll('[data-audit-whale]').forEach((btn) => {
     btn.addEventListener('click', async () => {
@@ -6052,6 +6127,7 @@ function bindEvents() {
     { key: 'context', inp: 'slContext', lbl: 'slValContext' },
     { key: 'tenthBrake', inp: 'slTenth', lbl: 'slValTenth' },
   ];
+  let activeSliderSport = 'all';
   const syncSlidersUI = (vals) => {
     for (const s of slIds) {
       const iEl = document.getElementById(s.inp);
@@ -6060,7 +6136,18 @@ function bindEvents() {
       if (lEl) lEl.textContent = `${vals[s.key]}%`;
     }
   };
-  syncSlidersUI(getUserModelSliders());
+  syncSlidersUI(getUserModelSliders(activeSliderSport));
+
+  document.querySelectorAll('#sliderSportTabs [data-slsport]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      activeSliderSport = btn.dataset.slsport || 'all';
+      document.querySelectorAll('#sliderSportTabs [data-slsport]').forEach((b) => {
+        b.classList.toggle('active', b === btn);
+      });
+      syncSlidersUI(getUserModelSliders(activeSliderSport));
+      showToast(`🎛️ Ajustando perfil independiente: ${btn.textContent.trim()}`);
+    });
+  });
 
   document.getElementById('btnToggleRithmmSliders')?.addEventListener('click', () => {
     slidersPanel?.classList.toggle('hidden');
@@ -6069,22 +6156,22 @@ function bindEvents() {
     document.getElementById(s.inp)?.addEventListener('input', () => {
       const next = {};
       for (const x of slIds) next[x.key] = Number(document.getElementById(x.inp)?.value ?? 100);
-      const saved = saveUserModelSliders(next);
+      const saved = saveUserModelSliders(next, activeSliderSport);
       syncSlidersUI(saved);
-      state.slidersKey = JSON.stringify(saved);
+      state.slidersKey = `${activeSliderSport}:${JSON.stringify(saved)}`;
       renderMatches();
       if (!document.getElementById('mispricedEvPanel')?.classList.contains('hidden')) renderMispricedEvPanel();
     });
   }
   document.getElementById('btnResetSliders')?.addEventListener('click', () => {
-    const def = resetUserModelSliders();
+    const def = resetUserModelSliders(activeSliderSport);
     syncSlidersUI(def);
-    state.slidersKey = JSON.stringify(def);
+    state.slidersKey = `${activeSliderSport}:${JSON.stringify(def)}`;
     renderMatches();
-    showToast('↺ Pesos del análisis restaurados al 100%');
+    showToast(`↺ Pesos (${activeSliderSport === 'all' ? 'Global' : activeSliderSport.toUpperCase()}) restaurados al 100%`);
   });
 
-  // V23: Multiple Saved Model Profiles + Live Historical Backtest (Rithmm style)
+  // V23/V37: Multiple Saved Model Profiles + Live & 3-Year Historical Backtest (Rithmm style)
   const renderModelProfilesUI = () => {
     const wrap = document.getElementById('modelProfileChips');
     if (!wrap) return;
@@ -6102,11 +6189,11 @@ function bindEvents() {
       b.addEventListener('click', () => {
         const target = getSavedModelProfiles().find((x) => x.id === b.dataset.applyProfile);
         if (!target) return;
-        const saved = saveUserModelSliders(target.sliders);
+        const saved = saveUserModelSliders(target.sliders, activeSliderSport);
         syncSlidersUI(saved);
-        state.slidersKey = JSON.stringify(saved);
+        state.slidersKey = `${activeSliderSport}:${JSON.stringify(saved)}`;
         renderMatches();
-        showToast(`🎛️ Perfil "${target.name}" aplicado`);
+        showToast(`🎛️ Perfil "${target.name}" aplicado a ${activeSliderSport === 'all' ? 'Global' : activeSliderSport.toUpperCase()}`);
       });
     });
     wrap.querySelectorAll('[data-del-profile]').forEach((b) => {
@@ -6125,22 +6212,34 @@ function bindEvents() {
       showToast('⚠️ Escribe un nombre para tu perfil (ej. Mi NBA Pro)');
       return;
     }
-    saveCustomModelProfile(name, getUserModelSliders());
+    saveCustomModelProfile(name, getUserModelSliders(activeSliderSport));
     if (inp) inp.value = '';
     renderModelProfilesUI();
     showToast(`💾 Perfil "${name}" guardado`);
   });
 
-  document.getElementById('btnBacktestProfile')?.addEventListener('click', () => {
+  document.getElementById('btnBacktestProfile')?.addEventListener('click', async () => {
     const out = document.getElementById('profileBacktestOut');
     if (!out) return;
-    const bt = backtestProfileOnHistory(getUserModelSliders(), history.entries);
+    const curSl = getUserModelSliders(activeSliderSport);
+    const livePool =
+      activeSliderSport === 'all'
+        ? history.entries
+        : history.entries.filter((e) => e.sport === activeSliderSport);
+    const bt = backtestProfileOnHistory(curSl, livePool);
     out.classList.remove('hidden');
-    if (!bt.ready || bt.n === 0) {
-      out.innerHTML = `⚠️ No hay suficientes partidos cerrados con este filtro (mínimo ${bt.minProbCutoff}%).`;
-      return;
-    }
-    out.innerHTML = `🧪 <strong>Resultado histórico de este perfil (${bt.n} partidos):</strong> Acierto <strong style="color:#34d399">${bt.winPct}%</strong> (${bt.hits}/${bt.n}) · ROI ($100/pick): <strong style="color:${bt.roiPct >= 0 ? '#34d399' : '#f87171'}">${bt.roiPct >= 0 ? '+' : ''}${bt.roiPct}%</strong> (${bt.netMxn >= 0 ? '+' : '-'}$${Math.abs(bt.netMxn)} MXN)`;
+    out.innerHTML = `⏳ Corriendo backtest en vivo + archivo histórico 2024–2026 (${activeSliderSport === 'all' ? 'Todos' : activeSliderSport.toUpperCase()})...`;
+    const bt3y = await backtestSlidersOn3YearSample(activeSliderSport, curSl);
+    const spLbl = activeSliderSport === 'all' ? 'Todos los deportes' : activeSliderSport.toUpperCase();
+    const liveLine =
+      bt.ready && bt.n > 0
+        ? `<div>📡 <strong>Historial en Vivo (${spLbl} · ${bt.n} PJ):</strong> Acierto <strong style="color:#34d399">${bt.winPct}%</strong> (${bt.hits}/${bt.n}) · ROI: <strong style="color:${bt.roiPct >= 0 ? '#34d399' : '#f87171'}">${bt.roiPct >= 0 ? '+' : ''}${bt.roiPct}%</strong> (${bt.netMxn >= 0 ? '+' : '-'}$${Math.abs(bt.netMxn)} MXN)</div>`
+        : `<div>📡 <strong>Historial en Vivo (${spLbl}):</strong> aún sin suficientes partidos cerrados con corte ≥${bt.minProbCutoff || 64}%.</div>`;
+    const vaultLine =
+      bt3y.ready && bt3y.n > 0
+        ? `<div style="margin-top:4px">📚 <strong>Backtest 3 Años 2024–2026 (${spLbl} · muestra ${bt3y.n} PJ de ${bt3y.vaultTotal.toLocaleString('es-MX')}):</strong> Acierto <strong style="color:#7dd3fc">${bt3y.winPct}%</strong> (${bt3y.hits}/${bt3y.n}) · ROI ($100/pick): <strong style="color:${bt3y.roiPct >= 0 ? '#34d399' : '#f87171'}">${bt3y.roiPct >= 0 ? '+' : ''}${bt3y.roiPct}%</strong> (${bt3y.netMxn >= 0 ? '+' : '-'}$${Math.abs(bt3y.netMxn).toLocaleString('es-MX')} MXN)</div>`
+        : '';
+    out.innerHTML = `${liveLine}${vaultLine}`;
   });
 
   // V23/V35: APEX HUB DRAWER (Top Props Cheat Sheet + Sport/Stat Filters + Quick Streaks + Alt-Lines Calculator)
@@ -6408,6 +6507,80 @@ function bindEvents() {
         document.getElementById(id)?.addEventListener('input', runHedgeCalc);
       });
       runHedgeCalc();
+    } else if (apexTab === 'periods') {
+      const perRows = buildPeriodCheatSheet(state.matches);
+      apexBody.innerHTML = perRows.length
+        ? `<div class="mt-table-scroll">
+             <table class="mt-table">
+               <thead><tr><th>Partido</th><th>Periodo</th><th>Selección Sugerida</th><th>Proyección</th><th>Prob.</th><th style="text-align:right">Ver</th></tr></thead>
+               <tbody>
+                 ${perRows
+                   .map(
+                     (r) => `
+                   <tr>
+                     <td><strong>${r.emoji} ${escapeHtml(r.matchLabel)}</strong><div style="font-size:10.5px;color:#94a3b8">${escapeHtml(r.league)} · ${escapeHtml(r.timeLocal || '')}</div></td>
+                     <td style="font-size:11.5px;color:#c4b5fd;font-weight:700">${escapeHtml(r.period)}</td>
+                     <td class="mt-pick-strong">${escapeHtml(r.pick)}</td>
+                     <td style="font-size:11.5px;color:#cbd5e1">${escapeHtml(r.proj)}</td>
+                     <td><span class="mt-prob-badge ${r.pct >= 75 ? 'p-hi' : 'p-mid'}">${r.pct}%</span></td>
+                     <td style="text-align:right"><button type="button" class="mt-add-btn" data-apex-open="${escapeHtml(r.uid)}">🔍</button></td>
+                   </tr>`
+                   )
+                   .join('')}
+               </tbody>
+             </table>
+           </div>`
+        : `<p style="font-size:12px;color:#94a3b8">No hay líneas fuertes de 1er Tiempo / 1er Cuarto / 1ra Mitad en los partidos activos ahora mismo.</p>`;
+    } else if (apexTab === 'middles') {
+      apexBody.innerHTML = `
+        <div class="altcalc-grid">
+          <label class="calc-field"><span>Deporte</span>
+            <select id="midSport" class="select-input">
+              <option value="nfl" selected>🏈 NFL (Key # 3, 7, 10)</option>
+              <option value="soccer">⚽ Fútbol (Key # 1, 2 goles)</option>
+              <option value="nba">🏀 NBA (Key # 3, 5, 7)</option>
+              <option value="nhl">🏒 NHL (Key # 1, 2 goles)</option>
+            </select>
+          </label>
+          <label class="calc-field"><span>Línea Lado A (Over / Fav)</span><input type="number" id="midLineA" value="44.5" step="0.5" /></label>
+          <label class="calc-field"><span>Cuota A (x)</span><input type="number" id="midOddsA" value="1.91" step="0.01" /></label>
+          <label class="calc-field"><span>Línea Lado B (Under / Dog)</span><input type="number" id="midLineB" value="47.5" step="0.5" /></label>
+          <label class="calc-field"><span>Cuota B (x)</span><input type="number" id="midOddsB" value="1.91" step="0.01" /></label>
+          <label class="calc-field"><span>Apuesta por lado ($)</span><input type="number" id="midStake" value="100" step="10" /></label>
+        </div>
+        <div id="midOutBox" class="calc-result-box" style="margin-top:8px"></div>
+      `;
+      const runMiddleCalc = () => {
+        const res = calculateMiddleAndKeyNumbers({
+          sport: document.getElementById('midSport')?.value || 'nfl',
+          lineA: document.getElementById('midLineA')?.value,
+          oddsA: document.getElementById('midOddsA')?.value,
+          lineB: document.getElementById('midLineB')?.value,
+          oddsB: document.getElementById('midOddsB')?.value,
+          stakeEach: document.getElementById('midStake')?.value,
+        });
+        const out = document.getElementById('midOutBox');
+        if (!out || !res) return;
+        const winStr = res.middleInts.length ? res.middleInts.join(', ') : 'Sin ventana entera';
+        out.innerHTML = `
+          <div>
+            <strong style="color:${res.isPositiveEV ? '#34d399' : '#fbbf24'}">
+              ${res.isPositiveEV ? '✅ VENTANA MIDDLE +EV' : res.gap > 0 ? '⚖️ VENTANA MIDDLE AJUSTADA' : '⚠️ Sin ventana de cruce'} (${res.gap} pts · Números ganadores dobles: ${escapeHtml(winStr)})
+            </strong>
+            <div style="font-size:12px;color:#cbd5e1;margin-top:4px">
+              Prob. est. pegar ambos lados: <strong style="color:#7dd3fc">${res.estHitProbPct}%</strong> (necesitas <strong>${res.breakEvenProbPct}%</strong> para empate) · Si pega el Middle ganas <strong style="color:#34d399">+$${res.profitIfMiddleHits}</strong> · Riesgo si solo pega 1 lado: <strong style="color:#fca5a5">$${res.worstCase}</strong>
+            </div>
+            <div style="font-size:11px;color:#94a3b8;margin-top:6px">
+              🔑 <strong>Key Numbers de ${escapeHtml(res.sportLabel)}:</strong> ${res.allKeys.map((k) => `<span class="ob-chip" style="margin-right:4px">#${k.n} (${k.pct}% · ${escapeHtml(k.note)})</span>`).join('')}
+            </div>
+          </div>
+        `;
+      };
+      ['midSport', 'midLineA', 'midOddsA', 'midLineB', 'midOddsB', 'midStake'].forEach((id) => {
+        document.getElementById(id)?.addEventListener('input', runMiddleCalc);
+        document.getElementById(id)?.addEventListener('change', runMiddleCalc);
+      });
+      runMiddleCalc();
     }
 
     apexBody.querySelectorAll('[data-apex-open]').forEach((node) => {
@@ -6698,8 +6871,9 @@ function bindEvents() {
       <span>🎮 Virtual: <strong style="color:${stats.virtual.balance >= 1000 ? '#34d399' : '#fbbf24'}">$${stats.virtual.balance.toLocaleString('es-MX')}</strong></span>
       <span>💵 Real: <strong style="color:${stats.real.net >= 0 ? '#34d399' : '#f87171'}">${stats.real.net >= 0 ? '+' : '-'}$${Math.abs(stats.real.net).toLocaleString('es-MX')}</strong></span>
     `;
+    const diagHtml = buildPersonalBankrollDiagnosisHtml(tks);
     if (!tks.length) {
-      listEl.innerHTML = `<div class="parlay-empty">Aún no has guardado tickets. Arma uno y toca <strong>🎮 Práctica ($1k)</strong> o <strong>💵 Guardar Real</strong> para seguir tus patas en vivo aquí.</div>`;
+      listEl.innerHTML = `${diagHtml}<div class="parlay-empty">Aún no has guardado tickets. Arma uno y toca <strong>🎮 Práctica ($1k)</strong> o <strong>💵 Guardar Real</strong> para seguir tus patas en vivo aquí.</div>`;
       return;
     }
     const legIcon = (st) =>
@@ -6713,7 +6887,7 @@ function bindEvents() {
         ? '<span class="tk-st live">🔴 EN VIVO</span>'
         : '<span class="tk-st pend">⏳ ACTIVO</span>';
 
-    listEl.innerHTML = tks
+    listEl.innerHTML = diagHtml + tks
       .slice(0, 25)
       .map(
         (tk) => `

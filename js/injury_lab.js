@@ -860,6 +860,13 @@ export function mountInjuryAndLast10Center(containerEl, match, deep) {
   let showFullTable = false;
   let currentLogData = null;
   let loadingLog = false;
+  // V37: 1-tap L10 context filters & manual "Con vs Sin compañero X" (Outlier + Props.Cash)
+  let l10CtxFilter = 'all'; // 'all' | 'home' | 'away' | 'highmin' | 'weakdef'
+  let teammateId = '';
+  let teammateName = '';
+  let teammateEventIds = null; // Set of eventIds where selected teammate played
+  let teammateMode = 'all'; // 'all' | 'with' | 'without'
+  let loadingTeammate = false;
 
   // Team L10 state
   let teamChartSide = 'home';
@@ -1009,7 +1016,39 @@ export function mountInjuryAndLast10Center(containerEl, match, deep) {
     const metric = log.metrics.find((x) => x.key === activeMetricKey) || log.metrics[0];
     activeMetricKey = metric.key;
 
-    const games = log.chronological;
+    const allGames = log.chronological;
+    const highMinCut = match.sport === 'soccer' ? 60 : match.sport === 'nhl' ? 14 : match.sport === 'nfl' || match.sport === 'ncaaf' ? 1 : 28;
+    const parseTotalFromScore = (scStr) => {
+      const m = String(scStr || '').match(/(\d+)\s*[-–]\s*(\d+)/);
+      return m ? Number(m[1]) + Number(m[2]) : null;
+    };
+    const scoreTotals = allGames.map((g) => parseTotalFromScore(g.score)).filter((v) => v !== null);
+    const medianScoreTotal = scoreTotals.length
+      ? [...scoreTotals].sort((a, b) => a - b)[Math.floor(scoreTotals.length / 2)]
+      : null;
+
+    // Apply 1-tap context filter + optional "Con / Sin compañero" split
+    const applyCtxFilter = (list) =>
+      list.filter((g) => {
+        if (l10CtxFilter === 'home' && g.atVs !== 'vs') return false;
+        if (l10CtxFilter === 'away' && g.atVs !== '@') return false;
+        if (l10CtxFilter === 'highmin') {
+          const mv = g.metrics.min ?? g.metrics.toi ?? null;
+          if (mv === null || mv < highMinCut) return false;
+        }
+        if (l10CtxFilter === 'weakdef' && medianScoreTotal !== null) {
+          const tot = parseTotalFromScore(g.score);
+          if (tot === null || tot < medianScoreTotal) return false;
+        }
+        if (teammateEventIds && teammateMode === 'with' && !teammateEventIds.has(g.eventId)) return false;
+        if (teammateEventIds && teammateMode === 'without' && teammateEventIds.has(g.eventId)) return false;
+        return true;
+      });
+
+    const filteredGames = applyCtxFilter(allGames);
+    const games = filteredGames.length ? filteredGames : allGames;
+    const filterWasEmpty = filteredGames.length === 0 && (l10CtxFilter !== 'all' || teammateMode !== 'all');
+
     const vals = games.map((g) => Number(g.metrics[metric.key] || 0));
     const totalVal = +vals.reduce((a, b) => a + b, 0).toFixed(1);
     const avgVal = +(totalVal / Math.max(1, vals.length)).toFixed(1);
@@ -1024,12 +1063,52 @@ export function mountInjuryAndLast10Center(containerEl, match, deep) {
     const avgLineBottomPx = Math.round(37 + Math.min(0.98, Math.max(0.06, activeLine / Math.max(maxVal, activeLine + 0.5))) * 92);
     const activeIdx = selectedBarIdx >= 0 && selectedBarIdx < games.length ? selectedBarIdx : games.length - 1;
 
+    // Build same-team teammates list for manual "Con vs Sin compañero X" dropdown
+    const teammates = roster.filter(
+      (r) => r.teamSide === player.teamSide && r.id && String(r.id) !== String(player.id)
+    );
+    let teammateSplitHtml = '';
+    if (loadingTeammate) {
+      teammateSplitHtml = `<div class="l10-onoff-box">⏳ Cruzando partidos reales CON vs SIN <strong>${esc(teammateName)}</strong>...</div>`;
+    } else if (teammateId && teammateEventIds) {
+      const withG = allGames.filter((g) => teammateEventIds.has(g.eventId));
+      const withoutG = allGames.filter((g) => !teammateEventIds.has(g.eventId));
+      const avgOfG = (arr) =>
+        arr.length ? +(arr.reduce((s, g) => s + Number(g.metrics[metric.key] || 0), 0) / arr.length).toFixed(1) : null;
+      const hitOfG = (arr) =>
+        arr.length ? `${arr.filter((g) => Number(g.metrics[metric.key] || 0) > activeLine).length}/${arr.length}` : '0/0';
+      const avgW = avgOfG(withG);
+      const avgWo = avgOfG(withoutG);
+      const delta = avgW !== null && avgWo !== null ? +(avgWo - avgW).toFixed(1) : null;
+      teammateSplitHtml = `
+        <div class="l10-onoff-box">
+          <div class="l10-onoff-top">
+            <span>🤝 <strong>Impacto Con vs Sin ${esc(teammateName)}</strong> (${esc(metric.label)}):</span>
+            <div style="display:flex;gap:4px;flex-wrap:wrap">
+              <button type="button" class="pill ${teammateMode === 'all' ? 'active' : ''}" data-l10-tmmode="all">Todos (${allGames.length})</button>
+              <button type="button" class="pill ${teammateMode === 'with' ? 'active' : ''}" data-l10-tmmode="with">CON (${withG.length})</button>
+              <button type="button" class="pill ${teammateMode === 'without' ? 'active' : ''}" data-l10-tmmode="without">SIN (${withoutG.length})</button>
+            </div>
+          </div>
+          <div class="l10-onoff-stats">
+            <span>✅ <strong>CON ${esc(teammateName)}:</strong> ${avgW !== null ? `${avgW} prom. (${hitOfG(withG)} >+${activeLine})` : 'Sin juegos juntos en L10'}</span>
+            <span>🚫 <strong>SIN ${esc(teammateName)}:</strong> ${avgWo !== null ? `${avgWo} prom. (${hitOfG(withoutG)} >+${activeLine})` : 'Siempre jugaron juntos en L10'}</span>
+            ${
+              delta !== null
+                ? `<span style="font-weight:900;color:${delta >= 0.8 ? '#34d399' : delta <= -0.8 ? '#f87171' : '#cbd5e1'}">Δ SIN compañero: ${delta >= 0 ? '+' : ''}${delta}</span>`
+                : ''
+            }
+          </div>
+        </div>
+      `;
+    }
+
     // Minutes Trend (L3/L5 vs full L10) when minutes exist
-    const minSeries = games.map((g) => Number(g.min || 0)).filter((x) => x > 0);
+    const minSeries = games.map((g) => Number(g.metrics.min ?? g.metrics.toi ?? 0)).filter((x) => x > 0);
     let minTrendHtml = '';
-    if (minSeries.length >= 6) {
+    if (minSeries.length >= 4) {
       const minAll = minSeries.reduce((a, b) => a + b, 0) / minSeries.length;
-      const minRec = minSeries.slice(-3).reduce((a, b) => a + b, 0) / 3;
+      const minRec = minSeries.slice(-3).reduce((a, b) => a + b, 0) / Math.min(3, minSeries.length);
       const diffM = +(minRec - minAll).toFixed(1);
       const clsM = diffM >= 1.5 ? '#34d399' : diffM <= -1.5 ? '#f87171' : '#94a3b8';
       minTrendHtml = `<div class="l10-kpi"><span>⏱️ Minutos (L3 vs L${minSeries.length})</span><strong style="color:${clsM}">${minRec.toFixed(1)}m (${diffM >= 0 ? '+' : ''}${diffM})</strong></div>`;
@@ -1095,6 +1174,34 @@ export function mountInjuryAndLast10Center(containerEl, match, deep) {
           )
           .join('')}
       </div>
+      <div class="l10-ctx-filter-bar">
+        <div class="l10-ctx-pills">
+          <button type="button" class="pill ${l10CtxFilter === 'all' ? 'active' : ''}" data-l10-ctx="all">🌐 Todos (${allGames.length})</button>
+          <button type="button" class="pill ${l10CtxFilter === 'home' ? 'active' : ''}" data-l10-ctx="home">🏠 Solo Casa</button>
+          <button type="button" class="pill ${l10CtxFilter === 'away' ? 'active' : ''}" data-l10-ctx="away">✈️ Solo Visita</button>
+          ${log.normalMin ? `<button type="button" class="pill ${l10CtxFilter === 'highmin' ? 'active' : ''}" data-l10-ctx="highmin">⏱️ +${highMinCut} min</button>` : ''}
+          ${medianScoreTotal !== null ? `<button type="button" class="pill ${l10CtxFilter === 'weakdef' ? 'active' : ''}" data-l10-ctx="weakdef">🎯 Ritmo Alto / Rival Débil</button>` : ''}
+        </div>
+        ${
+          teammates.length
+            ? `<label class="l10-tm-select-wrap">
+                 <span>🤝 Con/Sin:</span>
+                 <select id="selL10Teammate" class="mini-select">
+                   <option value="">— Elegir compañero —</option>
+                   ${teammates
+                     .slice(0, 10)
+                     .map(
+                       (tm) =>
+                         `<option value="${esc(tm.id)}" ${String(tm.id) === String(teammateId) ? 'selected' : ''}>${esc(tm.name)}${tm.tier === 'out' ? ' (BAJA)' : tm.tier === 'playing_injured' ? ' (DUDA)' : ''}</option>`
+                     )
+                     .join('')}
+                 </select>
+               </label>`
+            : ''
+        }
+      </div>
+      ${filterWasEmpty ? `<div style="font-size:11px;color:#fbbf24;margin-bottom:6px">⚠️ Sin partidos con ese filtro exacto en los últimos ${allGames.length} juegos — mostrando muestra completa.</div>` : ''}
+      ${teammateSplitHtml}
       <div class="l10-kpi-strip">
         <div class="l10-kpi"><span>Total (${games.length} juegos)</span><strong>${totalVal}</strong></div>
         <div class="l10-kpi"><span>Promedio L${games.length}</span><strong style="color:#34d399">${avgVal}</strong></div>
@@ -1121,7 +1228,7 @@ export function mountInjuryAndLast10Center(containerEl, match, deep) {
           </div>
         </div>
       </div>
-      ${renderSelectedGameDetail(log)}
+      ${renderSelectedGameDetail({ ...log, chronological: games })}
       <div style="margin-top:8px;display:flex;justify-content:flex-end">
         <button type="button" class="btn btn-ghost btn-sm" id="btnToggleL10FullTable">
           ${showFullTable ? '▲ Ocultar tabla completa' : `📋 Ver tabla completa de los ${games.length} partidos`}
@@ -1231,6 +1338,12 @@ export function mountInjuryAndLast10Center(containerEl, match, deep) {
     customLineVal = null;
     selectedBarIdx = -1;
     showFullTable = false;
+    l10CtxFilter = 'all';
+    teammateId = '';
+    teammateName = '';
+    teammateEventIds = null;
+    teammateMode = 'all';
+    loadingTeammate = false;
     if (!p || !p.id) {
       currentLogData = null;
       loadingLog = false;
@@ -1368,6 +1481,45 @@ export function mountInjuryAndLast10Center(containerEl, match, deep) {
         customLineVal = null;
         renderAll();
       });
+    });
+
+    containerEl.querySelectorAll('[data-l10-ctx]').forEach((b) => {
+      b.addEventListener('click', () => {
+        l10CtxFilter = b.dataset.l10Ctx || 'all';
+        selectedBarIdx = -1;
+        renderAll();
+      });
+    });
+
+    containerEl.querySelectorAll('[data-l10-tmmode]').forEach((b) => {
+      b.addEventListener('click', () => {
+        teammateMode = b.dataset.l10Tmmode || 'all';
+        selectedBarIdx = -1;
+        renderAll();
+      });
+    });
+
+    containerEl.querySelector('#selL10Teammate')?.addEventListener('change', async (e) => {
+      const val = String(e.target.value || '');
+      teammateId = val;
+      teammateMode = 'all';
+      teammateEventIds = null;
+      if (!val) {
+        teammateName = '';
+        loadingTeammate = false;
+        renderAll();
+        return;
+      }
+      const tmObj = roster.find((r) => String(r.id) === val);
+      teammateName = tmObj?.name || 'Compañero';
+      loadingTeammate = true;
+      renderAll();
+      const tmLog = await fetchFullPlayerLast10(match.leaguePath, match.sport, val, tmObj || null);
+      if (teammateId === val) {
+        teammateEventIds = new Set((tmLog?.chronological || []).map((g) => g.eventId).filter(Boolean));
+        loadingTeammate = false;
+        renderAll();
+      }
     });
 
     containerEl.querySelector('#btnL10LineDown')?.addEventListener('click', () => {
@@ -1550,5 +1702,26 @@ export async function fetchSoccerMatchRealCornersCardsL10(match, deep) {
 
   const out = { corners: cornersSummary, cards: cardsSummary };
   soccerRealCcCache.set(cacheKey, { ts: Date.now(), data: out });
+  // V37: Hydrate match.home/away realStats & statMarkets immediately so main table reflects real L10 boxscores too!
+  if (cornersSummary) {
+    match.home.realStats = { ...(match.home.realStats || {}), cornersPG: cornersSummary.homeFor };
+    match.away.realStats = { ...(match.away.realStats || {}), cornersPG: cornersSummary.awayFor };
+    const cm = match.analysis?.statMarkets?.find((x) => x.key === 'corners');
+    if (cm) {
+      cm.projection = `Real L10 ~${cornersSummary.proj} córners (${cornersSummary.homeFor}+${cornersSummary.awayFor})`;
+      cm.probPct = cornersSummary.o75.pct;
+      cm.detail = `📡 Real ESPN (${cornersSummary.n} PJ): +7.5 ${cornersSummary.o75.hits}/${cornersSummary.n}`;
+    }
+  }
+  if (cardsSummary) {
+    match.home.realStats = { ...(match.home.realStats || {}), yellowsPG: cardsSummary.homeFor };
+    match.away.realStats = { ...(match.away.realStats || {}), yellowsPG: cardsSummary.awayFor };
+    const km = match.analysis?.statMarkets?.find((x) => x.key === 'cards');
+    if (km) {
+      km.projection = `Real L10 ~${cardsSummary.proj} tarjetas (${cardsSummary.homeFor}+${cardsSummary.awayFor})`;
+      km.probPct = cardsSummary.o25.pct;
+      km.detail = `📡 Real ESPN (${cardsSummary.n} PJ): +2.5 ${cardsSummary.o25.hits}/${cardsSummary.n}`;
+    }
+  }
   return out;
 }

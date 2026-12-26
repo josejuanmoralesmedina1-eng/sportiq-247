@@ -1471,7 +1471,54 @@ export class HistoryManager {
       byTier: tierDefs.filter((t) => t.total > 0).map(finalize),
     };
 
-    return { pnlSeries, bySystem, byLeague, byOddsRange, financialAudit };
+    // V37: ROI by Market Type (Winner / Goals / Points / BTTS / Corners / Cards / Props) + CLV by Sport!
+    const mktDefs = [
+      { key: 'winner', icon: '🏆', label: 'Ganador / 1X·X2', defOdds: null },
+      { key: 'goals', icon: '⚽', label: 'Goles Totales (O/U)', defOdds: 1.48 },
+      { key: 'points', icon: '🎯', label: 'Puntos Totales (O/U)', defOdds: 1.85 },
+      { key: 'btts', icon: '🤝', label: 'Ambos Anotan (BTTS)', defOdds: 1.75 },
+      { key: 'corners', icon: '🚩', label: 'Tiros de Esquina', defOdds: 1.52 },
+      { key: 'cards', icon: '🟨', label: 'Tarjetas', defOdds: 1.55 },
+      { key: 'player_prop', icon: '🧑‍🎤', label: 'Props de Jugador', defOdds: 1.45 },
+    ];
+    const mktMap = new Map(mktDefs.map((d) => [d.key, { ...d, hits: 0, total: 0, staked: 0, ret: 0 }]));
+    const clvSportMap = new Map();
+
+    for (const e of settled) {
+      const sp = e.sport || 'other';
+      if (typeof e._clvPct === 'number') {
+        if (!clvSportMap.has(sp)) clvSportMap.set(sp, { sport: sp, sum: 0, n: 0, beat: 0 });
+        const cs = clvSportMap.get(sp);
+        cs.sum += e._clvPct;
+        cs.n++;
+        if (e._clvPct > 0) cs.beat++;
+      }
+      for (const ch of e.actual?.checks || []) {
+        const mRow = mktMap.get(ch.key);
+        if (!mRow) continue;
+        const od = ch.key === 'winner' ? getOdds(e) : (Number(ch.odds) >= 1.05 ? Number(ch.odds) : mRow.defOdds);
+        if (!od || od < 1.02) continue;
+        mRow.total++;
+        mRow.staked += FLAT;
+        if (ch.hit) {
+          mRow.hits++;
+          mRow.ret += FLAT * od;
+        }
+      }
+    }
+
+    const byMarketRoi = Array.from(mktMap.values()).filter((m) => m.total > 0).map(finalize);
+    const clvBySport = Array.from(clvSportMap.values())
+      .filter((c) => c.n >= 2)
+      .map((c) => ({
+        sport: c.sport,
+        n: c.n,
+        avgClv: +(c.sum / c.n).toFixed(2),
+        beatPct: +((c.beat / c.n) * 100).toFixed(1),
+      }))
+      .sort((a, b) => b.avgClv - a.avgClv);
+
+    return { pnlSeries, bySystem, byLeague, byOddsRange, financialAudit, byMarketRoi, clvBySport };
   }
 
   // V11 Dedicated Accuracy Scoreboard BY STAT / MARKET TYPE (now supports Day-by-Day filtering!)

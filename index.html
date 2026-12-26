@@ -16,7 +16,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css?v=38" />
+  <link rel="stylesheet" href="./styles.css?v=39" />
 </head>
 <body>
   <!-- TOP 24/7 LIVE HUD -->
@@ -257,8 +257,10 @@
           <div class="apex-tabs-row" id="apexHubTabs">
             <button class="pill active" data-apextab="props" type="button">🌟 Top Props del Día</button>
             <button class="pill" data-apextab="streaks" type="button">🔥 Rachas y Cuotas Bajando</button>
+            <button class="pill" data-apextab="periods" type="button">⏱️ 1Q / 1ra Mitad</button>
             <button class="pill" data-apextab="altcalc" type="button">⚖️ Calc. Líneas Alt</button>
             <button class="pill" data-apextab="hedge" type="button">🛡️ Calc. Cobertura (Hedge)</button>
+            <button class="pill" data-apextab="middles" type="button">🎯 Middles / Key #</button>
           </div>
           <button class="btn btn-ghost btn-sm" id="btnCloseApexHub" type="button">✕</button>
         </div>
@@ -269,10 +271,18 @@
       <div class="v21-drawer hidden" id="rithmmSlidersPanel">
         <div class="v21-drawer-head">
           <div>
-            <strong>🎛️ Personalizar Pesos del Análisis</strong>
-            <span style="font-size:11.5px;color:#94a3b8;margin-left:8px">Ajusta la importancia (0%–200%) de cada factor y recalcula al instante</span>
+            <strong>🎛️ Personalizar Pesos del Análisis (Perfiles por Deporte)</strong>
+            <span style="font-size:11.5px;color:#94a3b8;margin-left:8px">Ajusta la importancia (0%–200%) independiente por deporte y prueba el backtest 2024–2026</span>
           </div>
           <button class="btn btn-ghost btn-sm" id="btnResetSliders" type="button">↺ Restaurar 100%</button>
+        </div>
+        <div class="v37-slider-sports" id="sliderSportTabs">
+          <button type="button" class="pill active" data-slsport="all">🌐 Global</button>
+          <button type="button" class="pill" data-slsport="soccer">⚽ Fútbol</button>
+          <button type="button" class="pill" data-slsport="nba">🏀 NBA</button>
+          <button type="button" class="pill" data-slsport="nfl">🏈 NFL</button>
+          <button type="button" class="pill" data-slsport="ncaab">🎓 NCAAB</button>
+          <button type="button" class="pill" data-slsport="nhl">🏒 NHL</button>
         </div>
         <div class="rithmm-sliders-grid">
           <label class="r-slider-item">
@@ -1338,6 +1348,6 @@
   <!-- TOAST NOTIFICATION -->
   <div class="toast" id="toast"></div>
 
-  <script type="module" src="./js/app.js?v=40"></script>
+  <script type="module" src="./js/app.js?v=41"></script>
 </body>
 </html>

@@ -1375,6 +1375,8 @@ export async function runFullMatchInvestigation(match) {
     headToHead,
     homeGames: hGames,
     awayGames: aGames,
+    homeStats,
+    awayStats,
     h10,
     a10,
     sharedOpponents,

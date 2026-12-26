@@ -23,6 +23,7 @@ export const QUANT_PRO_CONFIG = {
 const WEIGHTS_STORAGE_KEY = 'sportiq247_council_weights_v1';
 const EXPERIENCE_STORAGE_KEY = 'sportiq247_match_experience_v1';
 const SLIDERS_STORAGE_KEY = 'sportiq247_rithmm_sliders_v1';
+const SLIDERS_BY_SPORT_KEY = 'sportiq247_rithmm_sliders_by_sport_v1';
 
 export const DEFAULT_MODEL_SLIDERS = {
   market: 100,   // Mercado Sharp & De-Vig
@@ -32,7 +33,32 @@ export const DEFAULT_MODEL_SLIDERS = {
   tenthBrake: 100, // Fuerza de freno del 10º Hombre
 };
 
-export function getUserModelSliders() {
+function sanitizeSliders(sliders) {
+  return {
+    market: Math.max(0, Math.min(200, Number(sliders?.market ?? 100))),
+    form: Math.max(0, Math.min(200, Number(sliders?.form ?? 100))),
+    scoring: Math.max(0, Math.min(200, Number(sliders?.scoring ?? 100))),
+    context: Math.max(0, Math.min(200, Number(sliders?.context ?? 100))),
+    tenthBrake: Math.max(0, Math.min(200, Number(sliders?.tenthBrake ?? 100))),
+  };
+}
+
+function loadSportSlidersMap() {
+  try {
+    const raw = localStorage.getItem(SLIDERS_BY_SPORT_KEY);
+    const p = raw ? JSON.parse(raw) : {};
+    return p && typeof p === 'object' ? p : {};
+  } catch {
+    return {};
+  }
+}
+
+export function getUserModelSliders(sport = 'all') {
+  const spKey = String(sport || 'all').toLowerCase();
+  if (spKey && spKey !== 'all') {
+    const map = loadSportSlidersMap();
+    if (map[spKey]) return { ...DEFAULT_MODEL_SLIDERS, ...map[spKey] };
+  }
   try {
     const raw = localStorage.getItem(SLIDERS_STORAGE_KEY);
     if (raw) {
@@ -45,24 +71,36 @@ export function getUserModelSliders() {
   return { ...DEFAULT_MODEL_SLIDERS };
 }
 
-export function saveUserModelSliders(sliders) {
-  const clean = {
-    market: Math.max(0, Math.min(200, Number(sliders?.market ?? 100))),
-    form: Math.max(0, Math.min(200, Number(sliders?.form ?? 100))),
-    scoring: Math.max(0, Math.min(200, Number(sliders?.scoring ?? 100))),
-    context: Math.max(0, Math.min(200, Number(sliders?.context ?? 100))),
-    tenthBrake: Math.max(0, Math.min(200, Number(sliders?.tenthBrake ?? 100))),
-  };
+export function saveUserModelSliders(sliders, sport = 'all') {
+  const clean = sanitizeSliders(sliders);
+  const spKey = String(sport || 'all').toLowerCase();
   try {
-    localStorage.setItem(SLIDERS_STORAGE_KEY, JSON.stringify(clean));
+    if (spKey && spKey !== 'all') {
+      const map = loadSportSlidersMap();
+      map[spKey] = clean;
+      localStorage.setItem(SLIDERS_BY_SPORT_KEY, JSON.stringify(map));
+    } else {
+      localStorage.setItem(SLIDERS_STORAGE_KEY, JSON.stringify(clean));
+    }
   } catch {
     // ignore
   }
   return clean;
 }
 
-export function resetUserModelSliders() {
-  return saveUserModelSliders(DEFAULT_MODEL_SLIDERS);
+export function resetUserModelSliders(sport = 'all') {
+  const spKey = String(sport || 'all').toLowerCase();
+  if (spKey && spKey !== 'all') {
+    const map = loadSportSlidersMap();
+    delete map[spKey];
+    try {
+      localStorage.setItem(SLIDERS_BY_SPORT_KEY, JSON.stringify(map));
+    } catch {
+      // ignore
+    }
+    return getUserModelSliders('all');
+  }
+  return saveUserModelSliders(DEFAULT_MODEL_SLIDERS, 'all');
 }
 
 // =========================================================================
@@ -1047,7 +1085,7 @@ export function evaluateTenthManCouncil(match, { buzzIntel = null, moneyFlowInte
   };
 
   const sportRoster = getCouncilRosterForSport(sport);
-  const sliders = getUserModelSliders();
+  const sliders = getUserModelSliders(sport);
   const sliderMultForAgent = (id) => {
     if (id === 'bayes_market' || id === 'sharp_anom') return sliders.market / 100;
     if (id === 'ratings' || id === 'timeseries' || id === 'memory_auto') return sliders.form / 100;

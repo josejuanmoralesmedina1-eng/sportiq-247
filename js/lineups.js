@@ -211,22 +211,42 @@ async function inspectMatchLineup(match) {
     else if (tid === String(match.away.id)) lateOutAway.push(...outNames);
   }
 
+  // Also pull team season leaders directly from ESPN summary.leaders so Soccer/NFL/NBA stars are caught even before deep modal!
+  const extraHomeLeaders = [];
+  const extraAwayLeaders = [];
+  for (const lb of summary?.leaders || []) {
+    const tid = String(lb.team?.id || '');
+    const names = (lb.leaders || [])
+      .slice(0, 4)
+      .map((c) => normalizeSearchText(c.leaders?.[0]?.athlete?.displayName || ''))
+      .filter((n) => n.length >= 4);
+    if (tid === String(match.home.id)) extraHomeLeaders.push(...names);
+    else if (tid === String(match.away.id)) extraAwayLeaders.push(...names);
+  }
+
   // Check if any known star leader was unexpectedly benched!
   const findBenchedStars = (leaderNames, starters, bench) => {
     if (!starters.length || !leaderNames?.length) return [];
     const starterNorms = starters.map((s) => normalizeSearchText(s.name));
-    const benchNorms = bench.map((b) => normalizeSearchText(b.name));
+    const benchNorms = bench.map((b) => ({ norm: normalizeSearchText(b.name), raw: b.name, pos: b.pos }));
     const missing = [];
-    for (const ln of leaderNames) {
-      const isStarting = starterNorms.some((sn) => sn.includes(ln) || ln.includes(sn));
-      const isOnBench = benchNorms.some((bn) => bn.includes(ln) || ln.includes(bn));
-      if (!isStarting && isOnBench) missing.push(ln);
+    const seen = new Set();
+    for (const rawLn of leaderNames) {
+      const ln = normalizeSearchText(rawLn);
+      if (!ln || ln.length < 4) continue;
+      const lastTok = ln.split(' ').slice(-1)[0];
+      const isStarting = starterNorms.some((sn) => sn.includes(ln) || ln.includes(sn) || (lastTok.length >= 5 && sn.includes(lastTok)));
+      const benchHit = benchNorms.find((bn) => bn.norm.includes(ln) || ln.includes(bn.norm) || (lastTok.length >= 5 && bn.norm.includes(lastTok)));
+      if (!isStarting && benchHit && !seen.has(benchHit.raw)) {
+        seen.add(benchHit.raw);
+        missing.push(benchHit.raw);
+      }
     }
     return missing;
   };
 
-  const benchedHomeStars = findBenchedStars(match.home.leaderNames, homeStarters, homeBench);
-  const benchedAwayStars = findBenchedStars(match.away.leaderNames, awayStarters, awayBench);
+  const benchedHomeStars = findBenchedStars([...(match.home.leaderNames || []), ...extraHomeLeaders], homeStarters, homeBench);
+  const benchedAwayStars = findBenchedStars([...(match.away.leaderNames || []), ...extraAwayLeaders], awayStarters, awayBench);
   const rssScoop = parseLineupScoopFromRss(rssXml, match.home.name, match.away.name);
   const intelTop = warmupIntel?.items?.[0] || null;
   const scoop =
@@ -244,6 +264,7 @@ async function inspectMatchLineup(match) {
   const hasOfficialXI = homeStarters.length >= 5 || awayStarters.length >= 5;
   const favIsHome = match.analysis?.favSide === 'home';
   const favBenched = favIsHome ? benchedHomeStars : benchedAwayStars;
+  const dogBenched = favIsHome ? benchedAwayStars : benchedHomeStars;
 
   let status = 'waiting';
   let badgeText = '⏳ Esperando XI oficial';
@@ -252,9 +273,14 @@ async function inspectMatchLineup(match) {
 
   if (favBenched.length) {
     status = 'star_benched';
-    badgeText = `🚨 ESTRELLA NO INICIA (${favBenched[0]})`;
+    badgeText = `🚨 TITULAR EN BANCA (${favBenched[0]})`;
     tone = 'danger';
-    detail = `ALINEACIÓN CONFIRMADA: ${favBenched.join(', ')} va a la BANCA / rotación — probabilidad ajustada automáticamente.`;
+    detail = `XI OFICIAL CONFIRMADO: ${favBenched.join(', ')} (${favIsHome ? match.home.name : match.away.name}) inicia en la BANCA — impacto recalculado (-4% a -7% en victoria/goles).`;
+  } else if (dogBenched.length) {
+    status = 'dog_star_benched';
+    badgeText = `✅ XI Oficial · Rival sin ${dogBenched[0]} (Banca)`;
+    tone = 'ok';
+    detail = `XI OFICIAL CONFIRMADO: ${dogBenched.join(', ')} (${favIsHome ? match.away.name : match.home.name}) sorpresivamente en la BANCA — refuerza al favorito.`;
   } else if (hasOfficialXI) {
     status = 'confirmed_full';
     const formTag = homeFormation || awayFormation ? ` (${homeFormation || '?'} vs ${awayFormation || '?'})` : '';
