@@ -855,6 +855,7 @@ export function mountInjuryAndLast10Center(containerEl, match, deep) {
   if (selectedPlayerIdx < 0) selectedPlayerIdx = 0;
 
   let activeMetricKey = null;
+  let customLineVal = null;
   let selectedBarIdx = -1; // index inside chronological (default newest game!)
   let showFullTable = false;
   let currentLogData = null;
@@ -1015,14 +1016,30 @@ export function mountInjuryAndLast10Center(containerEl, match, deep) {
     const maxVal = Math.max(1, ...vals);
     const last3Vals = vals.slice(-3);
     const last3Avg = +(last3Vals.reduce((a, b) => a + b, 0) / Math.max(1, last3Vals.length)).toFixed(1);
-    const avgLineBottomPx = Math.round(37 + Math.min(0.98, Math.max(0.06, avgVal / maxVal)) * 92);
+    const defaultLine = Math.max(0.5, Math.floor(avgVal) - 0.5);
+    const activeLine = customLineVal !== null ? customLineVal : defaultLine;
+    const hitCnt = vals.filter((v) => v > activeLine).length;
+    const hitPct = Math.round((hitCnt / Math.max(1, vals.length)) * 100);
+    const hitCls = hitPct >= 80 ? 'hi' : hitPct >= 60 ? 'mid' : 'lo';
+    const avgLineBottomPx = Math.round(37 + Math.min(0.98, Math.max(0.06, activeLine / Math.max(maxVal, activeLine + 0.5))) * 92);
     const activeIdx = selectedBarIdx >= 0 && selectedBarIdx < games.length ? selectedBarIdx : games.length - 1;
+
+    // Minutes Trend (L3/L5 vs full L10) when minutes exist
+    const minSeries = games.map((g) => Number(g.min || 0)).filter((x) => x > 0);
+    let minTrendHtml = '';
+    if (minSeries.length >= 6) {
+      const minAll = minSeries.reduce((a, b) => a + b, 0) / minSeries.length;
+      const minRec = minSeries.slice(-3).reduce((a, b) => a + b, 0) / 3;
+      const diffM = +(minRec - minAll).toFixed(1);
+      const clsM = diffM >= 1.5 ? '#34d399' : diffM <= -1.5 ? '#f87171' : '#94a3b8';
+      minTrendHtml = `<div class="l10-kpi"><span>⏱️ Minutos (L3 vs L${minSeries.length})</span><strong style="color:${clsM}">${minRec.toFixed(1)}m (${diffM >= 0 ? '+' : ''}${diffM})</strong></div>`;
+    }
 
     const barsHtml = games
       .map((g, idx) => {
         const v = Number(g.metrics[metric.key] || 0);
-        const hPct = Math.max(6, Math.round((v / maxVal) * 100));
-        const barTone = v >= avgVal ? 'bar-hi' : v >= avgVal * 0.7 ? 'bar-mid' : 'bar-low';
+        const hPct = Math.max(6, Math.round((v / Math.max(maxVal, activeLine + 0.5)) * 100));
+        const barTone = v > activeLine ? 'bar-hi' : 'bar-low';
         const isSel = idx === activeIdx;
         const flagIc = g.flags.length ? g.flags[0].icon : '';
         return `
@@ -1083,12 +1100,23 @@ export function mountInjuryAndLast10Center(containerEl, match, deep) {
         <div class="l10-kpi"><span>Promedio L${games.length}</span><strong style="color:#34d399">${avgVal}</strong></div>
         <div class="l10-kpi"><span>Últimos 3 juegos</span><strong style="color:${last3Avg >= avgVal ? '#34d399' : '#fbbf24'}">${last3Avg}</strong></div>
         <div class="l10-kpi"><span>Máx / Mín</span><strong>${Math.max(...vals)} / ${Math.min(...vals)}</strong></div>
+        ${minTrendHtml}
+      </div>
+      <div class="l10-line-controls">
+        <div class="l10-line-btns">
+          <span style="color:#cbd5e1">🎯 Línea interactiva:</span>
+          <button type="button" class="l10-step-btn" id="btnL10LineDown">−1</button>
+          <strong style="font-family:'JetBrains Mono',monospace;color:#fff;min-width:44px;text-align:center">+${activeLine}</strong>
+          <button type="button" class="l10-step-btn" id="btnL10LineUp">+1</button>
+          ${customLineVal !== null ? `<button type="button" class="l10-step-btn" id="btnL10LineReset" title="Restaurar línea sugerida">↺</button>` : ''}
+        </div>
+        <span class="l10-hit-pill ${hitCls}">Cumplido L${games.length}: ${hitCnt}/${games.length} (${hitPct}%)</span>
       </div>
       <div class="l10-chart-box">
-        <div class="l10-chart-hint">📊 <strong>${esc(metric.label)} — Últimos ${games.length} partidos</strong> (toca cualquier barra para ver día, fecha y TODAS sus estadísticas de ese juego):</div>
+        <div class="l10-chart-hint">📊 <strong>${esc(metric.label)} — Últimos ${games.length} partidos</strong> (verde = supera +${activeLine} · toca cualquier barra para ver el juego completo):</div>
         <div class="l10-bars-stage">
           <div class="l10-bars-inner">
-            <div class="l10-avg-line" style="bottom:${avgLineBottomPx}px"><span>Prom ${avgVal}</span></div>
+            <div class="l10-avg-line" style="bottom:${avgLineBottomPx}px"><span>Línea ${activeLine}</span></div>
             <div class="l10-bars-grid">${barsHtml}</div>
           </div>
         </div>
@@ -1200,6 +1228,7 @@ export function mountInjuryAndLast10Center(containerEl, match, deep) {
     const p = roster[idx];
     selectedPlayerIdx = idx;
     activeMetricKey = null;
+    customLineVal = null;
     selectedBarIdx = -1;
     showFullTable = false;
     if (!p || !p.id) {
@@ -1336,8 +1365,30 @@ export function mountInjuryAndLast10Center(containerEl, match, deep) {
     containerEl.querySelectorAll('[data-l10-metric]').forEach((b) => {
       b.addEventListener('click', () => {
         activeMetricKey = b.dataset.l10Metric;
+        customLineVal = null;
         renderAll();
       });
+    });
+
+    containerEl.querySelector('#btnL10LineDown')?.addEventListener('click', () => {
+      const mObj = currentLogData?.metrics?.find((md) => md.key === activeMetricKey) || currentLogData?.metrics?.[0];
+      const valsArr = (currentLogData?.chronological || []).map((g) => Number(g.metrics[mObj?.key] || 0));
+      const avgV = valsArr.length ? valsArr.reduce((a, b) => a + b, 0) / valsArr.length : 1;
+      const cur = customLineVal !== null ? customLineVal : Math.max(0.5, Math.floor(avgV) - 0.5);
+      customLineVal = Math.max(0.5, +(cur - 1).toFixed(1));
+      renderAll();
+    });
+    containerEl.querySelector('#btnL10LineUp')?.addEventListener('click', () => {
+      const mObj = currentLogData?.metrics?.find((md) => md.key === activeMetricKey) || currentLogData?.metrics?.[0];
+      const valsArr = (currentLogData?.chronological || []).map((g) => Number(g.metrics[mObj?.key] || 0));
+      const avgV = valsArr.length ? valsArr.reduce((a, b) => a + b, 0) / valsArr.length : 1;
+      const cur = customLineVal !== null ? customLineVal : Math.max(0.5, Math.floor(avgV) - 0.5);
+      customLineVal = +(cur + 1).toFixed(1);
+      renderAll();
+    });
+    containerEl.querySelector('#btnL10LineReset')?.addEventListener('click', () => {
+      customLineVal = null;
+      renderAll();
     });
 
     containerEl.querySelectorAll('[data-l10-bar]').forEach((b) => {
@@ -1383,4 +1434,121 @@ export function mountInjuryAndLast10Center(containerEl, match, deep) {
   } else {
     renderAll();
   }
+}
+
+
+// =========================================================================
+// 7. V36 REAL SOCCER L10 CORNERS & CARDS BOXSCORE AGGREGATOR (ELIMINATES FLAT 73.9%)
+// =========================================================================
+const soccerRealCcCache = new Map();
+
+export async function fetchSoccerMatchRealCornersCardsL10(match, deep) {
+  if (!match || match.sport !== 'soccer' || !match.leaguePath || match.leaguePath === 'soccer/all') return null;
+  const cacheKey = `${match.leaguePath}::${match.home?.id}::${match.away?.id}`;
+  const hit = soccerRealCcCache.get(cacheKey);
+  if (hit && Date.now() - hit.ts < CACHE_TTL) return hit.data;
+
+  const hGames = (deep?.homeGames || []).filter((g) => g.eventId).slice(0, 6);
+  const aGames = (deep?.awayGames || []).filter((g) => g.eventId).slice(0, 6);
+  if (!hGames.length && !aGames.length) return null;
+
+  const collectSide = async (games, teamId) => {
+    const out = [];
+    for (let i = 0; i < games.length; i += 3) {
+      const batch = games.slice(i, i + 3);
+      const res = await Promise.allSettled(
+        batch.map((g) => fetchTeamGameBoxscore(match.leaguePath, g.eventId, teamId))
+      );
+      for (const r of res) {
+        if (r.status !== 'fulfilled' || !r.value?.stats?.length) continue;
+        const byKey = new Map(r.value.stats.map((s) => [String(s.key || '').toLowerCase(), s]));
+        const readPair = (keys) => {
+          for (const k of keys) {
+            const st = byKey.get(k);
+            if (!st) continue;
+            const my = parseFloat(st.myVal);
+            const opp = parseFloat(st.oppVal);
+            if (Number.isFinite(my) && Number.isFinite(opp)) return { my, opp, tot: my + opp };
+          }
+          return null;
+        };
+        const corners = readPair(['woncorners', 'cornerkicks']);
+        const yc = readPair(['yellowcards']);
+        const rc = readPair(['redcards']);
+        const cards = yc
+          ? { my: yc.my + (rc?.my || 0), opp: yc.opp + (rc?.opp || 0), tot: yc.tot + (rc?.tot || 0) }
+          : null;
+        out.push({ corners, cards });
+      }
+    }
+    return out;
+  };
+
+  const [hRows, aRows] = await Promise.all([
+    collectSide(hGames, match.home.id),
+    collectSide(aGames, match.away.id),
+  ]);
+
+  const hC = hRows.map((x) => x.corners).filter(Boolean);
+  const aC = aRows.map((x) => x.corners).filter(Boolean);
+  const allC = [...hC, ...aC];
+  const hK = hRows.map((x) => x.cards).filter(Boolean);
+  const aK = aRows.map((x) => x.cards).filter(Boolean);
+  const allK = [...hK, ...aK];
+
+  const avgOf = (arr, fn) => (arr.length ? arr.reduce((s, x) => s + fn(x), 0) / arr.length : 0);
+  const pct = (hits, n) => (n ? Math.round((hits / n) * 100) : 0);
+
+  let cornersSummary = null;
+  if (allC.length >= 4) {
+    const proj =
+      hC.length && aC.length
+        ? +(((avgOf(hC, (x) => x.my) + avgOf(aC, (x) => x.opp)) / 2) + ((avgOf(aC, (x) => x.my) + avgOf(hC, (x) => x.opp)) / 2)).toFixed(1)
+        : +avgOf(allC, (x) => x.tot).toFixed(1);
+    const n = allC.length;
+    const o75 = allC.filter((x) => x.tot >= 8).length;
+    const o85 = allC.filter((x) => x.tot >= 9).length;
+    const o95 = allC.filter((x) => x.tot >= 10).length;
+    const u115 = allC.filter((x) => x.tot <= 11).length;
+    cornersSummary = {
+      n,
+      proj,
+      homeFor: +avgOf(hC, (x) => x.my).toFixed(1),
+      homeAg: +avgOf(hC, (x) => x.opp).toFixed(1),
+      awayFor: +avgOf(aC, (x) => x.my).toFixed(1),
+      awayAg: +avgOf(aC, (x) => x.opp).toFixed(1),
+      o75: { hits: o75, n, pct: pct(o75, n) },
+      o85: { hits: o85, n, pct: pct(o85, n) },
+      o95: { hits: o95, n, pct: pct(o95, n) },
+      u115: { hits: u115, n, pct: pct(u115, n) },
+    };
+  }
+
+  let cardsSummary = null;
+  if (allK.length >= 4) {
+    const proj =
+      hK.length && aK.length
+        ? +(((avgOf(hK, (x) => x.my) + avgOf(aK, (x) => x.opp)) / 2) + ((avgOf(aK, (x) => x.my) + avgOf(hK, (x) => x.opp)) / 2)).toFixed(1)
+        : +avgOf(allK, (x) => x.tot).toFixed(1);
+    const n = allK.length;
+    const o25 = allK.filter((x) => x.tot >= 3).length;
+    const o35 = allK.filter((x) => x.tot >= 4).length;
+    const o45 = allK.filter((x) => x.tot >= 5).length;
+    const u55 = allK.filter((x) => x.tot <= 5).length;
+    cardsSummary = {
+      n,
+      proj,
+      homeFor: +avgOf(hK, (x) => x.my).toFixed(1),
+      awayFor: +avgOf(aK, (x) => x.my).toFixed(1),
+      o25: { hits: o25, n, pct: pct(o25, n) },
+      o35: { hits: o35, n, pct: pct(o35, n) },
+      o45: { hits: o45, n, pct: pct(o45, n) },
+      u55: { hits: u55, n, pct: pct(u55, n) },
+      isTrap: pct(o25, n) < 60,
+    };
+  }
+
+  const out = { corners: cornersSummary, cards: cardsSummary };
+  soccerRealCcCache.set(cacheKey, { ts: Date.now(), data: out });
+  return out;
 }

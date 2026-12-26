@@ -261,6 +261,9 @@ export async function buildGlobalPropsCheatSheet(matches = [], { forceRefresh = 
                 (/^no\b/i.test(String(best.btnTop || '').trim()) || best.dir === 'under');
               if (isNoGoalFiller) continue;
               const hr = card.hitRates || {};
+              // V36: Enforce minimum real sample size (>= 5 games) so 1/1 backup players never pollute Top Props!
+              const realSampleN = hr.l10?.n ?? hr.l5?.n ?? 0;
+              if (realSampleN > 0 && realSampleN < 5) continue;
               const l10Pct = hr.l10?.pct ?? best.probPct;
               const l5Pct = hr.l5?.pct ?? l10Pct;
               const l20Pct = hr.l20?.pct ?? l10Pct;
@@ -1034,4 +1037,91 @@ export function buildNaturalEditorialSummary(match, deep) {
   const riskTxt = a.mainRiskScenario ? `Punto a vigilar: ${a.mainRiskScenario}` : '';
 
   return `${fav}${favRec ? ` (${favRec})` : ''} parte con ventaja frente a ${dog}${dogRec ? ` (${dogRec})` : ''} con una probabilidad estimada de ${rvProb}% (cuota ~${a.estOdds.toFixed(2)}x). ${injNote} ${totalTxt} ${riskTxt}`;
+}
+
+// =========================================================================
+// 11) V36: CALCULADORA DE COBERTURA (HEDGE) & DETECTOR DE CORRELACIÓN SGP
+// =========================================================================
+export function calculateHedgePlan({ origStake = 50, potentialPayout = 500, hedgeOdds = 2.1 }) {
+  const S = Math.max(1, Number(origStake) || 50);
+  const P = Math.max(S + 1, Number(potentialPayout) || 500);
+  const H = Math.max(1.02, Number(hedgeOdds) || 2.1);
+
+  // Equal guaranteed profit hedge: hedgeStake * H = P => hedgeStake = P / H
+  const equalHedgeStake = +(P / H).toFixed(2);
+  const totalRiskedEqual = +(S + equalHedgeStake).toFixed(2);
+  const guaranteedProfit = +(P - totalRiskedEqual).toFixed(2);
+  const roiPct = +((guaranteedProfit / S) * 100).toFixed(1);
+
+  // Break-even (recover original stake only if ticket loses): bStake * (H - 1) = S => bStake = S / (H - 1)
+  const breakEvenStake = +(S / Math.max(0.02, H - 1)).toFixed(2);
+  const profitIfWinBreakEven = +(P - S - breakEvenStake).toFixed(2);
+
+  return {
+    origStake: S,
+    potentialPayout: P,
+    hedgeOdds: H,
+    equalHedgeStake,
+    guaranteedProfit,
+    roiPct,
+    isProfitable: guaranteedProfit > 0,
+    breakEvenStake,
+    profitIfWinBreakEven,
+  };
+}
+
+export function analyzeParlaySgpCorrelations(legs = []) {
+  if (!Array.isArray(legs) || legs.length < 2) return [];
+  const byMatch = new Map();
+  for (const leg of legs) {
+    const baseUid = String(leg.matchUid || leg.uid || '').split('::')[0];
+    const key = leg.matchup || baseUid;
+    if (!byMatch.has(key)) byMatch.set(key, []);
+    byMatch.get(key).push(leg);
+  }
+
+  const insights = [];
+  for (const [matchup, group] of byMatch.entries()) {
+    if (group.length < 2) continue;
+    const txts = group.map((g) => String(g.pick || '').toLowerCase());
+    const hasUnder = txts.some((t) => /menos|↓|under|no anota|btts no/.test(t));
+    const hasOver = txts.some((t) => /m[aá]s de|↑|over|\+\s*\d|anota|btts s[ií]|tiro|gol|triple|puntos/.test(t));
+    const hasCornersOrShots = txts.some((t) => /c[oó]rner|tiro|arco/.test(t));
+    const hasSaves = txts.some((t) => /atajada|save/.test(t));
+    const hasBttsYes = txts.some((t) => /ambos anotan.*s[ií]|btts.*s[ií]/.test(t));
+    const hasUnderGoalsLow = txts.some((t) => /(?:menos|↓)\s*(?:1\.5|2\.5)\s*goles/.test(t));
+
+    if (hasUnderGoalsLow && (hasBttsYes || txts.some((t) => /anota gol|1\+\s*gol/.test(t)))) {
+      insights.push({
+        tone: 'neg',
+        matchup,
+        text: `🔴 Correlación Negativa en ${matchup}: mezclas Menos de goles con Ambos Anotan / Goleador — tus patas se estorban entre sí.`,
+      });
+    } else if (hasUnder && hasOver) {
+      insights.push({
+        tone: 'neg',
+        matchup,
+        text: `⚠️ Tensión SGP en ${matchup}: combinas una línea MENOS con una línea MÁS en el mismo partido — revisa que no se contradigan.`,
+      });
+    } else if (hasCornersOrShots && hasSaves) {
+      insights.push({
+        tone: 'pos',
+        matchup,
+        text: `🟢 Correlación Positiva en ${matchup}: Tiros/Córners altos y Atajadas de portero se ayudan directamente en el mismo guion de partido.`,
+      });
+    } else if (hasOver) {
+      insights.push({
+        tone: 'pos',
+        matchup,
+        text: `🟢 Correlación Favorable SGP en ${matchup}: ${group.length} patas alineadas al mismo ritmo ofensivo.`,
+      });
+    } else {
+      insights.push({
+        tone: 'neutral',
+        matchup,
+        text: `🔗 Mismo Partido (${matchup}): ${group.length} selecciones combinadas (probabilidad ajustada automáticamente por SGP).`,
+      });
+    }
+  }
+  return insights;
 }

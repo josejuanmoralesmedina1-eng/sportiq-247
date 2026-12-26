@@ -16,7 +16,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css?v=37" />
+  <link rel="stylesheet" href="./styles.css?v=38" />
 </head>
 <body>
   <!-- TOP 24/7 LIVE HUD -->
@@ -179,6 +179,14 @@
           <button class="pill" data-day="day2">🗓️ Pasado</button>
           <button class="pill" data-day="week">📆 +3–6 días</button>
         </div>
+
+        <div class="filter-group" id="timeSlotFilters">
+          <button class="pill active" data-timeslot="all" type="button">⏰ Todas horas</button>
+          <button class="pill" data-timeslot="before12" type="button">🌅 Antes 12 PM</button>
+          <button class="pill" data-timeslot="next2h" type="button">⚡ Próx. 2h</button>
+          <button class="pill" data-timeslot="afternoon" type="button">☀️ Tarde (12–18h)</button>
+          <button class="pill" data-timeslot="night" type="button">🌙 Noche (18h+)</button>
+        </div>
       </div>
 
       <div class="filter-group" id="sportFilters">
@@ -250,6 +258,7 @@
             <button class="pill active" data-apextab="props" type="button">🌟 Top Props del Día</button>
             <button class="pill" data-apextab="streaks" type="button">🔥 Rachas y Cuotas Bajando</button>
             <button class="pill" data-apextab="altcalc" type="button">⚖️ Calc. Líneas Alt</button>
+            <button class="pill" data-apextab="hedge" type="button">🛡️ Calc. Cobertura (Hedge)</button>
           </div>
           <button class="btn btn-ghost btn-sm" id="btnCloseApexHub" type="button">✕</button>
         </div>
@@ -1261,6 +1270,8 @@
   <!-- DEEP INVESTIGATION MODAL -->
   <div class="modal-backdrop" id="deepModal" aria-hidden="true">
     <div class="modal-panel">
+      <!-- V36 TOP LIVE TELEMETRY TICKER (Exact live clock, score & stat counters right above modal title!) -->
+      <div class="modal-live-ticker hidden" id="modalLiveTicker" aria-live="polite"></div>
       <div class="modal-header">
         <div>
           <span class="modal-league" id="modalLeague">LIGA</span>
@@ -1327,6 +1338,6 @@
   <!-- TOAST NOTIFICATION -->
   <div class="toast" id="toast"></div>
 
-  <script type="module" src="./js/app.js?v=38"></script>
+  <script type="module" src="./js/app.js?v=39"></script>
 </body>
 </html>

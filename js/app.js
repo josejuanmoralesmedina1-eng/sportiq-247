@@ -48,6 +48,8 @@ import {
   buildGlobalPropsCheatSheet,
   buildQuickStreaksBoard,
   calculateAltLineProbability,
+  calculateHedgePlan,
+  analyzeParlaySgpCorrelations,
   getSavedModelProfiles,
   saveCustomModelProfile,
   deleteCustomModelProfile,
@@ -85,7 +87,7 @@ import {
   TOTAL_SPECIALIZED_AIS,
 } from './council.js';
 import { analyzeMatchBuzzNLP } from './buzz_nlp.js';
-import { mountInjuryAndLast10Center } from './injury_lab.js';
+import { mountInjuryAndLast10Center, fetchSoccerMatchRealCornersCardsL10 } from './injury_lab.js';
 import { getCloudConfig, saveCloudConfig, testSupabaseConnection, isCloudSyncConfigured } from './cloud_sync.js';
 import {
   PRO_SYSTEMS,
@@ -106,6 +108,7 @@ const state = {
   viewMode: ['compact', 'table', 'cards'].includes(savedViewMode) ? savedViewMode : 'compact', // Default: clean Draftea-style compact view!
   matches: [],
   day: 'all',
+  timeSlot: 'all',
   sport: 'all',
   leagueId: 'all',
   tier: 'all',
@@ -160,6 +163,8 @@ const el = {
   upcomingNavBadge: document.getElementById('upcomingNavBadge'),
   historyNavBadge: document.getElementById('historyNavBadge'),
   dayFilters: document.getElementById('dayFilters'),
+  timeSlotFilters: document.getElementById('timeSlotFilters'),
+  modalLiveTicker: document.getElementById('modalLiveTicker'),
   radarView: document.getElementById('radarView'),
   chartsView: document.getElementById('chartsView'),
   scannerView: document.getElementById('scannerView'),
@@ -386,6 +391,7 @@ function setActiveView(view) {
 
   // Hide day/status controls on pure Live tab since all live matches are happening right now
   if (el.dayFilters) el.dayFilters.classList.toggle('hidden', normalized === 'live');
+  if (el.timeSlotFilters) el.timeSlotFilters.classList.toggle('hidden', normalized === 'live');
   if (el.statusFilter) el.statusFilter.classList.toggle('hidden', normalized === 'live');
 
   if (isFeed) {
@@ -736,6 +742,34 @@ function selectSportOrLeague(sport, leagueId = 'all', showAllMatchesOfSelection 
 // =========================================================================
 // KPIs & INTELLIGENT FUZZY / ALIAS SEARCH FILTERING
 // =========================================================================
+function matchPassesTimeSlot(m, slot) {
+  if (!slot || slot === 'all') return true;
+  if (!m?.dateISO) return false;
+  const ms = new Date(m.dateISO).getTime();
+  if (!Number.isFinite(ms)) return false;
+  if (slot === 'next2h') {
+    const diff = ms - Date.now();
+    return diff >= -15 * 60 * 1000 && diff <= 2 * 3600 * 1000;
+  }
+  // Exact local hour in America/Mexico_City (CDMX)
+  let hr = null;
+  try {
+    const hStr = new Intl.DateTimeFormat('en-US', {
+      hour: '2-digit',
+      hour12: false,
+      timeZone: APP_CONFIG.timezone || 'America/Mexico_City',
+    }).format(new Date(ms));
+    hr = parseInt(hStr, 10) % 24;
+  } catch {
+    hr = new Date(ms).getHours();
+  }
+  if (!Number.isFinite(hr)) return false;
+  if (slot === 'before12') return hr < 12;
+  if (slot === 'afternoon') return hr >= 12 && hr < 18;
+  if (slot === 'night') return hr >= 18;
+  return true;
+}
+
 function getActiveScopeMatches() {
   const isLiveTab = state.view === 'live';
   return state.matches.filter((m) => {
@@ -745,6 +779,7 @@ function getActiveScopeMatches() {
     } else {
       if (m.state === 'in') return false;
       if (state.day !== 'all' && m.dayKey !== state.day) return false;
+      if (state.timeSlot !== 'all' && !matchPassesTimeSlot(m, state.timeSlot)) return false;
       if (state.status !== 'all' && m.state !== state.status) return false;
     }
     if (state.sport !== 'all') {
@@ -1628,11 +1663,38 @@ function renderHistoryView() {
         </div>
       </div>`;
 
+    const calibHtml = fa.byTier?.length
+      ? `<div class="calib-grid">
+           ${fa.byTier
+             .map((t) => {
+               const midMatch = String(t.label || '').match(/(\d+)/);
+               const expectedPct = /85\+/.test(t.label) ? 88 : /75/.test(t.label) ? 80 : /70/.test(t.label) ? 72 : /60/.test(t.label) ? 65 : midMatch ? Math.min(90, Number(midMatch[1])) : 55;
+               const actualPct = Number(t.winPct || 0);
+               const wellCalib = actualPct >= expectedPct - 5;
+               return `
+                 <div class="calib-card">
+                   <div style="display:flex;justify-content:space-between;align-items:center;gap:4px">
+                     <strong>${escapeHtml(t.label)}</strong>
+                     <span style="font-size:10.5px;color:${wellCalib ? '#34d399' : '#fbbf24'};font-weight:800">${actualPct}% real</span>
+                   </div>
+                   <div class="calib-bars">
+                     <div style="font-size:10px;color:#94a3b8">Esperado ~${expectedPct}%</div>
+                     <div class="calib-bar-track"><div class="calib-bar-fill" style="width:${Math.min(100, expectedPct)}%;background:#38bdf8"></div></div>
+                     <div style="font-size:10px;color:#cbd5e1">Real ${actualPct}% (${t.hits}/${t.total})</div>
+                     <div class="calib-bar-track"><div class="calib-bar-fill" style="width:${Math.min(100, actualPct)}%;background:${wellCalib ? '#10b981' : '#f59e0b'}"></div></div>
+                   </div>
+                 </div>`;
+             })
+             .join('')}
+         </div>`
+      : '';
+
     roiTablesWrap.innerHTML = `
       <div class="deep-card" style="grid-column:1/-1">
-        <h4>📊 Auditoría Financiera Real: Yield, Cuota Promedio, CLV y ROI por Bloque</h4>
+        <h4>📊 Auditoría Financiera Real: Yield, Cuota Promedio, CLV y Calibración (Prometido vs Real)</h4>
         ${finStripHtml}
         <div class="mt-table-scroll">${tierRoiHtml}</div>
+        ${calibHtml ? `<div style="margin-top:10px"><div style="font-size:11.5px;font-weight:800;color:#cbd5e1">📐 Curva de Calibración Real (Probabilidad Prometida vs Acierto Verificado)</div>${calibHtml}</div>` : ''}
       </div>
       <div class="deep-card">
         <h4>🏆 ROI Real por Sistema y Rango de Cuota ($100/pick)</h4>
@@ -1702,6 +1764,7 @@ function renderHistoryView() {
           .map((sb) => {
             const active = state.histSport === sb.sport ? 'active' : '';
             const hasVerif = sb.total > 0;
+            const isDrifting = hasVerif && sb.total >= 8 && sb.hitPct < 60;
             return `
               <button type="button" class="sb-mini-card ${active}" data-sb-sport="${escapeHtml(sb.sport)}" title="Haz clic para filtrar los partidos de ${escapeHtml(sb.label)} y ver cuáles SÍ y cuáles NO">
                 <div class="sb-mc-top">
@@ -1729,6 +1792,7 @@ function renderHistoryView() {
                       : `<span>🔒 ${sb.pendingMatches} sellado(s)</span><span>Sin inventos</span>`
                   }
                 </div>
+                ${isDrifting ? `<span class="drift-alert-pill">⚠️ Auto-Freno · Reducir stake</span>` : ''}
               </button>`;
           })
           .join('')
@@ -2247,10 +2311,223 @@ async function loadDrafteaNewsOnce() {
 }
 
 // =========================================================================
+// V36 TOP-OF-MODAL LIVE TELEMETRY STRIP (Minute/Clock + Live Counters)
+// =========================================================================
+function buildModalLiveTickerHtml(m, deep = null) {
+  if (!m) return '';
+  const isLive = m.state === 'in';
+  const isPost = m.state === 'post';
+  const hScore = parseInt(m.home?.score ?? '0', 10) || 0;
+  const aScore = parseInt(m.away?.score ?? '0', 10) || 0;
+  const chips = [];
+  let siegeHtml = '';
+
+  const teamsBox = deep?.rawSummary?.boxscore?.teams;
+  const readBoxPair = (namesList) => {
+    if (!Array.isArray(teamsBox) || teamsBox.length < 2) return null;
+    const bH = teamsBox.find((t) => String(t.team?.id) === String(m.home.id)) || teamsBox[0];
+    const bA = teamsBox.find((t) => String(t.team?.id) === String(m.away.id)) || teamsBox[1];
+    const findVal = (tb) => {
+      for (const nm of namesList) {
+        const st = (tb?.statistics || []).find((s) => String(s.name || '').toLowerCase() === nm);
+        if (st && st.displayValue !== undefined && st.displayValue !== '') return String(st.displayValue);
+      }
+      return null;
+    };
+    const hvRaw = findVal(bH);
+    const avRaw = findVal(bA);
+    if (hvRaw === null && avRaw === null) return null;
+    const numOf = (raw) => {
+      if (raw === null) return null;
+      const mFirst = String(raw).trim().match(/^(-?\d+(?:\.\d+)?)/);
+      return mFirst ? parseFloat(mFirst[1]) : null;
+    };
+    const hN = numOf(hvRaw);
+    const aN = numOf(avRaw);
+    return { hvRaw: hvRaw ?? '0', avRaw: avRaw ?? '0', hN, aN, tot: hN !== null && aN !== null ? +(hN + aN).toFixed(1) : null };
+  };
+
+  if (isLive || isPost) {
+    const scoreLbl = m.sport === 'soccer' || m.sport === 'nhl' ? 'Goles' : m.sport === 'mlb' ? 'Carreras' : 'Puntos';
+    chips.push({ icon: m.emoji, label: scoreLbl, total: String(hScore + aScore), split: `${hScore}-${aScore}` });
+
+    if (m.sport === 'soccer') {
+      const cor = readBoxPair(['woncorners', 'cornerkicks']);
+      const sh = readBoxPair(['totalshots', 'shotssummary']);
+      const sot = readBoxPair(['shotsontarget']);
+      let sav = readBoxPair(['saves']);
+      if (!sav && sot && sot.hN !== null && sot.aN !== null) {
+        const hSv = Math.max(0, Math.round(sot.aN - aScore));
+        const aSv = Math.max(0, Math.round(sot.hN - hScore));
+        sav = { hN: hSv, aN: aSv, tot: hSv + aSv };
+      }
+      let yc = readBoxPair(['yellowcards']);
+      const rc = readBoxPair(['redcards']);
+      if (!yc && Array.isArray(deep?.rawSummary?.keyEvents)) {
+        let hK = 0, aK = 0;
+        for (const ke of deep.rawSummary.keyEvents) {
+          const kt = String(ke?.type?.text || '').toLowerCase();
+          if (!/yellow|red/.test(kt)) continue;
+          if (String(ke?.team?.id) === String(m.home.id)) hK++;
+          else if (String(ke?.team?.id) === String(m.away.id)) aK++;
+        }
+        yc = { hN: hK, aN: aK, tot: hK + aK };
+      }
+      const pos = readBoxPair(['possessionpct']);
+      if (cor && cor.tot !== null) chips.push({ icon: '🚩', label: 'Córners', total: String(cor.tot), split: `${cor.hN}-${cor.aN}` });
+      if (sh && sh.tot !== null) chips.push({ icon: '🎯', label: 'Tiros', total: String(sh.tot), split: `${sh.hN}-${sh.aN}` });
+      if (sot && sot.tot !== null) chips.push({ icon: '🥅', label: 'Al Arco', total: String(sot.tot), split: `${sot.hN}-${sot.aN}` });
+      if (sav && sav.tot !== null) chips.push({ icon: '🧤', label: 'Atajadas', total: String(sav.tot), split: `${sav.hN}-${sav.aN}` });
+      if (yc && yc.tot !== null) {
+        const hCards = (yc.hN || 0) + (rc?.hN || 0);
+        const aCards = (yc.aN || 0) + (rc?.aN || 0);
+        chips.push({ icon: '🟨', label: 'Tarjetas', total: String(hCards + aCards), split: `${hCards}-${aCards}` });
+      }
+      if (pos && pos.hN !== null && pos.aN !== null) chips.push({ icon: '📊', label: 'Posesión', total: `${Math.round(pos.hN)}%-${Math.round(pos.aN)}%`, split: '' });
+
+      // V36 Live Siege Trigger (when one team dominates shots/corners while tied or trailing!)
+      if (isLive && sh && sh.hN !== null && sh.aN !== null) {
+        if (sh.hN - sh.aN >= 6 && hScore <= aScore) {
+          siegeHtml = `<span class="mlt-siege-pill">🔥 Asedio en vivo: ${escapeHtml(m.home.name)} (${sh.hN}-${sh.aN} tiros${cor ? `, ${cor.hN}-${cor.aN} córners` : ''})</span>`;
+        } else if (sh.aN - sh.hN >= 6 && aScore <= hScore) {
+          siegeHtml = `<span class="mlt-siege-pill">🔥 Asedio en vivo: ${escapeHtml(m.away.name)} (${sh.aN}-${sh.hN} tiros${cor ? `, ${cor.aN}-${cor.hN} córners` : ''})</span>`;
+        }
+      }
+    } else if (['nba', 'ncaab', 'ncaaw', 'euroleague'].includes(m.sport)) {
+      const reb = readBoxPair(['totalrebounds', 'rebounds']);
+      const ast = readBoxPair(['assists']);
+      const tpm = readBoxPair(['threepointfieldgoalsmade-threepointfieldgoalsattempted', 'threepointfieldgoalsmade']);
+      const stl = readBoxPair(['steals']);
+      const blk = readBoxPair(['blocks']);
+      const fg = readBoxPair(['fieldgoalpct']);
+      if (reb && reb.tot !== null) chips.push({ icon: '💪', label: 'Rebotes', total: String(reb.tot), split: `${reb.hN}-${reb.aN}` });
+      if (ast && ast.tot !== null) chips.push({ icon: '🤝', label: 'Asist.', total: String(ast.tot), split: `${ast.hN}-${ast.aN}` });
+      if (tpm && tpm.tot !== null) chips.push({ icon: '🌀', label: 'Triples', total: String(tpm.tot), split: `${tpm.hN}-${tpm.aN}` });
+      if (stl && stl.tot !== null) chips.push({ icon: '⚡', label: 'Robos', total: String(stl.tot), split: `${stl.hN}-${stl.aN}` });
+      if (blk && blk.tot !== null) chips.push({ icon: '🖐️', label: 'Bloqueos', total: String(blk.tot), split: `${blk.hN}-${blk.aN}` });
+      if (fg && fg.hN !== null && fg.aN !== null) chips.push({ icon: '🎯', label: 'FG%', total: `${fg.hN}%-${fg.aN}%`, split: '' });
+    } else if (m.sport === 'nfl' || m.sport === 'ncaaf') {
+      const yds = readBoxPair(['totalyards']);
+      const pass = readBoxPair(['netpassingyards']);
+      const rush = readBoxPair(['rushingyards']);
+      const to = readBoxPair(['turnovers']);
+      const fd = readBoxPair(['firstdowns']);
+      if (yds && yds.tot !== null) chips.push({ icon: '📏', label: 'Yds Totales', total: String(yds.tot), split: `${yds.hN}-${yds.aN}` });
+      if (pass && pass.tot !== null) chips.push({ icon: '🎯', label: 'Yds Pase', total: String(pass.tot), split: `${pass.hN}-${pass.aN}` });
+      if (rush && rush.tot !== null) chips.push({ icon: '🏃', label: 'Yds Tierra', total: String(rush.tot), split: `${rush.hN}-${rush.aN}` });
+      if (to && to.tot !== null) chips.push({ icon: '🔄', label: 'Pérdidas', total: String(to.tot), split: `${to.hN}-${to.aN}` });
+      if (fd && fd.tot !== null) chips.push({ icon: '📐', label: '1st Downs', total: String(fd.tot), split: `${fd.hN}-${fd.aN}` });
+    } else if (m.sport === 'nhl') {
+      const sh = readBoxPair(['shotstotal', 'shots']);
+      const sav = readBoxPair(['saves']);
+      const hits = readBoxPair(['hits']);
+      if (sh && sh.tot !== null) chips.push({ icon: '🎯', label: 'Tiros', total: String(sh.tot), split: `${sh.hN}-${sh.aN}` });
+      if (sav && sav.tot !== null) chips.push({ icon: '🧤', label: 'Atajadas', total: String(sav.tot), split: `${sav.hN}-${sav.aN}` });
+      if (hits && hits.tot !== null) chips.push({ icon: '💥', label: 'Golpes', total: String(hits.tot), split: `${hits.hN}-${hits.aN}` });
+    } else if (deep?.liveBoxStats?.length) {
+      for (const bs of deep.liveBoxStats.slice(0, 4)) {
+        chips.push({ icon: '📊', label: bs.label, total: `${bs.homeVal}-${bs.awayVal}`, split: '' });
+      }
+    }
+
+    const clockText = m.statusDetail || (isLive ? 'EN VIVO' : 'FINAL');
+    const chipsHtml = chips
+      .map(
+        (c) =>
+          `<span class="mlt-chip">${c.icon} ${escapeHtml(c.label)}: <strong>${escapeHtml(c.total)}</strong>${c.split ? ` <small>(${escapeHtml(c.split)})</small>` : ''}</span>`
+      )
+      .join('');
+
+    return {
+      cls: isLive ? 'mlt-live' : 'mlt-post',
+      html: `
+        <div class="mlt-top-row">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+            <span class="mlt-status-pill">${isLive ? '🔴 EN VIVO' : '🏁 FINAL'} · ${escapeHtml(clockText)}</span>
+            <span class="mlt-score-big">${escapeHtml(m.home.name)} ${hScore} - ${aScore} ${escapeHtml(m.away.name)}</span>
+            ${siegeHtml}
+          </div>
+          ${isLive ? `<button type="button" class="mlt-refresh-btn" id="btnRefreshLiveTicker">🔄 Actualizar</button>` : `<span class="mlt-hint">Totales oficiales del partido (Loc-Vis)</span>`}
+        </div>
+        <div class="mlt-chips">${chipsHtml || '<span class="mlt-hint">Cargando estadísticas en vivo...</span>'}</div>
+      `,
+    };
+  }
+
+  // Pre-match: show clean expected-totals preview strip right at the top that switches to LIVE counters at kickoff!
+  const smList = m.analysis?.statMarkets || [];
+  const findProj = (key) => {
+    const row = smList.find((r) => r.key === key);
+    if (!row?.projection) return null;
+    const mt = String(row.projection).match(/~\s*(\d+(?:\.\d+)?)/);
+    return mt ? mt[1] : null;
+  };
+  const totEst = m.analysis?.smartTotal?.projected ?? m.analysis?.poisson?.expectedTotal ?? findProj('goals') ?? findProj('points');
+  if (totEst) chips.push({ icon: m.emoji, label: m.sport === 'soccer' || m.sport === 'nhl' ? 'Est. Goles' : 'Est. Puntos', total: `~${totEst}`, split: '' });
+  if (m.sport === 'soccer') {
+    const cP = findProj('corners');
+    const shP = findProj('shots');
+    const sotP = findProj('sot');
+    const kP = findProj('cards');
+    if (cP) chips.push({ icon: '🚩', label: 'Est. Córners', total: `~${cP}`, split: '' });
+    if (shP) chips.push({ icon: '🎯', label: 'Est. Tiros', total: `~${shP}`, split: '' });
+    if (sotP) chips.push({ icon: '🥅', label: 'Al Arco', total: `~${sotP}`, split: '' });
+    if (kP) chips.push({ icon: '🟨', label: 'Est. Tarjetas', total: `~${kP}`, split: '' });
+  } else if (['nba', 'ncaab', 'ncaaw', 'euroleague'].includes(m.sport)) {
+    const rP = findProj('rebounds');
+    const aP = findProj('assists');
+    const tP = findProj('threes');
+    if (rP) chips.push({ icon: '💪', label: 'Est. Rebotes', total: `~${rP}`, split: '' });
+    if (aP) chips.push({ icon: '🤝', label: 'Est. Asist.', total: `~${aP}`, split: '' });
+    if (tP) chips.push({ icon: '🌀', label: 'Est. Triples', total: `~${tP}`, split: '' });
+  } else if (m.sport === 'nfl' || m.sport === 'ncaaf') {
+    const pP = findProj('passing');
+    const rP = findProj('rushing');
+    if (pP) chips.push({ icon: '🎯', label: 'Est. Pase', total: `~${pP} yds`, split: '' });
+    if (rP) chips.push({ icon: '🏃', label: 'Est. Tierra', total: `~${rP} yds`, split: '' });
+  }
+  const diffMs = m.dateISO ? new Date(m.dateISO).getTime() - Date.now() : NaN;
+  let cdTxt = m.dateISO ? `${formatLocalDateShort(m.dateISO)} CDMX` : 'Próximo';
+  if (Number.isFinite(diffMs) && diffMs > 0) {
+    const mins = Math.floor(diffMs / 60000);
+    const hrs = Math.floor(mins / 60);
+    const remM = mins % 60;
+    cdTxt = hrs >= 24 ? `${formatLocalDateShort(m.dateISO)} CDMX` : hrs > 0 ? `Faltan ${hrs}h ${remM}m` : `Faltan ${remM}m`;
+  }
+  return {
+    cls: 'mlt-pre',
+    html: `
+      <div class="mlt-top-row">
+        <span class="mlt-status-pill">⏳ PRE-PARTIDO · ${escapeHtml(cdTxt)}</span>
+        <span class="mlt-hint">🔴 Al iniciar verás aquí minuto y conteo en vivo (goles, córners, tiros, atajadas, rebotes...)</span>
+      </div>
+      ${chips.length ? `<div class="mlt-chips">${chips.map((c) => `<span class="mlt-chip">${c.icon} ${escapeHtml(c.label)}: <strong>${escapeHtml(c.total)}</strong></span>`).join('')}</div>` : ''}
+    `,
+  };
+}
+
+function mountModalLiveTicker(m, deep = null) {
+  if (!el.modalLiveTicker) return;
+  const built = buildModalLiveTickerHtml(m, deep);
+  if (!built) {
+    el.modalLiveTicker.classList.add('hidden');
+    el.modalLiveTicker.innerHTML = '';
+    return;
+  }
+  el.modalLiveTicker.className = `modal-live-ticker ${built.cls}`;
+  el.modalLiveTicker.innerHTML = built.html;
+  el.modalLiveTicker.querySelector('#btnRefreshLiveTicker')?.addEventListener('click', () => {
+    showToast('🔄 Actualizando minuto y estadísticas en vivo...');
+    openDeepModal(m);
+  });
+}
+
+// =========================================================================
 // 5-TAB DEEP INVESTIGATION MODAL (V4 QUANT + OFFICIAL + COMMENTATORS)
 // =========================================================================
 async function openDeepModal(m, activeTab = 'overview') {
   logMatchViewSilently(m);
+  mountModalLiveTicker(m, null);
   el.modalLeague.textContent = `${m.emoji} ${m.leagueLabel}`;
   el.modalTitle.textContent = `${m.home.fullName} vs ${m.away.fullName}`;
   el.modalSub.textContent = `${formatLocalDateShort(m.dateISO)} CDMX · ${m.venue.name}${m.venue.city ? ', ' + m.venue.city : ''}${m.broadcast ? ' · 📺 ' + m.broadcast : ''}`;
@@ -2265,6 +2542,7 @@ async function openDeepModal(m, activeTab = 'overview') {
   el.deepModal.setAttribute('aria-hidden', 'false');
 
   const deep = await runFullMatchInvestigation(m);
+  mountModalLiveTicker(m, deep);
   const { analysis } = m;
   const rv = deep.refinedVerdict;
   const w = deep.weather;
@@ -3103,6 +3381,7 @@ async function openDeepModal(m, activeTab = 'overview') {
       <div class="deep-card full">
         <div class="easy-section-head">🎯 2. Apuestas: Lo Que Va a Pasar (Mercados y Jugadores del Partido)</div>
         <div id="drafteaMarketsMount"></div>
+        ${m.sport === 'soccer' ? `<div id="soccerRealCornersCardsMount"></div>` : ''}
         <div id="drafteaPlayersPhotoMount" class="dp-section-wrap"></div>
       </div>
 
@@ -3752,6 +4031,64 @@ async function openDeepModal(m, activeTab = 'overview') {
   renderDrafteaPlayerPhotoCards();
   mountInjuryAndLast10Center(document.getElementById('modalInjuryLast10Mount'), m, deep);
 
+  // V36 Real Soccer L10 Corners & Cards + Official Referee Inspector (async, non-blocking)
+  const socCcMount = document.getElementById('soccerRealCornersCardsMount');
+  if (socCcMount && m.sport === 'soccer') {
+    const refNames = deep?.officialInfo?.referees || [];
+    socCcMount.innerHTML = `<div class="soccer-real-l10-box"><div style="font-size:12px;color:#7dd3fc">⏳ Calculando Córners y Tarjetas reales de los últimos partidos de ${escapeHtml(m.home.name)} y ${escapeHtml(m.away.name)}...</div></div>`;
+    fetchSoccerMatchRealCornersCardsL10(m, deep)
+      .then((cc) => {
+        if (!socCcMount.isConnected) return;
+        if (!cc || (!cc.corners && !cc.cards)) {
+          socCcMount.innerHTML = '';
+          return;
+        }
+        const badgeTone = (p) => (p >= 80 ? 'p-hi' : p >= 65 ? 'p-mid' : 'p-warn');
+        const c = cc.corners;
+        const k = cc.cards;
+        socCcMount.innerHTML = `
+          <div class="soccer-real-l10-box">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+              <strong style="font-size:13px;color:#f8fafc">📊 Córners y Tarjetas REALES (Últimos Partidos ESPN)</strong>
+              ${refNames.length ? `<span class="s-pill" style="background:rgba(245,158,11,0.18);border-color:rgba(251,191,36,0.45);color:#fde68a">⚖️ Árbitro: ${escapeHtml(refNames[0])}</span>` : ''}
+            </div>
+            <div class="soccer-real-l10-grid">
+              ${
+                c
+                  ? `<div style="background:rgba(9,13,24,0.72);padding:9px 11px;border-radius:9px;border:1px solid rgba(148,163,184,0.18)">
+                       <div style="font-size:12px;font-weight:800;color:#7dd3fc;margin-bottom:5px">🚩 Córners Reales · Proy: ~${c.proj} <small style="color:#94a3b8">(${c.n} juegos)</small></div>
+                       <div style="font-size:11px;color:#94a3b8;margin-bottom:6px">${escapeHtml(m.home.name)}: ${c.homeFor} favor / ${c.homeAg} contra · ${escapeHtml(m.away.name)}: ${c.awayFor} favor / ${c.awayAg} contra</div>
+                       <div style="display:flex;gap:5px;flex-wrap:wrap">
+                         <span class="mt-prob-badge ${badgeTone(c.o75.pct)}">+7.5: ${c.o75.hits}/${c.o75.n} (${c.o75.pct}%)</span>
+                         <span class="mt-prob-badge ${badgeTone(c.o85.pct)}">+8.5: ${c.o85.hits}/${c.o85.n} (${c.o85.pct}%)</span>
+                         <span class="mt-prob-badge ${badgeTone(c.o95.pct)}">+9.5: ${c.o95.hits}/${c.o95.n} (${c.o95.pct}%)</span>
+                         <span class="mt-prob-badge ${badgeTone(c.u115.pct)}">-11.5: ${c.u115.hits}/${c.u115.n} (${c.u115.pct}%)</span>
+                       </div>
+                     </div>`
+                  : ''
+              }
+              ${
+                k
+                  ? `<div style="background:rgba(9,13,24,0.72);padding:9px 11px;border-radius:9px;border:1px solid rgba(148,163,184,0.18)">
+                       <div style="font-size:12px;font-weight:800;color:#fde68a;margin-bottom:5px">🟨 Tarjetas Reales · Proy: ~${k.proj} <small style="color:#94a3b8">(${k.n} juegos)</small>${k.isTrap ? ' <span style="color:#f87171">⚠️ TRAMPA en +2.5</span>' : ''}</div>
+                       <div style="font-size:11px;color:#94a3b8;margin-bottom:6px">Propias prom.: ${escapeHtml(m.home.name)} ${k.homeFor} · ${escapeHtml(m.away.name)} ${k.awayFor}</div>
+                       <div style="display:flex;gap:5px;flex-wrap:wrap">
+                         <span class="mt-prob-badge ${badgeTone(k.o25.pct)}">+2.5: ${k.o25.hits}/${k.o25.n} (${k.o25.pct}%)</span>
+                         <span class="mt-prob-badge ${badgeTone(k.o35.pct)}">+3.5: ${k.o35.hits}/${k.o35.n} (${k.o35.pct}%)</span>
+                         <span class="mt-prob-badge ${badgeTone(k.o45.pct)}">+4.5: ${k.o45.hits}/${k.o45.n} (${k.o45.pct}%)</span>
+                         <span class="mt-prob-badge ${badgeTone(k.u55.pct)}">-5.5: ${k.u55.hits}/${k.u55.n} (${k.u55.pct}%)</span>
+                       </div>
+                     </div>`
+                  : ''
+              }
+            </div>
+          </div>`;
+      })
+      .catch(() => {
+        if (socCcMount.isConnected) socCcMount.innerHTML = '';
+      });
+  }
+
   const tacMount = document.getElementById('modalTactical1v1Mount');
   if (tacMount) {
     tacMount.innerHTML = renderTacticalMatchupPanel(m, m._tacticalIntel || null);
@@ -3979,9 +4316,15 @@ function renderParlay() {
     }
   }
 
-  el.parlayWarnings.innerHTML = metrics.warnings
-    .map((w) => `<div class="warn-box">${escapeHtml(w)}</div>`)
+  const sgpInsights = analyzeParlaySgpCorrelations(parlay.legs);
+  const sgpHtml = sgpInsights
+    .map((x) => `<div class="sgp-corr-box ${escapeHtml(x.tone)}">${escapeHtml(x.text)}</div>`)
     .join('');
+  el.parlayWarnings.innerHTML =
+    sgpHtml +
+    metrics.warnings
+      .map((w) => `<div class="warn-box">${escapeHtml(w)}</div>`)
+      .join('');
 
   if (!parlay.legs.length) {
     el.parlayLegs.innerHTML = `
@@ -6031,6 +6374,40 @@ function bindEvents() {
         document.getElementById(id)?.addEventListener('change', runAltCalc);
       });
       runAltCalc();
+    } else if (apexTab === 'hedge') {
+      apexBody.innerHTML = `
+        <div class="altcalc-grid">
+          <label class="calc-field"><span>Apuesta Original ($)</span><input type="number" id="hgStake" value="50" min="1" step="5" /></label>
+          <label class="calc-field"><span>Pago Potencial si Ganas ($)</span><input type="number" id="hgPayout" value="500" min="2" step="10" /></label>
+          <label class="calc-field"><span>Cuota del Lado Contrario (x)</span><input type="number" id="hgOdds" value="2.10" min="1.05" step="0.05" /></label>
+        </div>
+        <div id="hgOutBox" class="calc-result-box" style="margin-top:8px"></div>
+      `;
+      const runHedgeCalc = () => {
+        const res = calculateHedgePlan({
+          origStake: document.getElementById('hgStake')?.value,
+          potentialPayout: document.getElementById('hgPayout')?.value,
+          hedgeOdds: document.getElementById('hgOdds')?.value,
+        });
+        const out = document.getElementById('hgOutBox');
+        if (!out || !res) return;
+        out.innerHTML = res.isProfitable
+          ? `
+            <div>
+              <strong style="color:#34d399">🛡️ Cobertura Ganancia Segura: Mete $${res.equalHedgeStake.toLocaleString('es-MX')} MXN al rival (${res.hedgeOdds.toFixed(2)}x)</strong>
+              <div style="font-size:12px;color:#cbd5e1;margin-top:4px">
+                ✅ Pase lo que pase aseguras <strong style="color:#34d399">+$${res.guaranteedProfit.toLocaleString('es-MX')} MXN netos</strong> (+${res.roiPct}% sobre tu apuesta original de $${res.origStake}).
+              </div>
+              <div style="font-size:11.5px;color:#94a3b8;margin-top:4px">
+                ⚖️ Opción solo salvar inversión: mete <strong>$${res.breakEvenStake.toLocaleString('es-MX')} MXN</strong> al rival → si fallas sales $0 (no pierdes nada), si aciertas ganas <strong>+$${res.profitIfWinBreakEven.toLocaleString('es-MX')} MXN</strong>.
+              </div>
+            </div>`
+          : `<div style="color:#fca5a5;font-size:12px">⚠️ Con esa cuota (${res.hedgeOdds.toFixed(2)}x) y pago ($${res.potentialPayout}), cubrir igualado no deja ganancia positiva (necesitas mayor pago potencial o cuota contraria más alta).</div>`;
+      };
+      ['hgStake', 'hgPayout', 'hgOdds'].forEach((id) => {
+        document.getElementById(id)?.addEventListener('input', runHedgeCalc);
+      });
+      runHedgeCalc();
     }
 
     apexBody.querySelectorAll('[data-apex-open]').forEach((node) => {
@@ -6160,6 +6537,16 @@ function bindEvents() {
       btn.classList.add('active');
       state.day = btn.dataset.day;
       renderSportDropdownMenu();
+      renderMatches();
+    });
+  });
+
+  // V36 Time-Slot pills (Antes 12 PM / Próx 2h / Tarde / Noche)
+  document.querySelectorAll('#timeSlotFilters .pill').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#timeSlotFilters .pill').forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      state.timeSlot = btn.dataset.timeslot;
       renderMatches();
     });
   });
@@ -6490,6 +6877,10 @@ function bindEvents() {
   const closeModal = () => {
     el.deepModal.classList.remove('open');
     el.deepModal.setAttribute('aria-hidden', 'true');
+    if (el.modalLiveTicker) {
+      el.modalLiveTicker.classList.add('hidden');
+      el.modalLiveTicker.innerHTML = '';
+    }
   };
   document.getElementById('btnCloseModal').addEventListener('click', closeModal);
   el.deepModal.addEventListener('click', (e) => {
