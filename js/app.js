@@ -1668,7 +1668,7 @@ function renderHistoryView() {
            ${fa.byTier
              .map((t) => {
                const midMatch = String(t.label || '').match(/(\d+)/);
-               const expectedPct = /85\+/.test(t.label) ? 88 : /75/.test(t.label) ? 80 : /70/.test(t.label) ? 72 : /60/.test(t.label) ? 65 : midMatch ? Math.min(90, Number(midMatch[1])) : 55;
+               const expectedPct = /<\s*70/.test(t.label) ? 58 : /90\+/.test(t.label) ? 92 : /85/.test(t.label) ? 87 : /80/.test(t.label) ? 82 : /75/.test(t.label) ? 77 : /70/.test(t.label) ? 72 : midMatch ? Math.min(90, Number(midMatch[1])) : 55;
                const actualPct = Number(t.winPct || 0);
                const wellCalib = actualPct >= expectedPct - 5;
                return `
