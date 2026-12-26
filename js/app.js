@@ -1380,7 +1380,7 @@ function renderMatchTableCard(m) {
                 const rowPick = isLiveWinnerRow ? `🔴 En Vivo: ${liveIntel.liveFavName}` : r.pickLabel;
                 const rowRec = isLiveWinnerRow ? `🔴 ${liveIntel.liveFavName}` : (r.recommendedPick || r.pickLabel);
                 const rowProb = isLiveWinnerRow ? displayProb : r.probPct;
-                const rowDetail = isLiveWinnerRow ? `Pre-partido: ${r.pickLabel} (${r.probPct}%)` : (r.detail || '');
+                const rowDetail = isLiveWinnerRow ? `Pre-partido: ${r.pickLabel} (${analysis.probPct}%)` : (r.detail || '');
                 return `
               <tr class="${r.key === 'winner' ? 'mt-row-main' : ''}">
                 <td class="mt-market-name">${r.icon} ${escapeHtml(r.name)}</td>
