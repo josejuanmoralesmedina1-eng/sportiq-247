@@ -1223,6 +1223,13 @@ export async function runFullMatchInvestigation(match) {
       if (tid === String(match.away.id) && list.length) injuries.away = mergeSide(injuries.away, list);
     }
   }
+  // V35: Keep match.home/away injury arrays & counts synchronized with hydrated summary.injuries
+  if (injuries.home.length || injuries.away.length) {
+    match.home.injuries = injuries.home;
+    match.home.injuriesCount = injuries.home.length;
+    match.away.injuries = injuries.away;
+    match.away.injuriesCount = injuries.away.length;
+  }
 
   const lineups = { home: [], away: [] };
   for (const rBlock of summary?.rosters || []) {

@@ -9,8 +9,166 @@ import { APP_CONFIG } from './config.js';
 import { clampProb, negBinomOverProb, normalCDF, normalizeSearchText } from './math.js';
 
 const ESPN_WEB_COMMON = 'https://site.web.api.espn.com/apis/common/v3/sports';
+const ESPN_SITE_BASE = 'https://site.api.espn.com/apis/site/v2/sports';
 const gamelogCache = new Map();
+const soccerGkCache = new Map();
 const CACHE_TTL = 20 * 60 * 1000;
+
+async function fetchSoccerTeamGoalkeeperL10(leaguePath, teamId, teamName, teamSide) {
+  if (!leaguePath || !teamId || leaguePath === 'soccer/all') return null;
+  const cKey = `${leaguePath}::${teamId}`;
+  const hit = soccerGkCache.get(cKey);
+  if (hit && Date.now() - hit.ts < CACHE_TTL) return hit.data;
+
+  try {
+    const sch = await fetchGamelogJson(`${ESPN_SITE_BASE}/${leaguePath}/teams/${teamId}/schedule`, 8000);
+    const done = (sch?.events || [])
+      .filter((ev) => ev?.competitions?.[0]?.status?.type?.completed === true)
+      .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
+      .slice(0, 8);
+    if (!done.length) {
+      soccerGkCache.set(cKey, { ts: Date.now(), data: null });
+      return null;
+    }
+
+    const gkStatsById = new Map();
+    const teamSaveFallback = [];
+
+    for (let i = 0; i < done.length; i += 4) {
+      const batch = done.slice(i, i + 4);
+      await Promise.allSettled(
+        batch.map(async (ev, bIdx) => {
+          const sum = await fetchGamelogJson(`${ESPN_SITE_BASE}/${leaguePath}/summary?event=${ev.id}`, 8000).catch(() => null);
+          if (!sum) return;
+
+          // Derive team saves fallback from boxscore (saves or oppSOT - goalsConceded)
+          let teamSavesVal = null;
+          const bTeams = sum?.boxscore?.teams || [];
+          const myTeamBox = bTeams.find((t) => String(t.team?.id) === String(teamId));
+          const oppTeamBox = bTeams.find((t) => String(t.team?.id) !== String(teamId));
+          const readStat = (tb, key) => {
+            const st = (tb?.statistics || []).find((x) => String(x.name || '').toLowerCase() === key);
+            const v = st ? parseFloat(st.displayValue) : NaN;
+            return Number.isFinite(v) ? v : null;
+          };
+          teamSavesVal = readStat(myTeamBox, 'saves');
+          if (teamSavesVal === null) {
+            const oppSot = readStat(oppTeamBox, 'shotsontarget');
+            const oppComp = (sum?.header?.competitions?.[0]?.competitors || []).find((c) => String(c.id) !== String(teamId));
+            const oppGoals = oppComp ? parseInt(oppComp.score, 10) : NaN;
+            if (oppSot !== null && Number.isFinite(oppGoals)) {
+              teamSavesVal = Math.max(0, oppSot - oppGoals);
+            }
+          }
+          if (teamSavesVal !== null) {
+            teamSaveFallback.push({ idx: i + bIdx, val: teamSavesVal, evId: String(ev.id) });
+          }
+
+          const rosBlock = (sum?.rosters || []).find((rb) => String(rb.team?.id) === String(teamId));
+          const gkEntry = (rosBlock?.roster || []).find(
+            (p) => p.starter && /^g$/i.test(p.position?.abbreviation || '')
+          );
+          if (!gkEntry?.athlete?.id) return;
+
+          const aid = String(gkEntry.athlete.id);
+          let sv = null;
+          for (const ps of gkEntry.stats || []) {
+            const pn = String(ps.name || '').toLowerCase();
+            const pa = String(ps.abbreviation || '').toUpperCase();
+            if (pn === 'saves' || pa === 'SV') {
+              const v = parseFloat(ps.displayValue);
+              if (Number.isFinite(v)) sv = v;
+            }
+          }
+          if (sv === null) sv = teamSavesVal;
+          if (sv === null) return;
+
+          if (!gkStatsById.has(aid)) {
+            gkStatsById.set(aid, {
+              id: aid,
+              name: gkEntry.athlete.displayName || gkEntry.athlete.shortName || `Portero ${teamName}`,
+              headshot: gkEntry.athlete.headshot?.href || `https://a.espncdn.com/i/headshots/soccer/players/full/${aid}.png`,
+              latestIdx: i + bIdx,
+              entries: [],
+            });
+          }
+          const rec = gkStatsById.get(aid);
+          rec.latestIdx = Math.min(rec.latestIdx, i + bIdx);
+          rec.entries.push({ idx: i + bIdx, val: sv, evId: String(ev.id) });
+        })
+      );
+    }
+
+    // Pick the active starter GK (played in most recent 2 games and highest appearances)
+    const gks = Array.from(gkStatsById.values()).sort((a, b) => {
+      const aRec = a.latestIdx <= 1 ? 1 : 0;
+      const bRec = b.latestIdx <= 1 ? 1 : 0;
+      if (bRec !== aRec) return bRec - aRec;
+      return b.entries.length - a.entries.length;
+    });
+    const bestGk = gks[0];
+    if (!bestGk || !bestGk.entries.length) {
+      soccerGkCache.set(cKey, { ts: Date.now(), data: null });
+      return null;
+    }
+
+    bestGk.entries.sort((a, b) => a.idx - b.idx);
+    const vals = bestGk.entries.map((e) => e.val);
+    const eventIds20 = bestGk.entries.map((e) => e.evId);
+    const n = vals.length;
+    const avg = +(vals.reduce((s, v) => s + v, 0) / n).toFixed(2);
+    const l5 = vals.slice(0, Math.min(5, n));
+    const avg5 = +(l5.reduce((s, v) => s + v, 0) / l5.length).toFixed(2);
+    const sorted = [...vals].sort((a, b) => a - b);
+    const median = sorted[Math.floor(n / 2)];
+    const variance = vals.reduce((s, v) => s + (v - avg) ** 2, 0) / Math.max(1, n);
+    const stdDev = +Math.sqrt(variance).toFixed(2);
+    const safeLine = avg >= 3.3 ? 2.5 : 1.5;
+
+    const ser = {
+      key: 'sv',
+      label: 'Atajadas',
+      cat: 'saves',
+      n,
+      vals,
+      vals20: vals,
+      eventIds20,
+      avg,
+      avg5,
+      median,
+      stdDev,
+      min: Math.min(...vals),
+      max: Math.max(...vals),
+      safeLine,
+      usageMult: 1,
+    };
+    const evalSafe = evaluateCustomPlayerLine(ser, safeLine, 1);
+    const out = {
+      id: bestGk.id,
+      name: bestGk.name,
+      pos: 'POR',
+      headshot: bestGk.headshot,
+      teamSide,
+      teamName,
+      roleHint: '🧤 Portero Titular (L8 Real)',
+      gamesSampled: n,
+      sourceTag: `Boxscore Real Portero (${n} PJ ESPN)`,
+      usageMult: 1,
+      props: [
+        {
+          ...ser,
+          evalSafe,
+          hotTrend: avg5 >= avg * 1.1 ? '🔥 En racha' : avg >= 3.5 ? '🧤 Alto Volumen' : '➡️ Estable',
+        },
+      ],
+    };
+    soccerGkCache.set(cKey, { ts: Date.now(), data: out });
+    return out;
+  } catch {
+    soccerGkCache.set(cKey, { ts: Date.now(), data: null });
+    return null;
+  }
+}
 
 const isLocalServer = () =>
   location.protocol !== 'file:' &&
@@ -401,8 +559,39 @@ function collectCandidateStars(match, summary, injuries) {
     }
   }
 
-  // Balance up to 4-5 home + 4-5 away (NBA/NFL/Soccer)
-  const perSide = match.sport === 'nfl' ? 5 : 4;
+  // Source 1b: match.home/away.topLeaders (catches active franchise stars like Curry not leading season totals due to missed games)
+  for (const sideInfo of [
+    { side: 'home', team: match.home },
+    { side: 'away', team: match.away },
+  ]) {
+    for (const tl of sideInfo.team?.topLeaders || []) {
+      if (tl?.id && tl?.name) {
+        pushStar(
+          { id: tl.id, displayName: tl.name, position: { abbreviation: tl.pos || '' }, headshot: tl.headshot ? { href: tl.headshot } : null },
+          sideInfo.side,
+          sideInfo.team.name,
+          tl.stat || 'Líder'
+        );
+      }
+    }
+    // Also include DTD / Questionable / Probable stars (NOT Out!) so users can inspect their real L10 props
+    const sideInjs = sideInfo.side === 'home' ? injuries?.home || [] : injuries?.away || [];
+    for (const inj of sideInjs) {
+      if (!inj?.id || !inj?.name) continue;
+      if (/out|injured reserve|\bir\b|suspend|inactiv/i.test(inj.status || '')) continue;
+      if (/day-to-day|questionable|probable|gtd/i.test(inj.status || '')) {
+        pushStar(
+          { id: inj.id, displayName: inj.name, position: { abbreviation: inj.pos || '' }, headshot: inj.headshot ? { href: inj.headshot } : null },
+          sideInfo.side,
+          sideInfo.team.name,
+          `🩹 ${inj.status}`
+        );
+      }
+    }
+  }
+
+  // Balance up to 5 home + 5 away (NBA/NFL/Soccer)
+  const perSide = match.sport === 'nfl' || match.sport === 'nba' ? 5 : 4;
   const homeStars = stars.filter((s) => s.teamSide === 'home').slice(0, perSide);
   const awayStars = stars.filter((s) => s.teamSide === 'away').slice(0, perSide);
   return [...homeStars, ...awayStars];
@@ -565,6 +754,64 @@ export async function analyzeMatchPlayerProps(match, summary, injuries) {
           ],
         });
       }
+    }
+  }
+
+  // V35 Soccer Real Goalkeepers L8 Boxscore Fetch (ensures "🧤 Atajadas Portero" ALWAYS appears even pre-game before XI drop!)
+  if (match.sport === 'soccer') {
+    const hasHomeGk = players.some((p) => p.teamSide === 'home' && p.props?.some((pr) => pr.cat === 'saves'));
+    const hasAwayGk = players.some((p) => p.teamSide === 'away' && p.props?.some((pr) => pr.cat === 'saves'));
+    const gkJobs = [];
+    if (!hasHomeGk && match.home?.id) {
+      gkJobs.push(fetchSoccerTeamGoalkeeperL10(match.leaguePath, match.home.id, match.home.name, 'home'));
+    }
+    if (!hasAwayGk && match.away?.id) {
+      gkJobs.push(fetchSoccerTeamGoalkeeperL10(match.leaguePath, match.away.id, match.away.name, 'away'));
+    }
+    if (gkJobs.length) {
+      const gkRes = await Promise.allSettled(gkJobs);
+      for (const r of gkRes) {
+        if (r.status === 'fulfilled' && r.value && !players.some((p) => String(p.id) === String(r.value.id))) {
+          players.push(r.value);
+        }
+      }
+    }
+
+    // Fallback projection if schedule lacked boxscores for either side's GK
+    const poisson = match.analysis?.poisson;
+    const sotRow = (match.analysis?.statMarkets || []).find((r) => r.key === 'sot');
+    const mSot = String(sotRow?.projection || '').match(/~\s*(\d+(?:\.\d+)?)/);
+    const totalExpSot = mSot ? parseFloat(mSot[1]) : 8.5;
+    for (const side of ['home', 'away']) {
+      if (players.some((p) => p.teamSide === side && p.props?.some((pr) => pr.cat === 'saves'))) continue;
+      const tObj = side === 'home' ? match.home : match.away;
+      const teamLam = side === 'home' ? (poisson?.lambdaHome || 1.35) : (poisson?.lambdaAway || 1.05);
+      const oppLam = side === 'home' ? (poisson?.lambdaAway || 1.05) : (poisson?.lambdaHome || 1.35);
+      const oppSotShare = oppLam / Math.max(0.8, teamLam + oppLam);
+      const expSaves = +(Math.max(1.5, totalExpSot * oppSotShare * 0.72)).toFixed(1);
+      const line = expSaves >= 3.3 ? 2.5 : 1.5;
+      const ovPct = negBinomOverProb(expSaves, line, 0.08);
+      players.push({
+        id: `gk_proj_${side}_${tObj.id || side}`,
+        name: `Portero Titular (${tObj.name})`,
+        pos: 'POR',
+        headshot: tObj.logo || '',
+        teamSide: side,
+        teamName: tObj.name,
+        roleHint: '🧤 Portero Proyectado',
+        gamesSampled: 0,
+        sourceTag: 'Proyección Portero Titular (xSOT Rival)',
+        usageMult: 1,
+        props: [
+          {
+            key: 'sv', label: 'Atajadas', cat: 'saves', n: 10, vals: [], avg: expSaves, avg5: expSaves, median: expSaves, stdDev: 1.3, min: 0, max: 8,
+            safeLine: line,
+            evalSafe: { line, adjMean: expSaves, hitCount: Math.round(ovPct / 10), n: 10, hitRatePct: Math.round(ovPct), overPct: ovPct, underPct: +(100 - ovPct).toFixed(1), dir: ovPct >= 50 ? 'over' : 'under', bestPct: Math.max(ovPct, +(100 - ovPct).toFixed(1)) },
+            hotTrend: '🧤 Portero Titular',
+            usageMult: 1,
+          },
+        ],
+      });
     }
   }
 

@@ -181,15 +181,37 @@ export async function buildGlobalPropsCheatSheet(matches = [], { forceRefresh = 
     return cachedCheatSheet.rows;
   }
 
-  // Select top upcoming NBA / NCAAB / NFL / Top Soccer matches (max 10 games in fast parallel batches)
-  const candidates = (matches || [])
-    .filter((m) => m.state !== 'post' && ['nba', 'ncaab', 'nfl', 'soccer'].includes(m.sport) && m.leaguePath && m.leaguePath !== 'soccer/all' && (m.espnEventId || m.espnId))
-    .sort((a, b) => {
-      const spPri = (s) => (s === 'nba' ? 4 : s === 'nfl' ? 3 : s === 'ncaab' ? 2 : 1);
-      if (spPri(b.sport) !== spPri(a.sport)) return spPri(b.sport) - spPri(a.sport);
-      return (b.analysis?.probPct || 0) - (a.analysis?.probPct || 0);
-    })
-    .slice(0, 10);
+  // V35: Balanced multi-sport pool (exclude G League clutter) so NBA, Fútbol, NFL and NCAAB all populate Cheat Sheet!
+  const eligible = (matches || []).filter(
+    (m) =>
+      m.state !== 'post' &&
+      ['nba', 'ncaab', 'nfl', 'soccer'].includes(m.sport) &&
+      m.leagueId !== 'nba-development' &&
+      m.leaguePath &&
+      m.leaguePath !== 'soccer/all' &&
+      (m.espnEventId || m.espnId)
+  );
+  const topSoccerSlugs = new Set([
+    'eng.1', 'esp.1', 'ita.1', 'ger.1', 'fra.1', 'uefa.champions', 'uefa.europa',
+    'mex.1', 'eng.2', 'sco.1', 'bel.1', 'ned.1', 'por.1', 'usa.1', 'bra.1', 'arg.1',
+  ]);
+  const sortBySoonAndProb = (a, b) => {
+    const aLive = a.state === 'in' ? 1 : 0;
+    const bLive = b.state === 'in' ? 1 : 0;
+    if (bLive !== aLive) return bLive - aLive;
+    const aSoc = a.sport === 'soccer' && topSoccerSlugs.has(a.leagueId) ? 1 : 0;
+    const bSoc = b.sport === 'soccer' && topSoccerSlugs.has(b.leagueId) ? 1 : 0;
+    if (bSoc !== aSoc) return bSoc - aSoc;
+    const ka = a.kickoffMs || Number.MAX_SAFE_INTEGER;
+    const kb = b.kickoffMs || Number.MAX_SAFE_INTEGER;
+    if (Math.abs(ka - kb) > 6 * 3600 * 1000) return ka - kb;
+    return (b.analysis?.probPct || 0) - (a.analysis?.probPct || 0);
+  };
+  const nbaPool = eligible.filter((m) => m.sport === 'nba').sort(sortBySoonAndProb).slice(0, 4);
+  const nflPool = eligible.filter((m) => m.sport === 'nfl').sort(sortBySoonAndProb).slice(0, 3);
+  const socPool = eligible.filter((m) => m.sport === 'soccer').sort(sortBySoonAndProb).slice(0, 5);
+  const ncaabPool = eligible.filter((m) => m.sport === 'ncaab').sort(sortBySoonAndProb).slice(0, 2);
+  const candidates = [...nbaPool, ...socPool, ...nflPool, ...ncaabPool].slice(0, 12);
 
   const allRows = [];
   let done = 0;
@@ -218,10 +240,26 @@ export async function buildGlobalPropsCheatSheet(matches = [], { forceRefresh = 
             away: m.away?.injuries || [],
           });
           const cats = buildDrafteaPlayerCategories(pp.players || [], m, {});
+          // Index discovered player names into match.analysis.searchIndex so top search finds them too
+          if (m.analysis && (pp.players || []).length) {
+            const pNames = pp.players.map((p) => p.name || '').join(' ').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+            if (pNames && !(m.analysis.searchIndex || '').includes(pNames.slice(0, 12))) {
+              m.analysis.searchIndex = `${m.analysis.searchIndex || ''} ${pNames}`;
+            }
+          }
           for (const cat of cats.categories || []) {
             for (const card of cat.cards || []) {
               const best = (card.options || []).find((o) => o.recommended) || card.options?.[0];
               if (!best || best.probPct < 60) continue;
+              // V35: Filter out useless negative/zero-average binary filler props (e.g. "NO Triple-Doble · Prom 0 · 96%")
+              const isFillerBinary =
+                (cat.key === 'specials' || /triple-doble|doble-doble/i.test(card.statLabel || '')) &&
+                (best.dir === 'under' || /^no\b/i.test(String(best.btnTop || '').trim()) || Number(card.avg || 0) <= 0.12);
+              if (isFillerBinary) continue;
+              const isNoGoalFiller =
+                cat.key === 'scorers' &&
+                (/^no\b/i.test(String(best.btnTop || '').trim()) || best.dir === 'under');
+              if (isNoGoalFiller) continue;
               const hr = card.hitRates || {};
               const l10Pct = hr.l10?.pct ?? best.probPct;
               const l5Pct = hr.l5?.pct ?? l10Pct;
@@ -232,6 +270,7 @@ export async function buildGlobalPropsCheatSheet(matches = [], { forceRefresh = 
               allRows.push({
                 matchUid: m.uid,
                 sport: m.sport,
+                catKey: cat.key,
                 emoji: m.emoji,
                 leagueLabel: m.leagueLabel,
                 matchLabel: `${m.home.name} vs ${m.away.name}`,
@@ -268,7 +307,7 @@ export async function buildGlobalPropsCheatSheet(matches = [], { forceRefresh = 
     );
   }
 
-  // Keep best 1-2 props per player, top 35 globally
+  // Keep best 1-2 props per player, top 60 globally across all active sports
   allRows.sort((a, b) => b.score - a.score);
   const perPlayer = new Map();
   const deduped = [];
@@ -277,7 +316,7 @@ export async function buildGlobalPropsCheatSheet(matches = [], { forceRefresh = 
     if (c >= 2) continue;
     perPlayer.set(r.playerName, c + 1);
     deduped.push(r);
-    if (deduped.length >= 35) break;
+    if (deduped.length >= 60) break;
   }
 
   cachedCheatSheet = { ts: Date.now(), rows: deduped };
@@ -971,9 +1010,18 @@ export function buildNaturalEditorialSummary(match, deep) {
   const favRec = a.favSide === 'home' ? match.home.record : match.away.record;
   const dogRec = a.favSide === 'home' ? match.away.record : match.home.record;
   const rvProb = deep?.refinedVerdict?.refinedProbPct ?? a.probPct;
+  const hInjList = (deep?.injuries?.home?.length ? deep.injuries.home : match.home.injuries) || [];
+  const aInjList = (deep?.injuries?.away?.length ? deep.injuries.away : match.away.injuries) || [];
+  const hInjCnt = Math.max(match.home.injuriesCount || 0, hInjList.length);
+  const aInjCnt = Math.max(match.away.injuriesCount || 0, aInjList.length);
+  const isOutRe = /out|injured reserve|\bir\b|pup|suspend|inactiv|season/i;
+  const hOut = hInjList.filter((i) => isOutRe.test(i.status || '')).length;
+  const aOut = aInjList.filter((i) => isOutRe.test(i.status || '')).length;
+  const totalOut = hOut + aOut;
+  const totalDtd = Math.max(0, hInjCnt + aInjCnt - totalOut);
   const injNote =
-    (match.home.injuriesCount || 0) + (match.away.injuriesCount || 0) > 0
-      ? `En el parte médico destacan ${match.home.injuriesCount || 0} reporte(s) en ${match.home.name} y ${match.away.injuriesCount || 0} en ${match.away.name}.`
+    hInjCnt + aInjCnt > 0
+      ? `En el parte médico destacan ${hInjCnt} reporte(s) en ${match.home.name} y ${aInjCnt} en ${match.away.name}${totalOut > 0 ? ` (${totalOut} baja(s) confirmada(s)${totalDtd > 0 ? ` y ${totalDtd} en duda` : ''})` : ''}.`
       : 'Ambos planteles llegan sin reporte grave de ausencias confirmado.';
   const projVal = a.smartTotal?.projected ?? a.smartTotal?.expected ?? a.poisson?.expectedTotal ?? a.smartTotal?.line ?? null;
   const projUnit = match.sport === 'soccer' || match.sport === 'nhl' ? ' goles' : match.sport === 'tennis' ? ' juegos' : '';

@@ -859,9 +859,20 @@ export function evaluateTenthManCouncil(match, { buzzIntel = null, moneyFlowInte
   if (favInj >= 3) { ctxAdj -= 0.045; ctxReasons.push(`${favInj} bajas del favorito`); }
   else if (dogInj >= 3) { ctxAdj += 0.03; ctxReasons.push(`${dogInj} bajas del rival`); }
   if (a.scheduleIntel?.isBackToBackFav) { ctxAdj -= 0.04; ctxReasons.push('Fatiga Back-to-Back'); }
-  if (a.physics && !a.physics.isIndoor && (a.physics.windKmh >= 24 || a.physics.rainProb >= 60)) {
-    ctxAdj -= 0.03;
-    ctxReasons.push(`Clima adverso (${a.physics.windKmh} km/h / lluvia ${a.physics.rainProb}%)`);
+  if (a.physics && !a.physics.isIndoor) {
+    const windVal = Number.isFinite(a.physics.windKmh) ? Math.round(a.physics.windKmh) : 0;
+    const rainVal = Number.isFinite(a.physics.rainProb)
+      ? Math.round(a.physics.rainProb)
+      : Number.isFinite(a.physics.rainPct)
+      ? Math.round(a.physics.rainPct)
+      : null;
+    if (windVal >= 24 || (rainVal !== null && rainVal >= 60)) {
+      ctxAdj -= 0.03;
+      const parts = [];
+      if (windVal > 0) parts.push(`${windVal} km/h`);
+      if (rainVal !== null) parts.push(`lluvia ${rainVal}%`);
+      ctxReasons.push(`Clima adverso (${parts.join(' / ') || 'viento/lluvia'})`);
+    }
   }
   if (a.physics?.altitudeM >= 1600 && !favIsHome) {
     ctxAdj -= 0.035;

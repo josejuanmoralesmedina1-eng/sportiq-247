@@ -301,7 +301,11 @@ function extractTopLeaders(competitor) {
     if (/^rat$/i.test(catShort)) continue;
     out.push({
       cat: catShort,
+      id: top.athlete.id ? String(top.athlete.id) : '',
       name: top.athlete.shortName || top.athlete.displayName || '',
+      fullName: top.athlete.displayName || top.athlete.shortName || '',
+      pos: top.athlete.position?.abbreviation || '',
+      headshot: top.athlete.headshot?.href || '',
       val: top.displayValue ?? String(top.value ?? ''),
     });
     if (out.length >= 3) break;
@@ -1639,8 +1643,17 @@ export function analyzeMatch(match) {
       ? `Eficacia del portero y duelos de posesión (face-offs).`
       : `Varianza en tiros de campo o descanso de última hora.`);
 
+  const playerSearchTokens = [
+    ...(home.leaderNames || []),
+    ...(away.leaderNames || []),
+    ...((home.topLeaders || []).map((l) => `${l.fullName || ''} ${l.name || ''}`)),
+    ...((away.topLeaders || []).map((l) => `${l.fullName || ''} ${l.name || ''}`)),
+    ...((home.injuries || []).map((i) => i.name || '')),
+    ...((away.injuries || []).map((i) => i.name || '')),
+  ].filter(Boolean).join(' ');
+
   const searchIndex = normalizeSearchText(
-    `${home.fullName} ${home.name} ${home.abbr} ${away.fullName} ${away.name} ${away.abbr} ${match.leagueLabel} ${venue.city} ${venue.name} ${sport} ${recAction} ${optimalPlay.label} ${ev.isPositiveEV ? '+ev valor' : ''} ${steamSignal ? 'steam sharp rlm' : ''} ${favInj.starOut.length || dogInj.starOut.length ? 'estrella baja lesion' : ''} ${fav.isB2B || dog.isB2B ? 'b2b cansancio' : ''} ${venue.indoor ? 'indoor techado' : 'outdoor'}`
+    `${home.fullName} ${home.name} ${home.abbr} ${away.fullName} ${away.name} ${away.abbr} ${match.leagueLabel} ${venue.city} ${venue.name} ${sport} ${recAction} ${optimalPlay.label} ${playerSearchTokens} ${ev.isPositiveEV ? '+ev valor' : ''} ${steamSignal ? 'steam sharp rlm' : ''} ${favInj.starOut.length || dogInj.starOut.length ? 'estrella baja lesion' : ''} ${fav.isB2B || dog.isB2B ? 'b2b cansancio' : ''} ${venue.indoor ? 'indoor techado' : 'outdoor'}`
   );
 
   // V29 Opponent-Adjusted Efficiency + Calibrated 90% Probability Interval [probLow% – probHigh%]

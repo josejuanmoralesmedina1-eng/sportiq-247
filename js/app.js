@@ -584,6 +584,7 @@ function updateHistoryBadge() {
   // Draftea-style glowing red live indicator dot + count on EVERY sport pill with live matches!
   const liveBySport = {};
   for (const m of liveMatches) {
+    if (m.sport === 'nba' && m.leagueId === 'nba-development') continue;
     liveBySport[m.sport] = (liveBySport[m.sport] || 0) + 1;
   }
   document.querySelectorAll('#sportFilters .pill').forEach((btn) => {
@@ -743,7 +744,11 @@ function getActiveScopeMatches() {
       if (state.day !== 'all' && m.dayKey !== state.day) return false;
       if (state.status !== 'all' && m.state !== state.status) return false;
     }
-    if (state.sport !== 'all' && m.sport !== state.sport) return false;
+    if (state.sport !== 'all') {
+      if (m.sport !== state.sport) return false;
+      // V35: Keep NBA pill strictly NBA (+ WNBA); G League remains accessible via League Dropdown or search
+      if (state.sport === 'nba' && state.leagueId === 'all' && m.leagueId === 'nba-development') return false;
+    }
     if (state.leagueId !== 'all' && m.leagueId !== state.leagueId) return false;
     return true;
   });
@@ -5058,7 +5063,7 @@ function renderMoneyView() {
     </div>
 
     <div class="money-section-card">
-      <h3>💵 2. Ranking de Apuestas con Más Dinero Real Apostado (${filtered.length} eventos deportivos activos)</h3>
+      <h3>💵 2. Ranking de Apuestas con Más Dinero Real Apostado (${filtered.length} ${filtered.length === 1 ? 'evento deportivo activo' : 'eventos deportivos activos'})</h3>
       ${allTableHtml}
     </div>
   `;
@@ -5785,12 +5790,14 @@ function bindEvents() {
     out.innerHTML = `🧪 <strong>Resultado histórico de este perfil (${bt.n} partidos):</strong> Acierto <strong style="color:#34d399">${bt.winPct}%</strong> (${bt.hits}/${bt.n}) · ROI ($100/pick): <strong style="color:${bt.roiPct >= 0 ? '#34d399' : '#f87171'}">${bt.roiPct >= 0 ? '+' : ''}${bt.roiPct}%</strong> (${bt.netMxn >= 0 ? '+' : '-'}$${Math.abs(bt.netMxn)} MXN)`;
   });
 
-  // V23: APEX HUB DRAWER (Top Props Cheat Sheet + Quick Streaks + Alt-Lines Calculator)
+  // V23/V35: APEX HUB DRAWER (Top Props Cheat Sheet + Sport/Stat Filters + Quick Streaks + Alt-Lines Calculator)
   const apexPanel = document.getElementById('apexHubPanel');
   const apexBody = document.getElementById('apexHubBody');
   let apexTab = 'props';
   let propsWindow = 'L10';
   let propsWeakOnly = false;
+  let propsSport = 'all';
+  let propsCat = 'all';
   let apexPropsCache = [];
 
   const renderApexHub = async (forceProps = false) => {
@@ -5801,7 +5808,7 @@ function bindEvents() {
 
     if (apexTab === 'props') {
       if (forceProps || !apexPropsCache.length) {
-        apexBody.innerHTML = `<div style="font-size:12px;color:#7dd3fc;padding:10px 0">⏳ Escaneando los mejores Player Props del día en los partidos activos...</div>`;
+        apexBody.innerHTML = `<div style="font-size:12px;color:#7dd3fc;padding:10px 0">⏳ Escaneando los mejores Player Props del día en NBA, Fútbol, NFL y NCAAB...</div>`;
         apexPropsCache = await buildGlobalPropsCheatSheet(state.matches, {
           forceRefresh: forceProps,
           onProgress: (d, tot) => {
@@ -5811,19 +5818,54 @@ function bindEvents() {
           },
         });
       }
+      const sportCounts = { all: apexPropsCache.length, nba: 0, soccer: 0, nfl: 0, ncaab: 0 };
+      for (const r of apexPropsCache) {
+        if (sportCounts[r.sport] !== undefined) sportCounts[r.sport]++;
+      }
+      const matchCatFilter = (r) => {
+        if (propsCat === 'all') return true;
+        const ck = String(r.catKey || '').toLowerCase();
+        const sl = String(r.statLabel || '').toLowerCase();
+        if (propsCat === 'pts_goals') return ck === 'pts' || ck === 'scorers' || ck === 'tds' || /puntos|gol|td/i.test(sl);
+        if (propsCat === 'reb') return ck === 'reb' || /rebote/i.test(sl);
+        if (propsCat === 'ast') return ck === 'ast' || /asist/i.test(sl);
+        if (propsCat === '3pm') return ck === '3pm' || /triple|3pt/i.test(sl);
+        if (propsCat === 'shots') return ck === 'shots' || ck === 'sot' || /tiro|arco/i.test(sl);
+        if (propsCat === 'saves') return ck === 'saves' || /atajada/i.test(sl);
+        return true;
+      };
       const list = apexPropsCache.filter((r) => {
+        if (propsSport !== 'all' && r.sport !== propsSport) return false;
+        if (!matchCatFilter(r)) return false;
         if (propsWeakOnly && r.dvp?.tone !== 'good') return false;
         return true;
       });
       apexBody.innerHTML = `
-        <div class="apex-subbar">
-          <div style="display:flex;gap:5px;flex-wrap:wrap">
+        <div class="apex-subbar" style="flex-direction:column;align-items:stretch;gap:6px">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap">
+            <div style="display:flex;gap:5px;flex-wrap:wrap">
+              <button type="button" class="pill ${propsSport === 'all' ? 'active' : ''}" data-psport="all">🌐 Todos (${sportCounts.all})</button>
+              ${sportCounts.nba ? `<button type="button" class="pill ${propsSport === 'nba' ? 'active' : ''}" data-psport="nba">🏀 NBA (${sportCounts.nba})</button>` : ''}
+              ${sportCounts.soccer ? `<button type="button" class="pill ${propsSport === 'soccer' ? 'active' : ''}" data-psport="soccer">⚽ Fútbol (${sportCounts.soccer})</button>` : ''}
+              ${sportCounts.nfl ? `<button type="button" class="pill ${propsSport === 'nfl' ? 'active' : ''}" data-psport="nfl">🏈 NFL (${sportCounts.nfl})</button>` : ''}
+              ${sportCounts.ncaab ? `<button type="button" class="pill ${propsSport === 'ncaab' ? 'active' : ''}" data-psport="ncaab">🎓 NCAAB (${sportCounts.ncaab})</button>` : ''}
+            </div>
+            <button type="button" class="btn btn-ghost btn-sm" id="btnRefreshCheatSheet">🔄 Actualizar</button>
+          </div>
+          <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center">
+            <button type="button" class="pill ${propsCat === 'all' ? 'active' : ''}" data-pcat="all">Todos Mercados</button>
+            <button type="button" class="pill ${propsCat === 'pts_goals' ? 'active' : ''}" data-pcat="pts_goals">🏀 Puntos / Goles</button>
+            <button type="button" class="pill ${propsCat === 'reb' ? 'active' : ''}" data-pcat="reb">💪 Rebotes</button>
+            <button type="button" class="pill ${propsCat === 'ast' ? 'active' : ''}" data-pcat="ast">🤝 Asist.</button>
+            <button type="button" class="pill ${propsCat === '3pm' ? 'active' : ''}" data-pcat="3pm">🌀 Triples</button>
+            <button type="button" class="pill ${propsCat === 'shots' ? 'active' : ''}" data-pcat="shots">🎯 Tiros</button>
+            <button type="button" class="pill ${propsCat === 'saves' ? 'active' : ''}" data-pcat="saves">🧤 Atajadas</button>
+            <span style="opacity:.35">|</span>
             <button type="button" class="pill ${propsWindow === 'L5' ? 'active' : ''}" data-pwin="L5">Últ. 5</button>
             <button type="button" class="pill ${propsWindow === 'L10' ? 'active' : ''}" data-pwin="L10">Últ. 10</button>
             <button type="button" class="pill ${propsWindow === 'L20' ? 'active' : ''}" data-pwin="L20">Últ. 20</button>
-            <button type="button" class="pill ${propsWeakOnly ? 'active' : ''}" id="btnPropsWeakToggle">🎯 Solo Rival Débil</button>
+            <button type="button" class="pill ${propsWeakOnly ? 'active' : ''}" id="btnPropsWeakToggle">🎯 Rival Débil</button>
           </div>
-          <button type="button" class="btn btn-ghost btn-sm" id="btnRefreshCheatSheet">🔄 Actualizar</button>
         </div>
         ${
           list.length
@@ -5832,7 +5874,7 @@ function bindEvents() {
                    <thead><tr><th>Nota</th><th>Jugador / Partido</th><th>Prop Recomendado</th><th>Racha (${propsWindow})</th><th>Prob.</th><th>Rival</th><th style="text-align:right">Ver</th></tr></thead>
                    <tbody>
                      ${list
-                       .slice(0, 25)
+                       .slice(0, 30)
                        .map((r) => {
                          const hrObj = propsWindow === 'L5' ? r.l5 : propsWindow === 'L20' ? r.l20 : r.l10;
                          const hrTxt = hrObj ? `${hrObj.hits}/${hrObj.n} (${hrObj.pct}%)` : `Prom ${r.avg}`;
@@ -5852,9 +5894,21 @@ function bindEvents() {
                    </tbody>
                  </table>
                </div>`
-            : `<p style="font-size:12px;color:#94a3b8">No hay props de jugadores con ese filtro en este momento (prueba desactivar "Solo Rival Débil").</p>`
+            : `<p style="font-size:12px;color:#94a3b8">No hay props de jugadores con ese filtro en este momento (prueba otro deporte o mercado).</p>`
         }
       `;
+      apexBody.querySelectorAll('[data-psport]').forEach((b) => {
+        b.addEventListener('click', () => {
+          propsSport = b.dataset.psport;
+          renderApexHub(false);
+        });
+      });
+      apexBody.querySelectorAll('[data-pcat]').forEach((b) => {
+        b.addEventListener('click', () => {
+          propsCat = b.dataset.pcat;
+          renderApexHub(false);
+        });
+      });
       apexBody.querySelectorAll('[data-pwin]').forEach((b) => {
         b.addEventListener('click', () => {
           propsWindow = b.dataset.pwin;
