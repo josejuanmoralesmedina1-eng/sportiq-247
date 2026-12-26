@@ -89,6 +89,7 @@ import {
   buildKellyAndMarketRoiHtml,
   backtestSlidersOn3YearSample,
   GLOBAL_MARKET_META,
+  formatMatchWhenEs,
   buildGlobalTeamMarketRows,
   scanGlobalPlayersAllSports,
   filterGlobalPlayerRowsByMarket,
@@ -1072,26 +1073,11 @@ function renderGlobalMarketView(filteredList) {
       const allowedUids = new Set(filteredList.map((m) => m.uid));
       let pRows = filterGlobalPlayerRowsByMarket(board, mKey, {
         dirFilter: mKey === 'unders' ? 'under' : state.globalMarketDir,
+        underStatSub: mKey === 'unders' ? state.globalUnderStat : 'all',
         allowedMatchUids: allowedUids.size ? allowedUids : null,
         sportFilter: state.sport,
         queryNorm: normalizeSearchText(state.query),
       });
-
-      if (mKey === 'unders' && state.globalUnderStat !== 'all') {
-        const sub = state.globalUnderStat;
-        pRows = pRows.filter((r) => {
-          const sk = String(r.statKey || '').toLowerCase();
-          const ck = String(r.catKey || '').toLowerCase();
-          if (sub === 'sot_sh') return sk === 'st' || sk === 'sh' || sk === 'sog' || ck === 'sot' || ck === 'shots';
-          if (sub === '3pm') return sk === '3pm';
-          if (sub === 'reb') return sk === 'reb';
-          if (sub === 'ast') return sk === 'ast';
-          if (sub === 'pts') return sk === 'pts';
-          if (sub === 'combos') return ['pra', 'pr', 'pa', 'ra'].includes(sk) || ck === 'combos';
-          if (sub === 'saves') return sk === 'sv' || ck === 'saves';
-          return true;
-        });
-      }
       if (state.globalMarketMin75) {
         pRows = pRows.filter((r) => r.probPct >= 75);
       }
@@ -1122,7 +1108,7 @@ function renderGlobalMarketView(filteredList) {
                 .map((r, idx) => {
                   const inTk = parlay.has(r.uid);
                   const isUn = r.dir === 'under';
-                  const when = r.dayOffset === 0 ? `Hoy ${r.timeLocal || ''}` : r.dayOffset === 1 ? `Mañana ${r.timeLocal || ''}` : `${r.dateShort || ''} ${r.timeLocal || ''}`;
+                  const when = formatMatchWhenEs(r.matchRef || r);
                   return `
                     <tr>
                       <td>
@@ -1188,6 +1174,9 @@ function renderGlobalMarketView(filteredList) {
 
 function renderMatches() {
   updateKPIs();
+  document.querySelectorAll('#globalMarketPills [data-gmarket]').forEach((b) => {
+    b.classList.toggle('active', b.dataset.gmarket === (state.globalMarket || 'all'));
+  });
   const list = getFilteredMatches();
   if (state.globalMarket && state.globalMarket !== 'all') {
     renderGlobalMarketView(list);

@@ -1326,11 +1326,32 @@ export const GLOBAL_MARKET_META = {
   combos:     { label: 'Combos (1X+Goles / P+R+A Jugadores)', icon: '🔥', hasPlayers: true },
 };
 
-function dayTagEs(m) {
+export function formatMatchWhenEs(m) {
+  if (!m) return '';
   if (m.state === 'in') return '🔴 VIVO';
-  if (m.dayOffset === 0) return `Hoy ${m.timeLocal || ''}`.trim();
-  if (m.dayOffset === 1) return `Mañana ${m.timeLocal || ''}`.trim();
-  return `${m.dateShort || `+${m.dayOffset}d`} ${m.timeLocal || ''}`.trim();
+  const tl = String(m.timeLocal || '').trim();
+  const iso = m.dateISO || '';
+  if (iso) {
+    const dt = new Date(iso);
+    if (!Number.isNaN(dt.getTime())) {
+      const hm = dt.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit', hour12: false });
+      const now = new Date();
+      const d0 = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+      const dM = new Date(dt.getFullYear(), dt.getMonth(), dt.getDate()).getTime();
+      const diffD = Math.round((dM - d0) / 86400000);
+      if (diffD === 0) return `Hoy ${hm}`;
+      if (diffD === 1) return `Mañana ${hm}`;
+      const shortD = dt.toLocaleDateString('es-MX', { weekday: 'short', day: 'numeric', month: 'short' });
+      return `${shortD} · ${hm}`;
+    }
+  }
+  if (m.dayBucket === 'today') return `Hoy ${tl}`.trim();
+  if (m.dayBucket === 'tomorrow') return `Mañana ${tl}`.trim();
+  return tl || 'Próximo';
+}
+
+function dayTagEs(m) {
+  return formatMatchWhenEs(m);
 }
 
 export function buildGlobalTeamMarketRows(matches = [], marketKey = 'corners', { dirFilter = 'all', minProb = 0 } = {}) {
@@ -1641,9 +1662,9 @@ export async function scanGlobalPlayersAllSports(matches = [], { forceRefresh = 
                 emoji: m.emoji,
                 leagueLabel: m.leagueLabel,
                 matchLabel: `${m.home.name} vs ${m.away.name}`,
-                dayOffset: m.dayOffset ?? 0,
-                timeLocal: m.timeLocal,
-                dateShort: m.dateShort || '',
+                dayBucket: m.dayBucket || '',
+                dateISO: m.dateISO || '',
+                timeLocal: m.timeLocal || '',
                 playerId: String(card.playerId),
                 playerName: card.name,
                 pos: card.pos,
@@ -1681,7 +1702,7 @@ export async function scanGlobalPlayersAllSports(matches = [], { forceRefresh = 
   return globalPlayerBoardCache;
 }
 
-export function filterGlobalPlayerRowsByMarket(board, marketKey, { dirFilter = 'all', allowedMatchUids = null, sportFilter = 'all', queryNorm = '' } = {}) {
+export function filterGlobalPlayerRowsByMarket(board, marketKey, { dirFilter = 'all', underStatSub = 'all', allowedMatchUids = null, sportFilter = 'all', queryNorm = '' } = {}) {
   const src =
     marketKey === 'unders'
       ? board.unders || []
@@ -1692,9 +1713,19 @@ export function filterGlobalPlayerRowsByMarket(board, marketKey, { dirFilter = '
       : [...(board.overs || []), ...(board.unders || [])];
 
   const matchesMarket = (r) => {
-    if (marketKey === 'unders') return true;
     const sk = String(r.statKey || '').toLowerCase();
     const ck = String(r.catKey || '').toLowerCase();
+    if (marketKey === 'unders') {
+      if (underStatSub === 'all') return true;
+      if (underStatSub === 'sot_sh') return sk === 'st' || sk === 'sh' || sk === 'sog' || ck === 'sot' || ck === 'shots';
+      if (underStatSub === '3pm') return sk === '3pm';
+      if (underStatSub === 'reb') return sk === 'reb';
+      if (underStatSub === 'ast') return sk === 'ast';
+      if (underStatSub === 'pts') return sk === 'pts';
+      if (underStatSub === 'combos') return ['pra', 'pr', 'pa', 'ra'].includes(sk) || ck === 'combos';
+      if (underStatSub === 'saves') return sk === 'sv' || ck === 'saves';
+      return true;
+    }
     if (marketKey === 'points') return sk === 'pts' || ck === 'pts';
     if (marketKey === 'shots') return sk === 'sh' || sk === 'st' || sk === 'sog' || ck === 'shots' || ck === 'sot';
     if (marketKey === 'rebounds') return sk === 'reb' || ck === 'reb';
@@ -1720,6 +1751,22 @@ export function filterGlobalPlayerRowsByMarket(board, marketKey, { dirFilter = '
     out.push(r);
   }
   out.sort((a, b) => b.probPct - a.probPct);
+
+  // Balance stat diversity on "Todas" so Steals/Blocks don't crowd out Shots/3PM/Rebounds/Assists/Points!
+  if (marketKey === 'unders' && underStatSub === 'all') {
+    const statBucketCap = { blk: 6, stl: 6, st: 12, sh: 10, '3pm': 12, reb: 12, ast: 10, pts: 10, pra: 8, sv: 8 };
+    const counts = {};
+    const balanced = [];
+    for (const r of out) {
+      const k = String(r.statKey || 'other').toLowerCase();
+      const cap = statBucketCap[k] ?? 10;
+      counts[k] = (counts[k] || 0) + 1;
+      if (counts[k] <= cap) balanced.push(r);
+      if (balanced.length >= 60) break;
+    }
+    return balanced;
+  }
+
   return out.slice(0, 60);
 }
 
